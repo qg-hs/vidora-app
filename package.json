@@ -28,7 +28,7 @@
     "build:ext": "bun apps/server/scripts/buildStandalone.ts ext",
     "build:desktop": "bun run --cwd apps/desktop build",
     "build:mcp": "bun run --filter '@vidora/mcp' build",
-    "build:teams": "NODE_ENV=production bun run --filter '@vidora/team-*' build",
+    "build:teams": "NODE_ENV=production bun apps/server/scripts/buildStandalone.ts teams",
     "package:desktop": "bun run --cwd apps/desktop package",
     "typecheck": "bun run --filter '@vidora/*' typecheck",
     "build:tools": "bun apps/server/scripts/buildStandalone.ts tools",
