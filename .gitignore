@@ -1,0 +1,35 @@
+node_modules/
+dist/
+/build/
+/data/
+/vidoraData/
+/work/
+/backup/
+.playwright-mcp/
+playwright-report/
+test-results/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
+.env
+.env.*
+!.env.example
+.vscode
+*.p12
+*.pfx
+*.p8
+*.keychain
+*.keychain-db
+.tmp/
+.claude
+
+# Tauri
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/binaries/
+apps/desktop/src-tauri/gen/
+
+# CI release staging
+apps/desktop/release-assets/

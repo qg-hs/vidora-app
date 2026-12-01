@@ -1,0 +1,51 @@
+{
+  "name": "vidora-app",
+  "version": "1.0.3",
+  "description": "Vidora\uff08\u7ef4\u666f\uff09\u662f\u4e00\u6b3e AI \u77ed\u5267\u6f2b\u5267\u5de5\u5177\uff0c\u80fd\u591f\u5229\u7528 AI \u6280\u672f\u5c06\u5c0f\u8bf4\u81ea\u52a8\u8f6c\u5316\u4e3a\u5267\u672c\uff0c\u5e76\u7ed3\u5408 AI \u751f\u6210\u7684\u56fe\u7247\u548c\u89c6\u9891\uff0c\u5b9e\u73b0\u9ad8\u6548\u7684\u77ed\u5267\u521b\u4f5c\u3002",
+  "author": "qg-hs",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "packages/nodes/*",
+    "packages/tools/*",
+    "packages/teams/*",
+    "packages/ext/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter '@vidora/web' --filter '@vidora/server' dev",
+    "dev:web": "bun run --filter '@vidora/web' dev",
+    "dev:server": "bun run --filter '@vidora/server' dev",
+    "dev:desktop": "bun run --cwd apps/desktop dev",
+    "dev:plugins": "bun apps/server/scripts/buildStandalone.ts plugins",
+    "start:server": "bun run --cwd apps/server start",
+    "build:server": "bun apps/server/scripts/buildStandalone.ts",
+    "build": "bun run build:server",
+    "build:nodes": "bun apps/server/scripts/buildStandalone.ts nodes",
+    "create:ext": "bun packages/extScaffold/create.ts",
+    "build:ext": "bun apps/server/scripts/buildStandalone.ts ext",
+    "build:desktop": "bun run --cwd apps/desktop build",
+    "build:mcp": "bun run --filter '@vidora/mcp' build",
+    "build:teams": "NODE_ENV=production bun run --filter './packages/teams/*' build",
+    "package:desktop": "bun run --cwd apps/desktop package",
+    "typecheck": "bun run --filter '@vidora/*' typecheck",
+    "build:tools": "bun apps/server/scripts/buildStandalone.ts tools",
+    "build:tauri:sidecar": "bun apps/desktop/scripts/buildTauriSidecar.ts",
+    "dev:hono": "bun run --cwd apps/server dev:hono",
+    "dev:tauri": "bun run --cwd apps/desktop dev:tauri",
+    "build:tauri": "bun run --cwd apps/desktop build:tauri"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-agent-core": "1.7.0",
+    "@earendil-works/pi-ai": "1.7.0",
+    "@vidora/file": "workspace:*",
+    "@types/bun": "^1.4.2",
+    "@types/postcss-pxtorem": "^6.1.0",
+    "postcss": "^8.5.28",
+    "postcss-pxtorem": "^6.1.0",
+    "three": "0.184.0",
+    "typescript": "^7.0.2"
+  }
+}

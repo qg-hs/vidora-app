@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vidora</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; background: transparent; }
+      body {
+        display: grid;
+        place-items: center;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .splash {
+        display: grid;
+        place-items: center;
+      }
+      .mark {
+        display: block;
+        width: min(148px, 46vh);
+        height: auto;
+        transform-origin: center;
+      }
+      .glyph {
+        opacity: 0;
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        animation: drawGlyph 900ms 340ms cubic-bezier(.6, 0, .2, 1) forwards;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .mark { animation: pulseMark 2.6s ease-in-out infinite; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .glyph { animation: none; opacity: 1; stroke-dashoffset: 0; }
+      }
+      @keyframes drawGlyph {
+        from { opacity: 1; stroke-dashoffset: 1; }
+        to { opacity: 1; stroke-dashoffset: 0; }
+      }
+      @keyframes pulseMark {
+        0%, 100% { opacity: .5; transform: scale(.85); }
+        50% { opacity: 1; transform: scale(1); }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="splash">
+      <svg class="mark" viewBox="0 0 128 128" fill="none" role="img" aria-label="Vidora">
+        <defs>
+          <linearGradient id="markFill" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FFE96B" />
+            <stop offset=".52" stop-color="#F7E35A" />
+            <stop offset="1" stop-color="#91E66E" />
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="120" height="120" rx="28" fill="#CFE96B" />
+        <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#markFill)" />
+        <path
+          class="glyph"
+          d="M38 42L64 90L90 42"
+          pathLength="1"
+          stroke="#1D1D1D"
+          stroke-width="15.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </main>
+  </body>
+</html>

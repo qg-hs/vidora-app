@@ -1,0 +1,55 @@
+{
+  "name": "@vidora/nodes-scaffold",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./federation": "./federation.ts",
+    "./readme.md": "./readme.md",
+    "./runtime": "./src/runtime.ts",
+    "./nodeSkeleton": "./src/nodeSkeleton.vue",
+    "./connection": "./src/connection.ts",
+    "./values": "./src/values.ts",
+    "./nodeInputs": "./src/nodeInputs.ts",
+    "./utils": "./src/nodeInputs.ts",
+    "./nodeEvent": "./src/nodeEvent.ts",
+    "./nodeDocument": "./src/nodeDocument.ts",
+    "./nodeAi": "./src/nodeAi.ts",
+    "./nodeFfmpeg": "./src/nodeFfmpeg.ts",
+    "./nodeAsr": "./src/nodeAsr.ts",
+    "./nodeServer": "./src/nodeServer.ts",
+    "./serverClient": "./src/serverClient.ts",
+    "./workspaceFiles": "./src/workspaceFiles.ts",
+    "./nodeTools": "./src/nodeTools.ts",
+    "./flowCompat": "./src/flowCompat.ts"
+  },
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.42",
+    "element-plus": "^2.14.5",
+    "@xyflow/vue": "^2.0.3"
+  },
+  "dependencies": {
+    "@vidora/asr": "workspace:*",
+    "@vidora/file": "workspace:*",
+    "@vidora/ffmpeg": "workspace:*",
+    "@vidora/plugin-server": "workspace:*",
+    "@earendil-works/pi-agent-core": "1.7.0",
+    "@earendil-works/pi-ai": "1.7.0",
+    "@tabler/icons-vue": "^3.46.0",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "vite": "^8.2.2",
+    "eventsource-parser": "3.1.1",
+    "zod": "^4.6.2"
+  },
+  "devDependencies": {
+    "@form-create/element-ui": "^3",
+    "@module-federation/vite": "1.25.1",
+    "typescript": "~6.0.3",
+    "vue-tsc": "^3.3.11",
+    "@vidora/tools-scaffold": "workspace:*"
+  }
+}

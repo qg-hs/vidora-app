@@ -1,0 +1,76 @@
+{
+  "productName": "Vidora",
+  "identifier": "local.vidora.desktop",
+  "version": "../../../package.json",
+  "build": {
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../../../build/web",
+    "beforeDevCommand": "bun run --cwd ../.. dev:web",
+    "beforeBuildCommand": "bun run --cwd ../.. build:tauri:sidecar"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' tauri: http://tauri.localhost; script-src 'self' blob: tauri: http://tauri.localhost; connect-src 'self' ipc: http://ipc.localhost tauri: http://tauri.localhost http://127.0.0.1:* http://localhost:5173; img-src 'self' data: blob: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "dmg",
+      "app",
+      "appimage",
+      "deb"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/vidora-server"
+    ],
+    "resources": {
+      "../../../build/server": "build/server",
+      "../../../build/tools": "build/tools",
+      "../../../build/pluginMetadata": "build/pluginMetadata",
+      "../../../build/mcp": "build/mcp",
+      "../../../build/skills": "build/skills"
+    },
+    "createUpdaterArtifacts": true,
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "vidora"
+        ]
+      }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNENTY5RDBCQjkyM0NCOUEKUldTYXl5TzVDNTFXUFZObm5oaTVGOW82YW04VGtDWndqbURwbkNBMWVNVWlWV1JMRVVsMURZN1oK",
+      "endpoints": [
+        "https://github.com/qg-hs/vidora-app/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

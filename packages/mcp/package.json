@@ -1,0 +1,29 @@
+{
+  "name": "@vidora/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./skill": {
+      "types": "./src/skill.d.ts",
+      "default": "./skills/vidora/SKILL.md"
+    }
+  },
+  "bin": {
+    "vidora-mcp": "./src/stdio.ts"
+  },
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@vidora/file": "workspace:*",
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@modelcontextprotocol/core": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
+    "zod": "^4.6.2",
+    "@vidora/i18n": "workspace:*"
+  }
+}

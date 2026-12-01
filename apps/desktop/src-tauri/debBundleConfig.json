@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "linux": {
+      "deb": {
+        "compression": {
+          "type": "xz",
+          "level": 6
+        }
+      }
+    }
+  }
+}

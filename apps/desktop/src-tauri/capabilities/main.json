@@ -1,0 +1,24 @@
+{
+  "identifier": "main",
+  "description": "Vidora main window permissions",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "clipboard-manager:default",
+    "notification:default",
+    "updater:default",
+    "opener:default",
+    "process:default",
+    "deep-link:default",
+    "core:window:allow-set-theme",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-is-maximized",
+    "core:window:allow-start-dragging",
+    "core:menu:default"
+  ]
+}
