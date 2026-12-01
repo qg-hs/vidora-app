@@ -19,7 +19,11 @@ export function serializeCanvasFile(nodes: Node[], edges: Edge[], viewport: View
       };
       return parentId ? { ...saved, parentNode: parentId } : saved;
     }),
-    edges: edges.map(({ selected, ...edge }) => edge),
+    edges: edges.map(({ selected, class: edgeClass, ...edge }) => {
+      if (typeof edgeClass !== "string") return edge;
+      const classNames = edgeClass.split(/\s+/).filter(name => name && name !== "edgeActive" && name !== "edgeHighlight");
+      return classNames.length ? { ...edge, class: classNames.join(" ") } : edge;
+    }),
     viewport,
   };
 }

@@ -1,6 +1,6 @@
 import { inject, nextTick, watch, type Ref } from "vue";
 import { type XYPosition } from "@xyflow/vue";
-import { useVueFlow } from "./flowCompat";
+import { fitViewWithTimeout, useVueFlow } from "./flowCompat";
 import { useNodeEvent, useNodeToolsContext, validateConnection } from "@vidora/nodes-scaffold/runtime";
 import { canvasSchemas, isNodeToolAllowed, type CanvasContext, type CanvasToolCall } from "@vidora/tool-canvas/runtime";
 import { asrRequestSchema } from "@vidora/tools-scaffold/runtime";
@@ -305,7 +305,7 @@ export function useCanvasTools(options: {
         await nextTick();
         signal.throwIfAborted();
         flow.updateNodeInternals(nodeIds ?? flow.getNodes.value.map(node => node.id));
-        const fitted = await flow.fitView({ nodes: nodeIds?.map(id => ({ id })), padding: 0.2, duration: 0 });
+        const fitted = await fitViewWithTimeout(flow, { nodes: nodeIds?.map(id => ({ id })), padding: 0.2, duration: 0 });
         signal.throwIfAborted();
         return { fitted, nodeIds: nodeIds?.slice(0, 100), nodeCount: nodeIds?.length ?? flow.nodes.value.length, truncated: (nodeIds?.length ?? 0) > 100, viewport: { ...flow.viewport.value } };
       }

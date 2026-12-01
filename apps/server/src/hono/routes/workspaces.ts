@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { lstat, mkdir, mkdtemp, open, readdir, readFile, realpath, rm, stat } from "@vidora/file";
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -13,6 +14,12 @@ import u from "@/utils";
 import { toHttpRequest } from "../request";
 
 export const workspaces = new Hono();
+
+const maxWorkspaceFileBytes = 1024 * 1024 * 1024;
+workspaces.use("/files/write", bodyLimit({
+  maxSize: maxWorkspaceFileBytes,
+  onError: c => c.json(error("工作区文件不能超过 1 GB", null, 413), 413),
+}));
 
 workspaces.get("/check", async c => {
   const directory = c.req.query("directory");
@@ -199,7 +206,7 @@ workspaces.get("/files/export", async c => {
   const parsed = z.object({ directory: z.string().min(1).max(4096) }).safeParse(c.req.query());
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const directory = await u.workspace.resolveWorkspace(toHttpRequest(c), parsed.data.directory);
-  const maxBytes = 1024 * 1024 * 1024;
+  const maxBytes = maxWorkspaceFileBytes;
   const files: Record<string, Uint8Array> = Object.create(null);
   let entries = 0;
   let totalBytes = 0;

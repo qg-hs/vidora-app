@@ -13,6 +13,7 @@ ai.get("/models", async c => c.json(success(await u.ai.listAiModels())));
 ai.get("/media/models", async c => c.json(success(await u.mediaGeneration.listMediaModels())));
 
 ai.post("/media/tasks/status", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({ directory: z.string().min(1).max(4096), taskIds: z.array(z.uuid()).min(1).max(100), resume: z.boolean().optional() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const cwd = await u.workspace.resolveWorkspace(toHttpRequest(c), parsed.data.directory);
@@ -21,6 +22,7 @@ ai.post("/media/tasks/status", async c => {
 });
 
 ai.post("/media/tasks/cancel", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({ directory: z.string().min(1).max(4096), taskIds: z.array(z.uuid()).min(1).max(100) }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const cwd = await u.workspace.resolveWorkspace(toHttpRequest(c), parsed.data.directory);
@@ -29,6 +31,7 @@ ai.post("/media/tasks/cancel", async c => {
 });
 
 ai.post("/media/price", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({ directory: z.string().min(1).max(4096).optional(), mediaType: z.enum(["image", "video", "audio"]) }).passthrough().safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const { directory, mediaType, ...request } = parsed.data;
@@ -41,6 +44,7 @@ ai.post("/media/price", async c => {
 });
 
 ai.post("/media/balance", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({ providerId: z.string().regex(/^[a-z][a-zA-Z0-9]{0,95}$/), apiKey: z.string().max(16384).optional() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   c.header("Cache-Control", "no-store");

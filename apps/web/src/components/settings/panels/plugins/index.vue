@@ -18,8 +18,8 @@
             <el-button size="small" type="primary" :icon="IconUpload" :loading="installing" aria-label="安装本地插件" @click="pluginFileInput?.click()">
               安装插件
             </el-button>
-            <input ref="pluginFileInput" type="file" :accept="agentSupportEnabled ? '.tool.js,.agent.zip,.zip,.md,.tar,.tar.gz,.tgz' : '.tool.js,.zip,.md,.tar,.tar.gz,.tgz'" hidden @change="installFile" />
-            <template v-if="agentSupportEnabled && selectedType === 'agent'">
+            <input ref="pluginFileInput" type="file" accept=".tool.js,.agent.zip,.zip,.md,.tar,.tar.gz,.tgz" hidden @change="installFile" />
+            <template v-if="selectedType === 'agent'">
               <el-button size="small" :icon="IconLink" :disabled="loading || !canManageAgents" @click="agentConnectVisible = true">连接远程 Agent</el-button>
               <el-button size="small" :icon="IconSettings" :disabled="loading || !canManageAgents" @click="a2aSettingsVisible = true">A2A 服务</el-button>
             </template>
@@ -37,8 +37,6 @@
             :key="type"
             class="filterButton"
             type="button"
-            :disabled="type === 'agent' && !agentSupportEnabled"
-            :title="type === 'agent' && !agentSupportEnabled ? '测试阶段，暂未开放' : undefined"
             :aria-pressed="selectedType === type"
             @click="selectedType = type">
             {{ category.label }}
@@ -208,13 +206,12 @@ import type { Plugin, PluginType } from "./types";
 import { installPluginFile } from "../../installPluginFile";
 
 const { visible = true } = defineProps<{ visible?: boolean }>();
-const agentSupportEnabled = false;
 const pluginTypes = {
   node: { label: "节点", path: "nodes", icon: IconBox, tagType: "primary" },
   ext: { label: "文件扩展", path: "ext", icon: IconFileText, tagType: "info" },
   skill: { label: "技能", path: "skills", icon: IconBook, tagType: "success" },
   tool: { label: "工具", path: "tools", icon: IconTool, tagType: "warning" },
-  agent: { label: "Agent", path: agentSupportEnabled ? "agents" : null, icon: IconSparkles2, tagType: "danger" },
+  agent: { label: "Agent", path: "agents", icon: IconSparkles2, tagType: "danger" },
 } as const;
 const activeTab = ref<"installed" | "mcp" | "ffmpeg">("installed");
 const selectedType = ref<PluginType | "all">("all");
@@ -391,7 +388,7 @@ async function installFile(event: Event) {
       ? "skill"
       : undefined;
     if (!type) throw new Error("不支持这个安装文件。请选择工具 .tool.js 或技能 .zip、.md、.tar、.tar.gz、.tgz。");
-    if (type === "agent" && !agentSupportEnabled) throw new Error("Agent 功能处于测试阶段，暂未开放安装");
+
     await installPluginFile(type, file);
     ElMessage.success(`${pluginTypes[type].label}已安装`);
   } catch (error) {

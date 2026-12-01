@@ -8,6 +8,11 @@ import { toHttpRequest } from "../request";
 
 export const providers = new Hono();
 
+providers.use("*", async (c, next) => {
+  if (c.req.method !== "GET") u.mcpControl.assertAppRequest(toHttpRequest(c));
+  await next();
+});
+
 providers.post("/models", async c => {
   const parsed = z.object({
     apiUrl: z.url().refine(value => {
@@ -93,6 +98,7 @@ providers.post("/media/validate", async c => {
 });
 
 providers.get("/media/source", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({ fileName: u.mediaProvider.mediaProviderFileSchema }).safeParse(c.req.query());
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   c.header("Cache-Control", "no-store");

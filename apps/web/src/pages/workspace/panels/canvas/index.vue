@@ -2,7 +2,7 @@
   <div
     ref="canvasElement"
     class="canvas"
-    :class="{ canvasUnselected: !canvasId, edgesHidden: !showEdges, handMode, multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled }"
+    :class="{ canvasUnselected: !canvasId, edgesHidden: !showEdges, handMode, multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled, edgeAnimationEnabled: generalSettings.canvasEdgeAnimationEnabled }"
     :style="{ '--canvasEdgeColor': generalSettings.canvasEdgeColorMode === 'custom' ? generalSettings.canvasEdgeColor : 'var(--el-color-primary)' }"
     @dblclick="openNodeMenu"
     @wheel.capture="zoomCanvas"
@@ -130,7 +130,7 @@
 
 <script setup lang="ts">
 import { t, translate } from "@vidora/i18n/vue";
-import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, onScopeDispose, provide, ref, shallowReactive, shallowRef, watch } from "vue";
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, onScopeDispose, provide, ref, shallowReactive, shallowRef, watch, watchEffect } from "vue";
 import axios from "axios";
 import { debounce } from "lodash-es";
 import { ElMessage } from "element-plus";
@@ -216,6 +216,18 @@ const assetsVisible = ref(false);
 const assetLibraryRef = ref<InstanceType<typeof assetLibrary>>();
 const edgeDisconnect = ref<{ id: string; x: number; y: number }>();
 const flow = setupVueFlow({ id: props.runtimeKey });
+watchEffect(() => {
+  const activeIds = new Set(flow.nodes.value.filter(node => node.selected || node.dragging).map(node => node.id));
+  const highlight = generalSettings.value.canvasEdgeColorMode !== "none";
+  for (const edge of flow.edges.value) {
+    const active = activeIds.has(edge.source) || activeIds.has(edge.target);
+    if (!active) {
+      if (edge.class !== "edgeDefault") edge.class = "edgeDefault";
+      continue;
+    }
+    edge.class = highlight ? "edgeDefault edgeActive edgeHighlight" : "edgeDefault edgeActive";
+  }
+});
 const remoteNodeTypes = shallowRef<string[]>([]);
 watch(
   () => [...new Set(flow.getNodes.value.map((item) => item.type).filter((type): type is string => !!type?.startsWith("remote-")))].sort().join("|"),
@@ -772,7 +784,7 @@ const nodeRuntimeFields = new Set([
   "dragging",
   "events",
 ]);
-const edgeRuntimeFields = new Set(["data", "selected", "sourceNode", "targetNode", "sourceX", "sourceY", "targetX", "targetY", "events"]);
+const edgeRuntimeFields = new Set(["data", "class", "selected", "sourceNode", "targetNode", "sourceX", "sourceY", "targetX", "targetY", "events"]);
 // ACT: 仅增删、替换元素时扫描列表；位移与 data 各自监听，单个节点变化不遍历其余节点。
 watch(
   () => [...flow.nodes.value, ...flow.edges.value],
@@ -1479,8 +1491,17 @@ const defaultEdgeOptions = markRaw({
     visibility: hidden !important;
   }
 
-  :deep(.vue-flow__edge.edgeActive .vue-flow__edge-path) {
+  :deep(.vue-flow__edge.edgeHighlight .vue-flow__edge-path) {
     stroke: var(--canvasEdgeColor);
+  }
+
+  &.edgeAnimationEnabled :deep(.vue-flow__edge.edgeActive .vue-flow__edge-path) {
+    stroke-dasharray: 7 5;
+    animation: edgeFlow .7s linear infinite;
+  }
+
+  @keyframes edgeFlow {
+    to { stroke-dashoffset: -12; }
   }
 
   &:has(.selectionConnection) :deep(.vue-flow__node:not(.selected) .nodeHandle.target .handleIcon) {

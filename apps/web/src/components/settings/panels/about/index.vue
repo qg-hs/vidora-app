@@ -6,7 +6,6 @@
         <h3>Vidora · 维景</h3>
         <div class="brandMeta">
           <span v-if="currentVersion">v{{ currentVersion }}</span>
-          <el-tag v-if="snapshot?.channel" type="info" size="small" round>{{ snapshot?.channel }}</el-tag>
         </div>
       </div>
     </div>
@@ -23,7 +22,7 @@
           <a :href="desktopReleasePage" target="_blank" rel="noopener noreferrer">{{ desktopReleaseRepository }}</a>
           <el-badge isDot :hidden="!hasDesktopUpdate">
             <el-button size="small" type="primary" plain :loading="checking" @click="openUpdate">
-              {{ snapshot?.installFailure ? "查看更新失败原因" : snapshot?.updating || action === "download" ? "查看更新进度" : snapshot?.updateReady ? "更新已就绪" : hasDesktopUpdate ? "查看新版本" : "检查更新" }}
+              {{ snapshot?.updating || action === "download" ? "查看更新进度" : snapshot?.updateReady ? "更新已就绪" : hasDesktopUpdate ? "查看新版本" : "检查更新" }}
             </el-button>
           </el-badge>
         </div>
@@ -34,16 +33,6 @@
           <p id="desktopAutoUpdateHint" class="autoUpdateHint">关闭后仍会检查新版本并在侧栏提醒，不会自动下载。</p>
         </div>
         <el-switch :modelValue="desktopAutoUpdate" size="small" :loading="autoUpdateSaving" :disabled="!actualPlatform.isDesktop" aria-label="自动下载安装包" aria-describedby="desktopAutoUpdateHint" @change="(value) => saveAutoUpdate(value === true)" />
-      </div>
-      <div v-if="snapshot?.hash" class="buildInfo">
-        <span>构建标识</span>
-        <code>{{ snapshot.hash }}</code>
-      </div>
-      <div v-if="snapshot?.installFailure" class="installFailureNotice" role="alert">
-        <strong>上次更新未成功</strong>
-        <p>{{ snapshot.installFailure.message }}</p>
-        <p>请从维护者提供的发布渠道获取完整安装包，关闭客户端后重新安装。</p>
-        <el-button v-if="snapshot.installFailure.downloadUrl" tag="a" type="primary" size="small" :href="snapshot.installFailure.downloadUrl" target="_blank" rel="noopener noreferrer">前往下载页</el-button>
       </div>
     </el-card>
 
@@ -72,7 +61,7 @@
           </div>
         </div>
         <div
-          v-if="!updateError && !snapshot?.installFailure && (action === 'download' || updateProgress || (snapshot?.updateReady && !updateInProgress))"
+          v-if="!updateError && (action === 'download' || updateProgress || (snapshot?.updateReady && !updateInProgress))"
           class="updateProgress">
           <div v-if="updateInProgress" class="progressHeader">
             <span>{{ updateProgress?.phase === "preparing" ? "正在校验更新包" : "下载进度" }}</span>
@@ -98,24 +87,19 @@
             </div>
           </div>
           <p v-if="isPatchUpdate" class="patchNotice">这是同版本的小补丁更新，版本号保持不变。</p>
-          <div v-if="snapshot.channel || snapshot.latestHash" class="releaseMeta">
-            <el-tag v-if="snapshot.channel" type="info" size="small" round>{{ snapshot.channel }}</el-tag>
-            <code v-if="snapshot.latestHash" :title="snapshot.latestHash">{{ snapshot.latestHash }}</code>
-          </div>
         </div>
       </div>
       <template #footer>
         <el-button size="small" @click="resultVisible = false">关闭</el-button>
-        <el-button v-if="updateError && !snapshot?.installFailure && !updateInProgress" tag="a" size="small" :href="desktopReleasePage" target="_blank" rel="noopener noreferrer">前往下载页</el-button>
-        <el-button v-if="snapshot?.installFailure" tag="a" type="primary" size="small" :href="snapshot.installFailure.downloadUrl" target="_blank" rel="noopener noreferrer">前往下载页</el-button>
+        <el-button v-if="updateError && !updateInProgress" tag="a" size="small" :href="desktopReleasePage" target="_blank" rel="noopener noreferrer">前往下载页</el-button>
         <el-button v-else-if="snapshot?.updating && !working" size="small" type="primary" @click="runUpdate('read')">重新读取状态</el-button>
         <el-button
-          v-else-if="snapshot?.canUpdate && snapshot.updateAvailable"
+          v-else-if="snapshot?.updateAvailable"
           size="small"
           type="primary"
           :loading="working"
           @click="runUpdate(snapshot.updateReady ? 'apply' : 'download')">
-          {{ snapshot.updateReady ? (snapshot.canInstallUpdate ? "更新并重启" : "打开安装包位置") : "下载更新" }}
+          {{ snapshot.updateReady ? "更新并重启" : "下载更新" }}
         </el-button>
       </template>
     </el-dialog>
@@ -165,34 +149,31 @@ const updatePercentage = computed(() => !updateInProgress.value && snapshot.valu
   : updateProgress.value?.total ? Math.min(100, Math.floor(updateProgress.value.received / updateProgress.value.total * 100)) : 0);
 const resultVisible = ref(false);
 const resultTitle = computed(() => {
-  if (snapshot.value?.installFailure) return translate("上次更新未成功");
   if (updateError.value) return translate("更新未完成");
   if (checking.value) return translate("正在检查更新");
   if (action.value === "read") return translate("正在读取更新状态");
-  if (action.value === "apply") return snapshot.value?.canInstallUpdate ? translate("等待安装确认") : translate("正在打开安装包位置");
+  if (action.value === "apply") return translate("等待安装确认");
   if (working.value) return translate("正在准备更新");
   if (snapshot.value?.updateReady) return translate("更新已准备完成");
   if (isPatchUpdate.value) return translate("发现小补丁更新");
   return snapshot.value?.updateAvailable ? translate("发现新版本") : translate("暂无更新");
 });
 const resultMessage = computed(() => {
-  if (snapshot.value?.installFailure) return snapshot.value.installFailure.message;
   if (updateError.value) return updateError.value;
   if (checking.value) return translate("正在获取最新版本信息…");
   if (action.value === "read") return translate("正在确认客户端的更新状态，请稍候…");
-  if (action.value === "apply") return snapshot.value?.canInstallUpdate ? translate("请在原生弹窗选择“稍后”或“更新并重启”。") : translate("正在显示本机已校验的安装包。");
+  if (action.value === "apply") return translate("请在原生弹窗选择“稍后”或“更新并重启”。");
   if (working.value) return translate("正在下载并校验更新包，可以关闭此弹窗继续使用。");
-  if (snapshot.value?.updateReady) return snapshot.value.canInstallUpdate ? translate("安装包已校验。你可以继续工作，或选择“更新并重启”。") : translate("安装包已通过 SHA-256 校验。点击“打开安装包位置”，再手动安装。");
+  if (snapshot.value?.updateReady) return translate("安装包已校验。你可以继续工作，或选择“更新并重启”。");
   if (!snapshot.value?.updateAvailable) return t`当前已是最新版本 v${currentVersion.value}`;
-  if (snapshot.value.canInstallUpdate) return translate("下载完成后可以选择稍后或更新并重启；下载本身不会关闭应用。");
-  return snapshot.value.canUpdate ? translate("发现正式版，下载安装包后可手动安装。") : translate("当前客户端不支持应用内更新，请下载安装包。");
+  return translate("下载完成后可以选择稍后或更新并重启；下载本身不会关闭应用。");
 });
 
 onMounted(() => { if (actualPlatform.isDesktop) void runDesktopUpdate("read").catch(() => {}); });
 
 function openUpdate() {
   resultVisible.value = true;
-  if (working.value || snapshot.value?.updateReady || snapshot.value?.installFailure || (hasDesktopUpdate.value && !updateError.value)) return;
+  if (working.value || snapshot.value?.updateReady || (hasDesktopUpdate.value && !updateError.value)) return;
   void runUpdate("check");
 }
 
@@ -224,10 +205,6 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
   try {
     const result = await runDesktopUpdate(nextAction);
     if (nextAction === "download") await offerDesktopUpdateInstall(result);
-    else if (nextAction === "apply" && !result.canInstallUpdate && !updateError.value) {
-      resultVisible.value = false;
-    }
-    if (snapshot.value?.channel === "dev") updateError.value = "开发版本不提供更新检查，请使用正式桌面客户端。";
   } catch {
     // 错误与交接状态由全局 Store 保留，关闭面板不取消更新观察。
   }
@@ -239,10 +216,6 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
   display: flex;
   flex-direction: column;
   gap: 12px;
-
-  .updateCredential {
-    :deep(.el-input) { margin-bottom: 8px; }
-  }
 
   .brand {
     display: flex;
@@ -332,10 +305,6 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
         .updateCopy {
           flex: 1;
           min-width: 120px;
-
-          .cardDescription {
-            margin-top: 4px;
-          }
         }
 
         .updateActions {
@@ -352,30 +321,6 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
           }
         }
       }
-    }
-
-    .buildInfo {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 8px 12px;
-      margin-top: 12px;
-      color: var(--el-text-color-secondary);
-      font-size: 12px;
-
-      code {
-        overflow-wrap: anywhere;
-      }
-    }
-
-    .installFailureNotice {
-      margin-top: 14px;
-      padding: 12px;
-      border-radius: var(--ui-radius);
-      background: var(--el-color-danger-light-9);
-
-      strong { color: var(--el-color-danger); }
-      p { margin: 8px 0 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
     }
 
     &.maintainerCard {
@@ -538,21 +483,6 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
       line-height: 1.6;
     }
 
-    .releaseMeta {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid var(--el-border-color-lighter);
-      color: var(--el-text-color-secondary);
-      font-size: 12px;
-
-      code {
-        overflow-wrap: anywhere;
-      }
-    }
   }
 }
 

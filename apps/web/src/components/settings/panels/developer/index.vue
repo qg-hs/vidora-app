@@ -41,7 +41,6 @@
           <h3>手动安装插件</h3>
           <el-select v-model="installType" class="typeSelect" :disabled="!!installing" aria-label="安装插件类型">
             <el-option v-for="(item, type) in installTypes" :key="type" :label="item.label" :value="type" />
-            <el-option label="Agent（暂未开放）" value="agent" disabled />
           </el-select>
         </div>
         <div class="toolDescription">
@@ -130,6 +129,7 @@ function confirmDeveloper() {
 const installTypes = {
   skill: { get label() { return translate("技能"); }, accept: ".zip,.md,.tar,.tar.gz,.tgz", example: "skill.zip", get description() { return translate("支持包含技能与资源的 .zip 包、SKILL.md，以及 .tar、.tar.gz、.tgz 包。"); } },
   tool: { get label() { return translate("工具"); }, accept: ".tool.js", example: "canvas.tool.js", get description() { return translate("选择脚手架打包的 .tool.js 文件。"); } },
+  agent: { get label() { return translate("Agent"); }, accept: ".agent.zip", example: "storyboardTeam.agent.zip", get description() { return translate("选择团队脚手架打包的 .agent.zip 文件。"); } },
 };
 const installType = ref<keyof typeof installTypes>("tool");
 const selectedInstaller = computed(() => installTypes[installType.value]);

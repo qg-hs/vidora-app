@@ -19,8 +19,7 @@ await initializeServer({
   dataDirectory,
   toolsRoot: resolve(appDirectory, "build/tools"),
   pluginMetadataRoot: resolve(appDirectory, "build/pluginMetadata"),
-  // ACT: 暂不安装内置团队，随团队打包一同恢复。
-  // agentsRoot: resolve(appDirectory, "build/agents"),
+  agentsRoot: resolve(appDirectory, "build/agents"),
   skillsRoot: resolve(appDirectory, fromSource ? "packages/skills" : "build/skills"),
 });
 

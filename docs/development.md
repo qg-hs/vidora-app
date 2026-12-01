@@ -72,7 +72,7 @@ Windows 安装器负责注册协议；macOS 需要将应用放入 `/Applications
 cd /path/to/vidora
 bun install
 
-# 首次开发或修改插件后，构建工具、节点和文件扩展并同步到 vidoraData/
+# 首次开发或修改插件后，构建工具、节点和文件扩展；工具同步到 vidoraData/
 bun run dev:plugins
 
 # 同时启动 Web 与业务 Server
@@ -93,10 +93,11 @@ bun run dev
 | `bun run dev:server` | 单独启动业务 Server。 |
 | `bun run dev:plugins` | 构建节点和文件扩展的 MF2 资源，构建并同步 Agent 工具到开发数据目录。 |
 | `bun run dev:desktop` | 启动 Tauri、Vite 和开发 sidecar，不构建插件。 |
-| `bun run build` | 构建工具、文件扩展、Web 和 Server；Server 构建包含 MCP 与技能，不构建节点。 |
-| `bun run build:server` | 完整构建节点、工具、文件扩展、Web、Server、MCP 和技能，供独立运行及桌面打包复用。 |
-| `bun run build:nodes` | 构建节点到 `build/nodes/`，不写入 `vidoraData/nodes/`。 |
+| `bun run build` | 完整构建工具、节点、文件扩展、Web、Server、MCP、技能和团队，供独立运行及桌面打包复用。 |
+| `bun run build:server` | 与 `build` 相同，构建全部产物。 |
+| `bun run build:nodes` | 构建节点到 `build/mfPlugins/nodes/` 与 `build/pluginMetadata/nodes/`，不写入 `vidoraData/`。 |
 | `bun run build:tools` | 构建工具到 `build/tools/`，不写入 `vidoraData/tools/`。 |
+| `bun run build:teams` | 构建团队到 `build/agents/` 并生成 `.agent.zip`。 |
 | `bun run start:server` | 运行 `build/server/` 中已构建的服务。 |
 | `bun run build:desktop` / `bun run package:desktop` | 执行 Tauri 构建并生成当前平台的安装包和随包资源。 |
 | `bun run typecheck` | 单独执行各工作区的类型检查。 |
@@ -132,7 +133,7 @@ bun run build:server
 bun run start:server
 ```
 
-然后打开 `http://localhost:3000`。这套命令使用仓库根目录的默认 `vidoraData/`；服务首次启动会从构建产物初始化内置节点、工具和技能，保留已有插件文件。迁移到其他目录或机器时，需一并处理运行依赖、配置和工作区，不能只复制 `build/` 就视作完整安装。
+然后打开 `http://localhost:3000`。这套命令使用仓库根目录的默认 `vidoraData/`；服务首次启动会登记内置节点/扩展元数据，并同步工具、技能和团队到数据目录，保留已有插件文件。迁移到其他目录或机器时，需一并处理运行依赖、配置和工作区，不能只复制 `build/` 就视作完整安装。
 
 独立 Server 采用单进程运行。桌面端由 Tauri 启动同一服务的 Bun sidecar，默认监听系统分配的回环端口。目录选择、原生保存与桌面更新等能力仅由桌面宿主提供。
 

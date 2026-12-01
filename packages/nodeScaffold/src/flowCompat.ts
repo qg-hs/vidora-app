@@ -88,8 +88,51 @@ export function wrapCanvasNode(node: InternalNode): CanvasNode {
   return proxy;
 }
 
+// ACT: 同一个节点在组件、findNode、getNodes 中必须返回同一个代理，否则“节点是否仍是当前节点”的引用比较永远失败。
+const sharedNodeProxies = new WeakMap<object, Map<string, CanvasNode>>();
+
+function getSharedNodeProxy(store: ReturnType<typeof useVueFlowStore>, id: string) {
+  let proxies = sharedNodeProxies.get(store);
+  if (!proxies) {
+    proxies = new Map();
+    sharedNodeProxies.set(store, proxies);
+  }
+  const cached = proxies.get(id);
+  if (cached) return cached;
+  let lastInternal: InternalNode | undefined;
+  const currentInternal = () => {
+    const internal = store.nodeLookup.get(id);
+    if (internal) lastInternal = internal;
+    return internal ?? lastInternal;
+  };
+  const proxy = new Proxy({} as CanvasNode, {
+    get(_target, key) {
+      const internal = currentInternal();
+      return internal ? Reflect.get(wrapCanvasNode(internal), key) : undefined;
+    },
+    set(_target, key, value) {
+      const internal = currentInternal();
+      return internal ? Reflect.set(wrapCanvasNode(internal), key, value) : false;
+    },
+    has(_target, key) {
+      const internal = currentInternal();
+      return internal ? key in wrapCanvasNode(internal) : false;
+    },
+    ownKeys() {
+      const internal = currentInternal();
+      return internal ? Reflect.ownKeys(wrapCanvasNode(internal)) : [];
+    },
+    getOwnPropertyDescriptor(_target, key) {
+      const internal = currentInternal();
+      return internal ? Reflect.getOwnPropertyDescriptor(wrapCanvasNode(internal), key) : undefined;
+    },
+  }) as CanvasNode;
+  proxies.set(id, proxy);
+  return proxy;
+}
+
 export function enhanceFlow(flow: VueFlowInstance, store: ReturnType<typeof useVueFlowStore>): CanvasFlow {
-  const toInternal = (node: Node) => wrapCanvasNode(store.nodeLookup.get(node.id)!);
+  const toInternal = (node: Node) => getSharedNodeProxy(store, node.id);
   return Object.assign({}, flow, {
     store,
     vueFlowRef: computed(() => store.vueFlowRef),
@@ -112,7 +155,7 @@ export function enhanceFlow(flow: VueFlowInstance, store: ReturnType<typeof useV
     getSelectedNodes: computed(() => store.nodes.filter(node => node.selected).map(toInternal)),
     findNode: <T = Record<string, unknown>>(id?: string | null) => {
       const node = id ? store.nodeLookup.get(id) : undefined;
-      return node ? wrapCanvasNode(node) as CanvasNode & { data: T } : undefined;
+      return node ? getSharedNodeProxy(store, id!) as CanvasNode & { data: T } : undefined;
     },
     findEdge: (id?: string | null) => id ? store.edgeLookup.get(id) : undefined,
     dimensions: computed(() => store.dimensions),
@@ -152,27 +195,7 @@ export function setupCanvasFlow(options?: VueFlowProps): CanvasFlow {
 export function useCanvasNode<T = Record<string, unknown>>(id?: string) {
   const result = useRawNode(id);
   const store = useVueFlowStore();
-  // ACT: 保持节点对象可读写的稳定引用，属性始终转发到当前 store 内部节点。
-  const node = new Proxy({} as CanvasNode, {
-    get(_target, key) {
-      const internal = store.nodeLookup.get(result.id);
-      if (internal) return Reflect.get(wrapCanvasNode(internal), key);
-      return result.node.value ? Reflect.get(result.node.value, key) : undefined;
-    },
-    set(_target, key, value) {
-      const internal = store.nodeLookup.get(result.id);
-      if (internal) return Reflect.set(wrapCanvasNode(internal), key, value);
-      if (result.node.value) return Reflect.set(result.node.value, key, value);
-      return false;
-    },
-    has(_target, key) { return store.nodeLookup.has(result.id) && key in wrapCanvasNode(store.nodeLookup.get(result.id)!); },
-    ownKeys() { const internal = store.nodeLookup.get(result.id); return internal ? Reflect.ownKeys(wrapCanvasNode(internal)) : []; },
-    getOwnPropertyDescriptor(_target, key) {
-      const internal = store.nodeLookup.get(result.id);
-      return internal ? Reflect.getOwnPropertyDescriptor(wrapCanvasNode(internal), key) : undefined;
-    },
-  });
-  return { ...result, node: node as CanvasNode & { data: T } };
+  return { ...result, node: getSharedNodeProxy(store, result.id) as CanvasNode & { data: T } };
 }
 
 export { setupCanvasFlow as setupVueFlow, useCanvasFlow as useVueFlow, useCanvasNode as useNode };

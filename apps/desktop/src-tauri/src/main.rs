@@ -177,6 +177,13 @@ struct FrontendStartupTimings {
     web_ready_ms: u64,
 }
 
+fn startup_animation_enabled(app: &tauri::AppHandle) -> bool {
+    let path = sidecar::data_directory(app).join("settings.json");
+    let Ok(contents) = std::fs::read_to_string(path) else { return true };
+    let Ok(settings) = serde_json::from_str::<serde_json::Value>(&contents) else { return true };
+    settings.pointer("/settings/ui/startupAnimation").and_then(|value| value.as_bool()).unwrap_or(true)
+}
+
 fn main() {
     let startup_clock = sidecar::StartupClock(Instant::now());
     let builder = tauri::Builder::default()
@@ -192,20 +199,22 @@ fn main() {
         .manage(startup_clock)
         .invoke_handler(tauri::generate_handler![desktop_config, save_file, read_text_file, set_app_icon, open_devtools, app_ready, restart_app, log_desktop_error, open_desktop_logs])
         .setup(|app| {
-            let splash = tauri::WebviewWindowBuilder::new(
-                app,
-                "splash",
-                tauri::WebviewUrl::App("splash.html".into()),
-            )
-            .title("Vidora")
-            .inner_size(520.0, 320.0)
-            .decorations(false)
-            .transparent(true)
-            .shadow(false)
-            .resizable(false)
-            .center()
-            .build()?;
-            let _ = splash.show();
+            if startup_animation_enabled(app.handle()) {
+                let splash = tauri::WebviewWindowBuilder::new(
+                    app,
+                    "splash",
+                    tauri::WebviewUrl::App("splash.html".into()),
+                )
+                .title("Vidora")
+                .inner_size(520.0, 320.0)
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .resizable(false)
+                .center()
+                .build()?;
+                let _ = splash.show();
+            }
             sidecar::spawn(app.handle().clone());
             Ok(())
         });

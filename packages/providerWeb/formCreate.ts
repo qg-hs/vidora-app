@@ -36,7 +36,15 @@ export function copyProviderRules(provider?: { id: string; rules?: readonly Reco
       rule.value ??= "1";
       rule.options = [{ label: "国内", value: "1" }, { label: "海外", value: "2" }];
     }
-    rule.effect = { ...rule.effect, required: rule.effect?.required ?? rule.required ?? true };
+    const validations = Array.isArray(rule.validate) ? rule.validate : [];
+    const required = rule.effect?.required
+      ?? rule.required
+      ?? (validations.some(item => item && typeof item === "object" && (item as { required?: unknown }).required === true)
+        ? true
+        : validations.some(item => item && typeof item === "object" && (item as { required?: unknown }).required === false)
+          ? false
+          : true);
+    rule.effect = { ...rule.effect, required };
   }
   return rules;
 }

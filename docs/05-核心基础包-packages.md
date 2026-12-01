@@ -109,18 +109,9 @@ const bunFile = file("video.mp4"); // 需要 Bun.file 能力时
 | `src/protocol.ts` | `pluginServerLimits`、`validateSocketClose`、`bytesToBase64`、`base64ToBytes`、`encodeSocketData`、`decodeSocketData`、`readBody`、`normalizeServicePath`、`matchServicePath` | 协议：消息大小限制、Socket 关闭码、Base64、请求体读取、路径规范化/匹配。 |
 | `src/vue.ts` | `pluginServerKey`、`reactivePluginServer`、`usePluginServerFactory`、`usePluginServer` | Vue 注入：把插件服务转为响应式对象，供组件使用。 |
 
-## 7. `@vidora/startup` —— 原生启动画面
+## 7. 启动画面（已迁移到 Tauri）
 
-| 文件 | 主要方法 | 说明 |
-| --- | --- | --- |
-| `src/index.ts` | `showNativeSplash(assetDir, onClose)` | 按平台选择 macOS/Windows 启动画面；返回 `{ close }`。 |
-| `src/macSplash.ts` | `showMacSplash(assetDir, onClose)` | macOS 原生窗口 + 位图绘制；加载 dylib、逐帧绘制、关闭。 |
-| `src/windowsSplash.ts` | `showWindowsSplash(assetDir, onClose)` | Windows 分层透明窗口、任务栏关闭、Alt+F4、首帧准备、置顶。 |
-| `src/windowsSplashWorker.ts` | `onMessage`、`close` | Windows 启动画面 Worker：在窗口线程释放 GDI/动画资源。 |
-| `src/splashPlayer.ts` | `createSplashPlayer(assetDir, width, height, pixels)` | 启动动画播放器：解析启动资源、按时间绘制、结束填充。 |
-| `native/macSplash.m` | Objective-C | macOS 原生启动窗口。 |
-| `scripts/buildMac.ts` | 顶层脚本 | 下载/校验 ThorVG 源码并编译 macOS 启动库。 |
-| `assets/startup.json`、`assets/mac*`、`assets/windowsX64` | 资源 | 启动动画数据与各平台二进制。 |
+`@vidora/startup` 包已移除。当前启动页由 `apps/web/public/splash.html` 提供，Tauri 根据设置中的 `ui.startupAnimation` 决定是否创建透明 splash 窗口；主窗口就绪后由 `app_ready` 关闭。
 
 ## 8. `@vidora/model-icons`
 

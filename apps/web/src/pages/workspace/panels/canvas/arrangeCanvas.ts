@@ -1,5 +1,5 @@
 import { nextTick } from "vue";
-import type { CanvasFlow } from "./flowCompat";
+import { fitViewWithTimeout, type CanvasFlow } from "./flowCompat";
 import { graphlib, layout } from "@dagrejs/dagre";
 import { getSelectionTree } from "./selectionNodes";
 
@@ -84,7 +84,7 @@ export async function arrangeCanvas(flow: CanvasFlow, signal?: AbortSignal) {
   positions.forEach(({ id, position }) => flow.updateNode(id, { position }));
   await nextTick();
   signal?.throwIfAborted();
-  await flow.fitView({ duration: 0 });
+  await fitViewWithTimeout(flow, { duration: 0 });
   signal?.throwIfAborted();
   return { snapshot, viewport: { ...flow.viewport.value }, arrangedNodeIds: nodes.map((node) => node.id) };
 }

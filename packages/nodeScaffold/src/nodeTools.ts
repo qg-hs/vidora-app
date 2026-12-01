@@ -44,7 +44,13 @@ export const nodeTools = {
       nodeId, name, description: definition.description.trim(),
       parameters,
       async execute(args, context) {
-        const parsed = await definition.parameters.safeParseAsync(args);
+        const input: Record<string, unknown> = { ...(args as Record<string, unknown>) };
+        const allowed = (parameters as { properties?: Record<string, unknown> }).properties;
+        // ACT: 兼容模型把外层 nodeTools 的标识和元数据复制进 args；节点函数自己声明同名字段时保留。
+        if ((input.name === name || input.name === name.slice(5)) && !allowed?.name) delete input.name;
+        if (input.nodeId === nodeId && !allowed?.nodeId) delete input.nodeId;
+        for (const key of ["description", "parameters", "nodeLabel"]) if (!allowed?.[key]) delete input[key];
+        const parsed = await definition.parameters.safeParseAsync(input);
         if (!parsed.success) {
           throw new Error(`节点函数 ${name} 参数校验失败，未执行。请按以下 parameters 修正 args；需要其他操作时，用 getNodeTools 查询此节点的函数后分别调用，不要原样重试。${JSON.stringify({
             nodeId, name, description: entry.description, parameters, issues: parsed.error.issues,

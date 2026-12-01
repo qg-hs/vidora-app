@@ -15,17 +15,16 @@
 - 管理插件（节点/工具/文件扩展/技能/团队）的安装、启用、配置与导出；
 - 管理媒体提供方、媒体任务、价格、余额与视频重拍；
 - 提供 MCP 服务端、MCP 客户端工具与插件服务桥；
-- 处理设置、系统代理、网络传输、个性化记忆与桌面桥接。
+- 处理设置、系统代理、网络传输与个性化记忆。
 
 启动顺序（`src/index.ts`）：
 
 1. 读取 `VIDORA_SERVER_PORT`（默认 `3000`）与 `VIDORA_SERVER_HOST`（仅允许 `127.0.0.1` / `0.0.0.0`）。
-2. 根据源码/构建产物定位仓库根目录、`build/web`、`build/tools`、`build/nodes`、`build/ext`、`build/skills`、`vidoraData/`。
-3. `createApp()`：
+2. 根据源码/构建产物定位仓库根目录、`build/web`、`build/tools`、`build/pluginMetadata`、`build/mcp`、`build/skills`、`build/agents`、`vidoraData/`。
+3. `initializeServer()`：
    - 确定 `VIDORA_DATA_DIR`，初始化 `conf`；
    - 初始化网络（系统代理）；
-   - 设置语言回退，初始化内置插件（tools/nodes/ext/agents）与技能；
-   - 注册安全中间件、语言上下文、body 解析、桌面桥；
+   - 设置语言回退，同步内置工具/技能/团队并登记内置节点与扩展元数据；
    - 由 Hono 提供全部 `/api` 业务接口、MCP/A2A 传输和静态资源。
 4. Hono 监听成功后初始化 MCP 运行时（固定回环地址 + 独立端口）。
 5. MCP stdio 入口在源码模式使用 `packages/mcp/src/stdio.ts`，构建后使用 `build/mcp/stdio.js`。
@@ -34,45 +33,41 @@
 
 | 文件 | 行数 | 主要导出/方法 | 说明 |
 | --- | ---: | --- | --- |
-| `src/index.ts` | 39 | 顶层启动逻辑 | 独立服务入口：解析端口/主机、确定目录、`createApp`、监听、初始化 MCP。校验端口 1–65535、主机仅回环或 `0.0.0.0`。 |
+| `src/index.ts` | 39 | 顶层启动逻辑 | 独立服务入口：解析端口/主机、确定目录、`initializeServer`、监听、初始化 MCP。校验端口 0–65535、主机仅回环或 `0.0.0.0`。 |
 | `src/app.ts` | 90 | `initializeServer(options)` | 初始化数据目录、插件/技能、网络、语言回退和内置插件注册表。 |
 | `src/hono/app.ts` | 90 | `app` | Hono 公共入口：CORS、桌面 token、`/api` 路由汇总、统一错误处理，未知 API 返回 404。 |
 | `src/hono/routes/*.ts` | — | 各业务域 Hono 子应用 | settings、workspaces、nodes、tools、ext、plugins、providers、ai、assets、skills、agents、ffmpeg、singleAgent、media、mcp、agent、browser 等业务路由。 |
 | `src/utils.ts` | 79 | 默认导出聚合对象 | 把 `utils/*`、`agent/*` 等模块聚合成 `u`，路由通过 `import u from "@/utils"` 使用，避免到处深引用。 |
 
-### 2.1 `createApp` 的参数
+### 2.1 `initializeServer` 的参数
 
 ```ts
 type Options = {
-  webRoot: string;          // Web 构建产物
-  appVersion?: string;      // 版本号
-  dataDirectory?: string;   // 数据目录；会写入 VIDORA_DATA_DIR
-  toolsRoot?: string;       // 内置工具目录
-  nodesRoot?: string;       // 内置节点目录
-  extRoot?: string;         // 内置文件扩展目录
-  skillsRoot?: string;      // 内置技能目录
-  agentsRoot?: string;      // 内置团队目录（当前打包暂未启用）
-  pluginRevision?: string;  // 插件构建修订，用于同步
+  webRoot: string;              // Web 构建产物
+  dataDirectory?: string;       // 数据目录；会写入 VIDORA_DATA_DIR
+  toolsRoot?: string;           // 内置工具目录
+  pluginMetadataRoot: string;   // 内置节点/扩展元数据
+  skillsRoot?: string;          // 内置技能目录
+  agentsRoot?: string;          // 内置团队目录
+  pluginRevision?: string;      // 插件构建修订，用于同步
 };
 ```
 
 ### 2.2 中间件顺序（安全相关）
 
-1. 语言回退与内置插件同步（在监听前完成）。
-2. 开发模式：动态生成路由 + `morgan` 日志。
-3. 安全校验：非本机主机、`Sec-Fetch-Site` 为 `cross-site`/`same-site`、Origin/Referer 与 Host 不一致时返回 403；桌面端设置 `Cache-Control: no-store`。
-4. `languageRequest`：解析 `Accept-Language`，写入 `Content-Language`、`Vary`，在 `AsyncLocalStorage` 中建立请求语言上下文。
-5. 插件服务运行时初始化；`/api/pluginServer/message` 使用 12MB JSON；`/a2a` 2MB；工作区写入和素材保存使用 100MB 原始 body。
-6. 通用 JSON/URL-encoded 解析 100MB。
-7. `/api/desktop` 桌面桥（仅桌面宿主提供实现）。
-8. 业务路由、MCP、A2A、静态资源。
-9. 错误处理：统一 `{ code, data, message }`；更新凭据接口的解析错误不记录原始请求体。
+1. 语言回退、内置插件/技能/团队同步（在监听前完成）。
+2. Hono logger 记录请求。
+3. `/api/*` CORS：只允许 Tauri 与本地开发来源。
+4. Host 校验：只接受 `localhost` / `127.0.0.1` / `[::1]`；桌面模式额外校验 `VIDORA_DESKTOP_TOKEN`。
+5. 业务路由、MCP、A2A、静态资源。
+6. 错误处理：统一 `{ code, data, message }`。
+
+敏感管理接口通过 `assertAppRequest` 校验来源，并要求桌面 token 或 `x-vidora-workspace: 1`；上传接口分别限制请求体大小。
 
 ### 2.3 `lib/` 文件
 
 | 文件 | 主要方法 | 说明 |
 | --- | --- | --- |
-| `lib/desktop.ts` | `desktopRequest` | 桌面桥中间件：把 `/api/desktop/*` 请求转给宿主注入的 handler；非桌面环境返回不可用。 |
 | `lib/documentFormats.ts` | `documentFormats`、`documentAccept`、`getDocumentExtension`、`getDocumentMimeType`、`textFormats`、`getTextMimeType`、`getReadableFileMimeType`、`getReadableFileExtension`、`readableFileAccept`、`decodeTextFile` | 前后端共用的文档类型表与文本解码：根据扩展名/MIME 判断文档类型，`decodeTextFile` 处理 UTF-8/BOM/UTF-16LE/BE。 |
 | `lib/i18n.ts` | `setLocaleFallback`、`getLocale`、`runWithLocale`、`resolveRequestLocale`、`languageRequest`、`translateMessage`、`translateError`、`t`、`validationOptions` | 请求级语言上下文；Zod 校验错误本地化；`translateError` 优先读取错误对象上的 `i18nMessage`。 |
 | `lib/middleware.ts` | `validateFields(shape, source)` | 用 Zod 校验 body/query/params；失败返回 400 与逐字段中文错误。 |
@@ -335,30 +330,9 @@ graph TD
 | `/api/browser/input` | POST | 向浏览器会话发送鼠标/键盘/导航输入。 |
 | `/api/browser/stream` | GET | 浏览器画面与状态事件流（WebSocket/SSE 由宿主实现）。 |
 
-### 5.6 桌面桥 `/api/desktop`
+### 5.6 桌面能力（已迁移到 Tauri）
 
-> 仅在桌面宿主中可用；请求需带 `x-vidora-desktop: 1`（`ready` 除外）或由宿主注入处理器。
-
-| 端点 | 方法 | 用途 |
-| --- | --- | --- |
-| `/api/desktop/ready` | POST | WebView 首屏就绪/失败通知，主进程据此关闭启动画面。 |
-| `/api/desktop/selectDirectory` | POST | 打开原生目录选择器。 |
-| `/api/desktop/selectSaveFile` | POST | 打开原生“另存为”选择器。 |
-| `/api/desktop/saveFile` | POST | 原生保存文件。 |
-| `/api/desktop/clipboard/read` | POST | 读取剪贴板文本/图片/文件路径。 |
-| `/api/desktop/clipboard/write` | POST | 写入剪贴板。 |
-| `/api/desktop/notification` | POST | 显示系统通知（macOS/Windows/Linux 分别实现）。 |
-| `/api/desktop/notification/permission` | POST | 查询/申请 macOS 通知权限（`authorize` 布尔值）。 |
-| `/api/desktop/openUrl` | POST | 用系统浏览器打开 URL。 |
-| `/api/desktop/devtools` | POST | 打开开发者工具。 |
-| `/api/desktop/plugins/install` | POST | 接收 `vidora://install` 插件安装请求。 |
-| `/api/desktop/providerFile/select` | POST | 选择媒体提供方源文件。 |
-| `/api/desktop/providerFile/read` | POST | 读取已选择的提供方源文件。 |
-| `/api/desktop/update` | GET | 读取更新快照（版本、通道、进度、失败信息）。 |
-| `/api/desktop/update/check` | POST | 检查 GitHub Releases 更新。 |
-| `/api/desktop/update/download` | POST | 下载更新包。 |
-| `/api/desktop/update/apply` | POST | 应用更新并退出/重启。 |
-| `/api/desktop/update/credential` | POST | 保存 GitHub 只读令牌（不记录请求体）。 |
+旧版 `/api/desktop/*` 桥已移除。目录选择、原生保存、剪贴板、通知、深链和更新现在由 Tauri 命令与插件提供，前端通过 `invoke` 调用；启动完成由 `app_ready` 通知 Rust 关闭 splash。
 
 ### 5.7 文件扩展 `/api/ext`
 

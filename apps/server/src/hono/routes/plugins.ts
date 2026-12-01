@@ -13,6 +13,7 @@ import { error, success } from "@/lib/responseFormat";
 export const plugins = new Hono();
 
 plugins.post("/install", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({
     type: z.enum(["tool", "skill", "provider", "agent"]),
     url: z.string().url().max(4096),

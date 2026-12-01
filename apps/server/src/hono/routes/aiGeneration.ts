@@ -83,6 +83,7 @@ const generateSchema = z.object({
 });
 
 aiGeneration.post("/generate", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = generateSchema.safeParse(await c.req.json().catch(() => null), validationOptions());
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const input = parsed.data;
@@ -129,6 +130,7 @@ aiGeneration.post("/generate", async c => {
 });
 
 aiGeneration.post("/media/generate", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const body = await c.req.json().catch(() => null);
   const base = z.object({
     directory: z.string().min(1).max(4096), mediaType: z.enum(["image", "video", "audio"]), taskId: z.uuid().optional(),

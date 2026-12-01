@@ -61,7 +61,6 @@ fn append_log(path: &Path, message: &str) {
 fn report_failure(app: &AppHandle, log_path: &Path, message: &str) {
     append_log(log_path, message);
     eprintln!("[vidora] {message}");
-    let _ = app.emit("desktop-server-error", message);
     let app = app.clone();
     let message = message.to_string();
     let _ = app.clone().run_on_main_thread(move || {
@@ -172,7 +171,6 @@ pub fn spawn(app: AppHandle) {
                             };
                         }
                         append_log(&log_path, &format!("sidecar 握手完成：port={port} desktop_ms={}", startup_ms(&app)));
-                        let _ = app.emit("desktop-ready", &config);
                         let window_app = app.clone();
                         let _ = app.run_on_main_thread(move || create_main_window(&window_app));
                     }

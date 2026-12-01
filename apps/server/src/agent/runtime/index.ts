@@ -428,7 +428,7 @@ export async function run(
         });
       }
       if (event.type === "message_end" && event.message.role === "assistant") {
-        const toolStatus = event.message.stopReason === "error" || event.message.stopReason === "aborted" ? "interrupted" : "running";
+        const toolStatus = event.message.stopReason === "error" || event.message.stopReason === "aborted" || event.message.stopReason === "length" ? "interrupted" : "running";
         event.message.content.forEach((part, index) => {
           const blockId = `${messageIndex}:${index}`;
           if (part.type === "text" || part.type === "thinking") {

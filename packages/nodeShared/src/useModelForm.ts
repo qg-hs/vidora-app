@@ -3,12 +3,14 @@ import formCreate, { type Rule } from "@form-create/element-ui";
 import { findNodeModel, type NodeMediaModel } from "@vidora/nodes-scaffold/runtime";
 
 export function useModelForm(data: Ref<{ model: string; other: Record<string, unknown> }>, model: Ref<NodeMediaModel | undefined>) {
-  let previousModel = data.value.model;
+  let previousModel = data.value?.model ?? "";
 
-  watch([() => data.value.model, model], ([modelKey, selectedModel]) => {
+  watch([() => data.value?.model, model], ([modelKey, selectedModel]) => {
+    if (!data.value) return;
+    const currentModel = modelKey ?? "";
     const sameModel = selectedModel && findNodeModel([selectedModel], previousModel);
-    const values = modelKey === previousModel || sameModel ? data.value.other : {};
-    previousModel = modelKey;
+    const values = currentModel === previousModel || sameModel ? data.value.other : {};
+    previousModel = currentModel;
     if (!selectedModel) {
       if (values !== data.value.other) data.value.other = values;
       return;
@@ -32,7 +34,7 @@ export function useImageModelForm(data: Ref<{ model: string; other: Record<strin
   const sizeOptions = computed(() => model.value?.imageSizes?.length ? model.value.imageSizes : ["2K"]);
   const ratioOptions = computed(() => model.value?.imageRatios?.length ? model.value.imageRatios : ["16:9"]);
   watch(model, choice => {
-    if (!choice) return;
+    if (!choice || !data.value) return;
     // ACT: 现有分辨率使用 K 单位；出现其他单位时再统一换算，未知名称排在数值选项之后。
     if (!sizeOptions.value.includes(data.value.size)) data.value.size = sizeOptions.value.toSorted((left, right) =>
       (Number.parseFloat(left) || Infinity) - (Number.parseFloat(right) || Infinity)

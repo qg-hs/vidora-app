@@ -74,9 +74,8 @@ export function useDesktopMenu(page: ShallowRef<DesktopMenuPage | undefined>, pi
         if (!checking) return;
         const snapshot = await checking;
         if (snapshot.error) ElMessage.error(snapshot.error);
-        else if (snapshot.channel === "dev") ElMessage.info(translate("开发版本不提供更新检查，请使用正式桌面客户端。"));
         else if (snapshot.updateAvailable) ElMessage.info(translate("发现新版本"));
-        else if (!snapshot.installFailure && !snapshot.updating) ElMessage.success(t`当前已是最新版本 v${snapshot.version}`);
+        else if (!snapshot.updating) ElMessage.success(t`当前已是最新版本 v${snapshot.version}`);
       } else if (action === "openProject") {
         await openFromMenu();
       } else if (action === "revealProject" && state.value.hasProject && workspace.project) {

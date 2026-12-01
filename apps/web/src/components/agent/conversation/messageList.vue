@@ -212,10 +212,17 @@ const welcomeSuggestions = [
 <style lang="scss">
 .agentConversation {
   .messageViewport {
+    position: relative;
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-height: 0;
 
     .messageList {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       overflow-anchor: none;
       scrollbar-gutter: stable;
     }

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { lstat, readdir } from "@vidora/file";
 import { basename, join, relative, sep } from "node:path";
 import { z } from "zod";
@@ -65,6 +66,11 @@ assets.post("/rename", async c => {
   await u.assets.moveAsset(parsed.data.path, parsed.data.target);
   return c.json(success());
 });
+
+assets.use("/save", bodyLimit({
+  maxSize: u.assets.maxAssetBytes,
+  onError: c => c.json(error("素材文件不能超过 100 MB", null, 413), 413),
+}));
 
 assets.put("/save", async c => {
   const parsed = z.object({ path: z.string().min(1).max(4096) }).safeParse(c.req.query());

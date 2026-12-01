@@ -23,13 +23,13 @@ graph TD
 
 | 文件 | 行数 | 方法/导出 | 说明 |
 | --- | ---: | --- | --- |
-| `main.ts` | 71 | `initialize()`、`notifyDesktopReady(failed)` | 应用引导：检测旧 WebView2；初始化 i18n、主题、RTL；`createCreationApp()` 后挂载；桌面端等待页面资源并通知 `/api/desktop/ready`；失败时渲染 Element Plus 错误页并给出重试/更新入口。 |
-| `App.vue` | 224 | `preventPageZoom(event)`、`preventPageZoomShortcut(event)`、`registerAppearance()`、`useDesktopMenu()` | 根组件：Element Plus/TDesign 语言提供器、桌面标题栏与菜单、路由过渡、工作区加载遮罩、工作区选择器、插件引导、FFmpeg 提示、退出确认、更新失败弹窗；全局禁用浏览器缩放但保留画布缩放；主题切换圆形扩散动效。 |
+| `main.ts` | 71 | `initialize()` | 应用引导：初始化 i18n、主题、RTL；`createCreationApp()` 后挂载；桌面端通过 Tauri `invoke("app_ready")` 通知主窗口就绪并关闭 splash；失败时渲染 Element Plus 错误页并给出重试/更新入口。 |
+| `App.vue` | 224 | `preventPageZoom(event)`、`preventPageZoomShortcut(event)`、`registerAppearance()`、`useDesktopMenu()` | 根组件：Element Plus 语言提供器、桌面标题栏与菜单、路由过渡、工作区加载遮罩、工作区选择器、插件引导、FFmpeg 提示、sidecar 退出提示；全局禁用浏览器缩放但保留画布缩放；主题切换圆形扩散动效。 |
 | `bootstrap/creation.ts` | 32 | `createCreationApp()` | 并行加载根组件、路由、设置、语言、下载、桌面协议、自动更新；先 `loadSettings()`，再创建 Vue 应用、Pinia、路由、插件服务宿主；挂载卸载钩子。 |
 | `router/index.ts` | 24 | 默认路由实例 | Hash 路由：`/`→`/home`；`/home` 首页；`/canvas`→`/workspace`；`/workspace` 在无项目时重定向首页。 |
 | `types/components.d.ts` | 152 | 自动生成声明 | `unplugin-vue-components` 生成的组件/图标类型声明，不手改。 |
 | `assets/main.scss` | — | 全局样式 | 主题变量、基础排版、滚动条、RTL 适配。 |
-| `assets/image.png` / `languageFlags.svg` | — | 静态资源 | 首页背景图与语言选择旗帜。 |
+| `assets/languageFlags.svg` | — | 静态资源 | 语言选择旗帜。 |
 
 ### 1.1 运行模式判断
 
@@ -47,7 +47,7 @@ graph TD
 | `stores/settings.ts` | `settings`、`settingsStorage`、`defaultUiSettings`、`uiSettings`、`updateUiSettings`、`generalSettings`、`updateGeneralSettings`、`customProviders`、`modelChoices`、`refreshModelChoices`、`loadSettings`、`saveSettings`、`agentNodeToolPermissions` | 全局设置中心。启动时 `GET /api/settings/get`；深度监听自动保存（同步 flush、串行队列、409 冲突提示）；UI 主题/语言/字号/圆角、通用设置（节点菜单、快捷键、连线动画）、自定义文本供应商、模型列表；保存成功后失效模型缓存并广播 `vidora:provider-config-changed`。 |
 | `stores/workspace.ts` | `useWorkspaceStore`、`addProject`、`openProject`、`addScene`、`renameScene`、`removeScene`、`renameProject`、`removeProject` | 项目与白模场景列表。项目持久化到 `localStorage` 的 `vidora.projectList`；`addProject` 先调用 `/api/workspaces/check` 获取规范目录；`pendingAgentMessage` 用于首页把创作请求带入新项目；场景列表与普通项目分开。 |
 | `stores/developer.ts` | `useDeveloperStore` | 开发者模式确认状态，持久化到 `vidora.developer`。 |
-| `stores/desktopUpdate.ts` | `desktopAutoUpdate`、`desktopUpdateSnapshot`、`desktopUpdateAction`、`desktopUpdateChecking`、`desktopUpdateError`、`hasDesktopUpdate`、`stopDesktopUpdateObservation`、`registerDesktopAutoUpdate`、`startDesktopUpdate`、`offerDesktopUpdateInstall`、`runDesktopUpdate` | 桌面更新状态机：读取/检查/下载/应用；下载进度轮询；POST 断连后只读回查；15 分钟空闲检查；安装失败按 attemptId 去重；关于页关闭不取消更新。 |
+| `stores/desktopUpdate.ts` | `desktopAutoUpdate`、`desktopUpdateSnapshot`、`desktopUpdateAction`、`desktopUpdateChecking`、`desktopUpdateError`、`hasDesktopUpdate`、`registerDesktopAutoUpdate`、`startDesktopUpdate`、`offerDesktopUpdateInstall`、`runDesktopUpdate` | 桌面更新状态机：读取/检查/下载/应用；下载进度；15 分钟空闲检查；关于页关闭不取消更新。 |
 
 ## 3. `lib/` 前端工具
 
@@ -57,9 +57,9 @@ graph TD
 | `lib/http.ts` | 默认 `http<T>(config)` | 受限 Axios 封装：URL 必须是 `/api/<segment>...`；25s 超时；统一 `{ code, data, message }` 解包；错误带 `status`；取消请求原样抛出。 |
 | `lib/i18n.ts` | `registerApiLanguage(client)`、`registerLanguage()`、`markdownLocale`、`chatLocale` | 请求拦截器为同源 `/api` 加 `Accept-Language`；语言变化同步 `<html lang/dir>`；Markdown 控件与 TDesign Chat 文案字典（只翻译控件，不翻译正文）。 |
 | `lib/canvasShortcuts.ts` | `defaultCanvasShortcuts`、`canvasShortcutFields`、`normalizeShortcut`、`getShortcutBindings`、`isModifierShortcut`、`isShortcutAllowed`、`shortcutFromEvent`、`shortcutMatches`、`shortcutPressed`、`shortcutLabel` | 画布快捷键模型：默认绑定、字段定义、规范化、冲突判断、键盘事件匹配、按已按下 code 集合判定、可读标签。 |
-| `lib/clipboard.ts` | `readClipboardText`、`readClipboardImage`、`readClipboardFiles`、`writeClipboardImage`、`writeClipboardText` | 浏览器剪贴板读写；桌面端回退到 `/api/desktop/clipboard/*`；图片转 PNG/Base64。 |
+| `lib/clipboard.ts` | `readClipboardText`、`readClipboardImage`、`readClipboardFiles`、`writeClipboardImage`、`writeClipboardText` | 浏览器剪贴板读写；桌面端使用 `@tauri-apps/plugin-clipboard-manager`；图片转 PNG/Base64。 |
 | `lib/desktopMenu.ts` | `useDesktopMenu(page, picker)` | 桌面原生菜单：菜单项、最近项目、窗口动作；目录选择器与离开守卫；快捷键；监听 `vidora:desktop-menu` 事件。 |
-| `lib/desktopProtocol.ts` | `registerDesktopProtocol()` | 监听 `vidora:install-plugin`，展示安装确认（类型、文件名、URL），确认后调用 `/api/desktop/plugins/install`。 |
+| `lib/desktopProtocol.ts` | `registerDesktopProtocol()` | 监听 `vidora:install-plugin`，展示安装确认（类型、文件名、URL），确认后调用 `/api/plugins/install`。 |
 | `lib/mcpControl.ts` | `registerWorkspaceControl`、`waitForControlValue`、`useMcpControl` | 前端作为 MCP 控制端：注册画布控制能力、长轮询/事件流、执行调用、回传结果；隐藏鉴权头值。 |
 | `lib/notification.ts` | `getNotificationPermission`、`requestNotificationPermission`、`readNotificationPermission`、`showNotification` | 浏览器/桌面通知权限与发送；桌面转原生通知。 |
 | `lib/pluginServer.ts` | `createPluginServerHost()` | 插件服务宿主：建立到 `/api/pluginServer` 的连接、事件流、消息收发、页面隐藏重连；为插件提供 `createServer`。 |
@@ -67,7 +67,6 @@ graph TD
 | `lib/providerBilling.ts` | `providerBalances`、`refreshProviderBalance`、`useProviderBalances` | 媒体供应商余额：批量查询、SSE 订阅、分批刷新、失败重试、插件安装后刷新。 |
 | `lib/saveFile.ts` | `saveFile`、`registerDownloads` | 保存文件：桌面走原生另存为，浏览器用下载；捕获带 `download` 的链接并交给桌面保存。 |
 | `lib/shiki.ts` | 重导出 | 把 `shiki` 指向本地按需打包入口，减少体积。 |
-| `lib/tiptapHost.ts` | 全局宿主 | 为 Markdown 扩展/节点提供 TipTap 全局依赖（`vidoraTiptapHost`）。 |
 | `lib/agentControl.ts` | `onAgentStopped(listener)`、`stopAgent(directory, runIds)` | 跨组件停止 Agent：调用 `/api/agent/stop`，广播停止事件。 |
 | `lib/appearance.ts` | `registerAppearance()` | 主题/字号/圆角/主色应用；监听系统主题变化；返回清理函数。 |
 
@@ -191,7 +190,6 @@ graph TD
 | `panels/canvas/useCanvasTools.ts` | 313 | `createCanvasContext`、`getNodeRevision` | 把画布能力暴露给 Agent/MCP：读节点/连线、增删改、连接、布局、画布切换、插件安装、ASR；权限校验。 |
 | `panels/canvas/useCanvasHistory.ts` | 190 | `capture`、`commit`、`record`、`restore`、`undo`、`redo`、`batch` | 画布撤销/重做：只记录结构与名称，最多 100 步；节点内容/生成结果不进入历史；批量合并。 |
 | `panels/canvas/canvasQueries.ts` | 313 | `isCanvasRead`、`canvasNodeSummary`、`canvasEdgeSummary`、`createCanvasQueries` | 给 Agent 的画布查询：节点/连线摘要、分页、大小上限、省略字段说明。 |
-| `panels/canvas/canvasQueries.test.ts` | 46 | `createReader` | 画布查询单元测试。 |
 | `panels/canvas/canvasFiles.ts` | 165 | `remapNodeReferences`、`findRemainingCanvas`、`readCanvasFiles`、`copyCanvasFiles` | 画布文件读写：引用重映射、查找剩余画布、递归读取节点、复制画布（新 ID，不继承供应商任务）。 |
 | `panels/canvas/canvasDrop.ts` | 134 | `getCanvasFileType`、`createClipboardMediaFile`、`getClipboardMediaFiles`、`startAssetDrag`、`isCanvasFileDrag`、`dropCanvasFiles`、`importCanvasFiles` | 文件拖入画布：类型判断、剪贴板媒体、素材拖拽、导入为节点。 |
 | `panels/canvas/arrangeCanvas.ts` | 91 | `arrangeCanvas(flow, signal?)` | 自动布局全部节点（Dagre），支持取消。 |

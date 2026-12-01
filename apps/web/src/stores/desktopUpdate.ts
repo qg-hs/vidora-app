@@ -8,8 +8,7 @@ export const desktopUpdateSnapshot = shallowRef<updateSnapshot | null>(null);
 export const desktopUpdateAction = ref<"read" | "check" | "download" | "apply" | null>(null);
 export const desktopUpdateChecking = computed(() => desktopUpdateAction.value === "check");
 export const desktopUpdateError = ref("");
-export const hasDesktopUpdate = computed(() => desktopUpdateSnapshot.value?.channel !== "dev"
-  && !!(desktopUpdateSnapshot.value?.updateAvailable || desktopUpdateSnapshot.value?.updateReady));
+export const hasDesktopUpdate = computed(() => !!(desktopUpdateSnapshot.value?.updateAvailable || desktopUpdateSnapshot.value?.updateReady));
 
 type TauriUpdate = Awaited<ReturnType<typeof import("@tauri-apps/plugin-updater")["check"]>>;
 let pendingUpdate: Promise<updateSnapshot> | undefined;
@@ -18,8 +17,8 @@ let offeredInstall: string | undefined;
 
 function baseSnapshot(): updateSnapshot {
   return {
-    version: getDesktopVersion(), channel: "stable", hash: "tauri", latestVersion: "", latestHash: "",
-    error: "", updateAvailable: false, updateReady: false, updating: false, canUpdate: true, canInstallUpdate: true,
+    version: getDesktopVersion(), latestVersion: "",
+    error: "", updateAvailable: false, updateReady: false, updating: false,
   };
 }
 
@@ -27,10 +26,6 @@ function publish(snapshot: updateSnapshot) {
   desktopUpdateSnapshot.value = snapshot;
   desktopUpdateError.value = snapshot.error;
   return snapshot;
-}
-
-export function stopDesktopUpdateObservation() {
-  // Tauri updater 的下载由操作系统网络栈管理；保留接口供页面卸载时调用。
 }
 
 async function runTauriUpdate(nextAction: NonNullable<typeof desktopUpdateAction.value>) {
@@ -43,7 +38,7 @@ async function runTauriUpdate(nextAction: NonNullable<typeof desktopUpdateAction
     if (nextAction === "check") {
       const update = await check();
       pendingTauriUpdate = update;
-      return publish({ ...baseSnapshot(), latestVersion: update?.version ?? "", latestHash: update?.version ?? "", updateAvailable: !!update });
+      return publish({ ...baseSnapshot(), latestVersion: update?.version ?? "", updateAvailable: !!update });
     }
     if (nextAction === "download") {
       if (!pendingTauriUpdate) pendingTauriUpdate = await check();
@@ -51,7 +46,7 @@ async function runTauriUpdate(nextAction: NonNullable<typeof desktopUpdateAction
       const update = pendingTauriUpdate;
       let downloaded = 0;
       let total: number | undefined;
-      const snapshot = { ...baseSnapshot(), latestVersion: update.version, latestHash: update.version, updateAvailable: true, updating: true };
+      const snapshot = { ...baseSnapshot(), latestVersion: update.version, updateAvailable: true, updating: true };
       publish(snapshot);
       await update.download(event => {
         if (event.event === "Started") total = event.data.contentLength;
@@ -87,7 +82,7 @@ export function registerDesktopAutoUpdate() {
   const interval = window.setInterval(() => {
     const snapshot = desktopUpdateSnapshot.value;
     if (document.hidden || Date.now() - lastActivityAt >= intervalMs || pendingUpdate
-      || snapshot?.updating || snapshot?.updateReady || snapshot?.installFailure) return;
+      || snapshot?.updating || snapshot?.updateReady) return;
     void startDesktopUpdate().catch(() => {});
   }, intervalMs);
   return () => {
@@ -108,10 +103,9 @@ export async function startDesktopUpdate() {
 }
 
 export function offerDesktopUpdateInstall(snapshot: updateSnapshot): Promise<updateSnapshot> | updateSnapshot {
-  if (!snapshot.canInstallUpdate || !snapshot.updateReady || !snapshot.latestHash || snapshot.error || pendingUpdate) return snapshot;
-  const key = `${snapshot.latestVersion}:${snapshot.latestHash}`;
-  if (offeredInstall === key) return snapshot;
-  offeredInstall = key;
+  if (!snapshot.updateReady || !snapshot.latestVersion || snapshot.error || pendingUpdate) return snapshot;
+  if (offeredInstall === snapshot.latestVersion) return snapshot;
+  offeredInstall = snapshot.latestVersion;
   return runDesktopUpdate("apply");
 }
 

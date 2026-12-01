@@ -384,11 +384,15 @@ import { suburbanResidenceSpaceBatchThreeDesigns } from "./suburbanResidenceSpac
 import { everydayHospitalitySpaceBatchFourDesigns } from "./everydayHospitalitySpaceBatchFour";
 import { everydayWaterfrontBuildingSpaceBatchFiveDesigns } from "./everydayWaterfrontBuildingSpaceBatchFive";
 import { everydayMediaWorkplaceSpaceBatchThreeDesigns } from "./everydayMediaWorkplaceSpaceBatchThree";
+import { everydayMediaWorkplaceSpaceBatchFourDesigns } from "./everydayMediaWorkplaceSpaceBatchFour";
 import { everydayHospitalitySpaceBatchSixDesigns } from "./everydayHospitalitySpaceBatchSix";
 import { everydayTrainingVenueSpaceBatchOneDesigns } from "./everydayTrainingVenueSpaceBatchOne";
 import { everydayRetailBuildingSpaceBatchSevenDesigns } from "./everydayRetailBuildingSpaceBatchSeven";
 import { everydayFarmBuildingSpaceBatchTwoDesigns } from "./everydayFarmBuildingSpaceBatchTwo";
+import { everydayFarmBuildingSpaceBatchThreeDesigns } from "./everydayFarmBuildingSpaceBatchThree";
+import { everydayFoodProductionSpaceBatchOneDesigns } from "./everydayFoodProductionSpaceBatchOne";
 import { everydayHospitalitySpaceBatchSevenDesigns } from "./everydayHospitalitySpaceBatchSeven";
+import { everydayHospitalitySpaceBatchEightDesigns } from "./everydayHospitalitySpaceBatchEight";
 import { everydayTransitBuildingSpaceBatchNineDesigns } from "./everydayTransitBuildingSpaceBatchNine";
 import { everydayHospitalitySpaceBatchFiveDesigns } from "./everydayHospitalitySpaceBatchFive";
 import { railTrackBatchOneDesigns } from "./railTrackBatchOne";
@@ -862,6 +866,11 @@ const groups = [
   { name: "白模·民族与地域民居", designs: whiteFolkHomesDesigns },
   { name: "白模·世界民居与民俗宗教建筑", designs: whiteFolkWorldDesigns },
   { name: "白模·古风内景", designs: whiteGuFengDesigns },
+  // ACT: 新素材追加到末尾，保持已有 masterArchitecture 编号不变，避免场景引用错位。
+  { name: "前净廊后清污漏缝床保育舍", designs: everydayFarmBuildingSpaceBatchThreeDesigns },
+  { name: "三阶重力酿造观廊工坊", designs: everydayFoodProductionSpaceBatchOneDesigns },
+  { name: "双湿池厅夹干脊上寝浴宿楼", designs: everydayHospitalitySpaceBatchEightDesigns },
+  { name: "暗廊湿处理扫描制作楼", designs: everydayMediaWorkplaceSpaceBatchFourDesigns },
 ];
 const prototypes = groups.flatMap(group => group.designs.map(prototype => ({ ...prototype, group: group.name })));
 const ids = new Map(prototypes.map((_, design) => ["masterArchitecture" + String(design).padStart(4, "0"), design]));

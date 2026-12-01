@@ -68,6 +68,12 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
     return !!task && task.state !== "failed" && task.state !== "cancelled" && (task.state !== "succeeded" || !task.applied);
   }
 
+  // ACT: useNode 返回组件代理，findNode 返回画布节点代理，两个代理不是同一对象；用 data 引用确认节点仍属于当前画布。
+  function isCurrentNode() {
+    const current = findNode(id);
+    return !!current && current.data === savedData.value;
+  }
+
   function ownsTask(task: NodeGenerationTask, context: NodePersistenceContext) {
     return task.nodeId === id && task.directory === context.directory && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task.taskId)
       && ["image", "video", "audio"].includes(task.mediaType);
@@ -77,7 +83,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
   async function release() {
     const task = savedData.value.mediaTask;
     const context = getPersistence?.();
-    if (!options || !task || !context || lifetime.signal.aborted || findNode(id) !== node || !needsRecovery()) return;
+    if (!options || !task || !context || lifetime.signal.aborted || !isCurrentNode() || !needsRecovery()) return;
     task.state = "failed";
     task.resumable = false;
     // 清理失败不覆盖原始错误，未落盘时下次打开仍按 ID 复查；归属无效或项目已移动的任务只在本节点结束，不请求服务端。
@@ -88,7 +94,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
   function checkTask(task: NodeGenerationTask, context: NodePersistenceContext) {
     lifetime.signal.throwIfAborted();
     if (task.state === "cancelled") throw new DOMException("生成已取消", "AbortError");
-    if (findNode(id) !== node || savedData.value.mediaTask?.taskId !== task.taskId || task.directory !== context.directory || getPersistence?.()?.directory !== context.directory) {
+    if (!isCurrentNode() || savedData.value.mediaTask?.taskId !== task.taskId || task.directory !== context.directory || getPersistence?.()?.directory !== context.directory) {
       throw new Error("节点或工作区已变化，本次任务结果不再应用");
     }
   }
@@ -148,7 +154,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
         task.state = "failed";
         task.resumable = false;
         const current = getPersistence?.();
-        if (current?.directory === context.directory && findNode(id) === node && savedData.value.mediaTask?.taskId === task.taskId) await current.save();
+        if (current?.directory === context.directory && isCurrentNode() && savedData.value.mediaTask?.taskId === task.taskId) await current.save();
       }
       throw error;
     }
@@ -229,7 +235,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
         // ACT: 项目移动后的旧任务仅在当前节点放弃，不请求原目录的后台任务。
         if (task.directory === context.directory) await options.ai.cancelMedia(task.directory, task.taskId);
         const current = getPersistence?.();
-        if (savedData.value.mediaTask?.taskId === task.taskId && current?.directory === context.directory && findNode(id) === node) {
+        if (savedData.value.mediaTask?.taskId === task.taskId && current?.directory === context.directory && isCurrentNode()) {
           const { state, resumable } = task;
           task.state = "cancelled";
           task.resumable = false;

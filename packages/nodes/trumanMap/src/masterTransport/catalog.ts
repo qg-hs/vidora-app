@@ -188,7 +188,10 @@ import { railExpansionBatchSeventeen } from "./railExpansionBatchSeventeen";
 import { railExpansionBatchEighteen } from "./railExpansionBatchEighteen";
 import { railExpansionBatchTwenty } from "./railExpansionBatchTwenty";
 import { aerospaceExpansionBatchTwenty } from "./aerospaceExpansionBatchTwenty";
+import { aerospaceExpansionBatchTwentyOne } from "./aerospaceExpansionBatchTwentyOne";
+import { aerospaceExpansionBatchTwentyTwo } from "./aerospaceExpansionBatchTwentyTwo";
 import { aerospaceExpansionBatchTwentyThree } from "./aerospaceExpansionBatchTwentyThree";
+import { aerospaceExpansionBatchTwentyFour } from "./aerospaceExpansionBatchTwentyFour";
 import { marineExpansionBatchEighteen } from "./marineExpansionBatchEighteen";
 import { marineExpansionBatchNineteen } from "./marineExpansionBatchNineteen";
 import { transportScales } from "./measurements";
@@ -364,6 +367,14 @@ const definitions = [
   ...railFreightBatchOne,
   ...railLocomotiveBatchOne,
   railExpansionBatchNineteen[0]!,
+  // ACT: 新素材追加到末尾，保持已有 masterTransport 编号不变，避免场景引用错位。
+  ...aerospaceExpansionBatchTwentyOne,
+  ...aerospaceExpansionBatchTwentyTwo,
+  ...aerospaceExpansionBatchTwentyFour,
+  ...aerospaceExpansionBatchTwenty.slice(1),
+  ...aerospaceExpansionBatchTwentyThree.slice(1),
+  ...marineExpansionBatchEighteen.slice(1),
+  marineExpansionBatchNineteen[0]!,
 ];
 
 // 只登记具名交通原型；相同物体的轮数、舱位、颜色或损坏状态不在此产生主条目。

@@ -45,7 +45,8 @@
       "../../../build/tools": "build/tools",
       "../../../build/pluginMetadata": "build/pluginMetadata",
       "../../../build/mcp": "build/mcp",
-      "../../../build/skills": "build/skills"
+      "../../../build/skills": "build/skills",
+      "../../../build/agents": "build/agents"
     },
     "createUpdaterArtifacts": true,
     "macOS": {

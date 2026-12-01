@@ -60,6 +60,7 @@ settings.get("/systemPrompt", async c => {
 });
 
 settings.get("/personalization/get", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({ document: z.enum(["memory", "agents"]) }).safeParse(c.req.query());
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   c.header("Cache-Control", "no-store");
@@ -67,6 +68,7 @@ settings.get("/personalization/get", async c => {
 });
 
 settings.put("/personalization/save", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({
     document: z.enum(["memory", "agents"]),
     content: z.string().max(u.personalization.maxDocumentLength),
@@ -78,6 +80,7 @@ settings.put("/personalization/save", async c => {
 });
 
 settings.post("/network/test", async c => {
+  u.mcpControl.assertAppRequest(toHttpRequest(c));
   const parsed = z.object({ network: u.network.networkSchema }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const controller = new AbortController();
