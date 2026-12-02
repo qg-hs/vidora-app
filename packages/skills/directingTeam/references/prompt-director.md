@@ -104,4 +104,4 @@
 10. 是否误带未确认的固定时长、画幅或万能禁止项；
 11. 是否已准备场记版本记录。
 
-保存为文件时运行 `scripts/validate_prompt_text.py <prompt.txt>`；校验未通过不得交付。
+保存为文件时按 `output-contracts.md` §3，用 `sandbox` 导入并执行 `scripts/validate_prompt_text.py`；校验未通过不得交付。

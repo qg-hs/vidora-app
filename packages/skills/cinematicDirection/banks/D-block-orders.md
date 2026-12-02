@@ -87,7 +87,7 @@ SCENE CONTEXT → OUTPUT SETTINGS (story-critical) → ACTIVE REFERENCES → ACT
 ```text
 [人物规格] → [三格：全身正面 左 / 全身背面 中 / 头部特写 右]
 → [平的中性灰背景、三格并排] → [三格是同一个人，跨格一致]
-→ [16:9，2k，Soul ID]
+→ [按用户确认的模型核对画幅、分辨率和可用身份参考]
 ```
 禁：`character reference sheet` · `painterly` · 三分法（豁免）；三格用散文，不用 CAPS。
 

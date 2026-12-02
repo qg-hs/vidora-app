@@ -4,7 +4,7 @@
 
 ## 读取与定位
 
-1. `getCanvas({ include: ["canvases"] })` 列举画布，按分页结果匹配项目索引中的真实 ID。ID 与文件路径有关，不按标题猜 ID；用文件读取/列目录能力核对真实相对路径。
+1. `getCanvas({ include: ["canvases"] })` 列举画布，按分页结果匹配项目索引中的真实 ID。ID 与文件路径有关，不按标题猜 ID；用工作区的 `ls({ path })` 或 `read({ path })` 核对路径与内容。
 2. 仅当前激活/本轮绑定画布可操作。到其他画布先 `switchCanvas({ canvasId })`，等待保存并使用返回的新 ID；五个读取工具的 `canvasId` 是校验目标，不能用它直接读取未激活画布。
 3. 用 `findCanvasNodes` 查已有节点；已知 ID 时直接 `getCanvasNodes({ nodeIds, fields: ["label", "data", "outputs", "ports"] })`。节点详情一次最多 20 个，避免拉整图。
 4. `hasMore/nextCursor` 表示继续同一查询。节点值的 `truncated` 需按返回 `path/nextOffset` 分段读取，不能把截断剧本或提示词当全文。长文本可用 `path: ["outputs", "text", "value"]` 和返回偏移续读，以实际节点输出为准。
@@ -15,7 +15,7 @@
 
 `addCanvas({ name: "剧本" })` 创建空白画布并切换到它，当前实现写在**工作区根目录**。名称不带 `.json`，不能包含路径分隔符；没有 `path/directory` 参数。`renameCanvas` 只改名，不能搬到子目录，且改名后 ID 变化。
 
-当前内置工作区工具有读取、列目录、写文本等能力，未提供受画布宿主协调的目录移动工具。MCP 的原始 `workspaceFiles.rename` 也不等于文件树移动：切走的画布可能仍在内存中，直接改文件名不会同步其 ID/保存实例。**禁止用原始文件移动、shell 或直接写 JSON 绕过画布宿主。**
+当前内置画布工具没有受宿主协调的跨目录移动。对外 MCP 的 `workspaceFiles` 虽支持 `action: "rename"`，但属于通用文件操作，不等于画布菜单的「移动到」。**禁止用通用文件改名、shell 或直接写 JSON 代替画布移动。**
 
 可靠流程：
 
@@ -38,7 +38,7 @@
 | 同工作区图片引用 | 图片素材节点 `node:setImage`，传真实工作区 `path` 与匹配的 `mimeType` |
 | 图像/视频提示词 | 对应生成节点 `node:setPrompt` |
 | 配置与模型能力 | `node:getConfig`、`node:setConfig`；变更后再次核对配置 |
-| 发起并追踪生成 | 图片 `node:generateImage`、视频 `node:generateVideo`，状态 `node:getGenerationStatus`；只在该节点实际提供时调用 |
+| 发起并追踪生成 | `node:generateImage` / `node:generateVideo` / `node:generateAudio`；通过 `node:getGenerationStatus` 核对状态，按节点实际清单调用 |
 
 原生文本函数参数为 `{ text: "完整正文" }`，提示词函数为 `{ prompt: "专用提示词" }`。`node:setText` 回执不含文件路径；需定位正文文件时再读实际 `data.textPath`。通过已有生成节点的 `node:getConfig` 查询模型能力；生成时仍须核对目标节点的实际配置。配置中的 `providerId/modelId` 成对设置，`mode`、时长和分辨率使用实时回执支持的值，不自己拼模式名称。
 
@@ -51,7 +51,7 @@
 1. 切到资产画布，读取已确认资产节点的实际 `outputs`，取得采用图片的工作区路径（通常在 `outputs.image.value.url`）及 MIME。记录来源画布路径/ID、资产节点 ID、版本、使用集数；工作流资产编号只是文字索引，不能冒充真实节点 ID。
 2. 切回目标集，查找已有相同来源/版本引用。需要新建时增加图片素材节点，再按实际 schema 调用 `node:setImage({ path, mimeType })`，引用同一文件，不重新生成或复制正式设定。
 3. 回读本集引用节点的图片输出，确认路径对应所选版本。在本集的文本索引记录「规范资产名 → 资产画布/源节点 → 本集引用节点 → 文件路径」。
-4. 外部素材先使用宿主公开导入能力。若通过 `assetOperator` 从全局库 `import`，使用返回的 **`workspacePath`** 作为节点输入；返回的 `path` 是全局库来源，不能混用。用户没要求全局共享时不额外创建全局库副本。
+4. 全局素材用 `assetOperator({ action: "import", path })` 导入，`path` 是全局库相对路径。将返回的 `workspacePath` 和 `mimeType` 分别作为素材节点函数的 `path` 和 `mimeType`；不用全局库的 `path` 充当工作区路径。用户没要求全局共享时不额外创建全局库副本。
 
 剧本同理：正式文本只在剧本总画布维护；单集工作快照须标来源节点、版本和范围。局部改剧情应回正式剧本确认，再更新受影响的工作快照。
 
@@ -65,8 +65,8 @@
 
 ## 生成与验收
 
-生成前回读实际配置、提示词、参考路径与顺序，核对当前批次已获确认。`node:generateImage` / `node:generateVideo` 返回 `{ status: "generating" }` 仅表示启动；通过该节点的 `node:getGenerationStatus` 查询，其状态为 `idle/running/succeeded/failed`，同时返回 `outputs` 和可能的 `error`。完成后再读真实输出并查看媒体。没有状态函数时按真实可用输出或界面核验，不能猜接口。
+生成前回读实际配置、提示词、参考路径与顺序，核对当前批次已获确认。内置生成函数返回 `{ status: "generating" }` 仅表示启动或恢复；经 `nodeTools({ nodeId, name: "node:getGenerationStatus", args: {} })` 查询 `idle/running/succeeded/failed`、`outputs` 和可用的 `error/task`。完成后再读真实输出并查看媒体。没有状态函数时按真实可用输出或界面核验，不能猜接口。
 
-状态可能只属于本次打开节点后的会话。重载后 `idle` 不证明从未生成，历史输出存在也不证明本次任务成功；联合任务状态、开始/结束时间、输出路径、当前请求和选用记录判断。超时后先查状态，避免重复发起；失败保留先前采用版本，报告具体失败，不把旧图旧视频当新结果。
+重载后 `idle` 不证明从未生成；如有 `task: { taskId, state, resumable }`，结合任务记录与实际输出判断本次结果。超时后先查状态，避免重复发起；失败保留先前采用版本，不把旧图旧视频当新结果。
 
 只报告已核实层级：提示词就绪、生成中、生成成功待审、已采用、片段交付或成片交付。没有实际合成和成片文件时，不能声称已完成全片。
