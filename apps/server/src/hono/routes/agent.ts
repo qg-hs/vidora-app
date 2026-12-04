@@ -3,7 +3,7 @@ import { stream } from "hono/streaming";
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import { readFile } from "@vidora/file";
 import { z } from "zod";
-import type { CanvasInfo } from "@vidora/tools-scaffold/runtime";
+import { safeStringify, type CanvasInfo } from "@vidora/tools-scaffold/runtime";
 import type { AgentEvent, AgentSessionStatus } from "@/agent/runtime/types";
 import u from "@/utils";
 import { error, success } from "@/lib/responseFormat";
@@ -289,7 +289,7 @@ agent.post("/", async c => {
       if (event.type === "error") event = { ...event, message: translateMessage(event.message) };
       if (event.type === "session") options.sessionFile = event.file;
       u.agent.trackAgentEvent(cwd, options.sessionFile, event);
-      if (!closed) write(`${JSON.stringify(event)}\n`);
+      if (!closed) write(`${safeStringify(event)}\n`);
     };
     s.onAbort(close);
     try {

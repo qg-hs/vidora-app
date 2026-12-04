@@ -51,15 +51,16 @@ import agentMenu from "./menu.vue";
 import conversation from "./conversation.vue";
 
 const visible = defineModel<boolean>({ default: false });
-type OpenConversation = { key: number; name: string; file?: string; parentFile?: string; runId?: string; retiredRunIds: Set<string>; subAgents: AgentSubAgent[]; session: AgentConversation | null; initialModel?: string };
+type OpenConversation = { key: number; name: string; file?: string; parentFile?: string; runId?: string; retiredRunIds: Set<string>; subAgents: AgentSubAgent[]; session: AgentConversation | null; nameIsDefault: boolean; initialModel?: string };
 // ACT: 会话实例保留到工作区关闭，让切换后的回复继续接收流式内容。
 const conversations = ref<OpenConversation[]>([]);
 const conversationKey = ref(0);
 const selectedConversation = computed(() => conversations.value.find(item => item.key === conversationKey.value));
-// ACT: 新对话是现有自动命名逻辑使用的保留值；仅翻译显示，不改变存储或比较值。
+// ACT: 新对话是现有自动命名逻辑使用的保留值；标题按当前界面语言显示，服务端返回的翻译名不参与判断。
 const name = computed(() => {
-  const value = selectedConversation.value?.name;
-  return value && value !== "新对话" ? value : translate("新对话");
+  const item = selectedConversation.value;
+  if (!item || item.nameIsDefault) return translate("新对话");
+  return item.name || translate("新对话");
 });
 const sessionFile = computed(() => selectedConversation.value?.file);
 const workspaceStore = useWorkspaceStore();
@@ -81,7 +82,7 @@ function showConversation(session: AgentConversation | null, activate = true) {
     return existing;
   }
   const key = ++nextConversationKey;
-  const item = { key, name: session?.name || "新对话", file: session?.file, parentFile: session?.parentFile, runId: session?.runId, retiredRunIds: new Set<string>(), subAgents: session?.subAgents ?? [], session };
+  const item = { key, name: session?.name || "新对话", file: session?.file, parentFile: session?.parentFile, runId: session?.runId, retiredRunIds: new Set<string>(), subAgents: session?.subAgents ?? [], session, nameIsDefault: !session?.messages.length };
   conversations.value.push(item);
   if (activate) conversationKey.value = key;
   return conversations.value[conversations.value.length - 1]!;
@@ -161,8 +162,9 @@ function backToParent() {
 }
 
 function updateConversationName(item: OpenConversation, prompt: string) {
-  if (item.name !== "新对话") return;
+  if (!item.nameIsDefault) return;
   item.name = prompt.slice(0, 80);
+  item.nameIsDefault = false;
   const entry = history.value.find(entry => entry.file === item.file);
   if (entry) entry.name = item.name;
 }
@@ -308,7 +310,10 @@ async function renameConversation(file: string, value: string) {
     if (currentRequest !== requestId) return;
     if (item) item.name = data.data.name;
     const opened = conversations.value.find(item => item.file === file);
-    if (opened) opened.name = data.data.name;
+    if (opened) {
+      opened.name = data.data.name;
+      opened.nameIsDefault = false;
+    }
   } catch (error) {
     if (currentRequest === requestId) ElMessage.error(axios.isAxiosError(error)
       ? error.response?.data?.message || "重命名对话失败"

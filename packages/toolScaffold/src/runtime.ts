@@ -237,3 +237,15 @@ export interface ToolPlugin {
   validateConfig(config: Record<string, unknown>): Record<string, unknown>;
   createTools(context: ToolContext): ToolDefinition[] | Promise<ToolDefinition[]>;
 }
+
+// ACT: 工具结果可能来自节点组件或 Vue 响应式对象，循环引用只标记不中断整次调用。
+export function safeStringify(value: unknown, space?: number) {
+  const seen = new WeakSet<object>();
+  return JSON.stringify(value, (_key, item) => {
+    if (item && typeof item === "object") {
+      if (seen.has(item)) return "[Circular]";
+      seen.add(item);
+    }
+    return item;
+  }, space);
+}

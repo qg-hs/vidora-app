@@ -347,11 +347,25 @@ async function startGeneration() {
     generation = generationState.resume().catch(error => showNodeError(error, "图片任务复查失败"));
     return { status: "generating" };
   }
-  const input = generationInput.value;
+  let input = generationInput.value;
   if (!generationPrompt.value) throw new Error("请输入生成提示词");
   const references = refList.value.filter(item => !data.value.inpaint || item.dataType !== "IMAGE" || item.value?.url !== data.value.inpaint.source);
   if (references.some(item => item.value === undefined)) throw new Error("引用节点暂无内容，请先补充引用内容");
-  if (!input) throw new Error("请先选择图片模型");
+  if (!input) {
+    // ACT: 工具可能在节点模型列表加载前调用；先补一次默认选择，仍无有效模型时把可选模型直接告诉调用方。
+    await loadModels();
+    if (!selectedModel.value) {
+      const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];
+      if (choice) selectModel(getNodeModelKey(choice));
+    }
+    input = generationInput.value;
+  }
+  if (!input) {
+    const choices = models.value.map(item => `${item.label}（${item.providerLabel}）`);
+    throw new Error(choices.length
+      ? `请先选择图片模型，可选：${choices.slice(0, 12).join("、")}${choices.length > 12 ? " 等" : ""}。请在节点模型选择器中选择后再试。`
+      : "没有可用的图片模型，请先在设置中配置图片模型");
+  }
   const workspace = files.getWorkspaceFiles();
   const controller = new AbortController();
   const inpaintData = data.value.inpaint;
@@ -497,7 +511,7 @@ nodeTools.register({
 
 nodeTools.register({
   name: "generateImage",
-  description: "启动此节点的后台普通图片生成，使用普通生成提示词、模型、分辨率、比例和参考图片；局部重绘模式下须先退出；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
+  description: "启动此节点的后台普通图片生成，使用普通生成提示词、模型、分辨率、比例和参考图片；局部重绘模式下须先退出；未配置模型时先调用 getConfig 读取 models，让用户选择后再用 setConfig 设置，不要假设默认模型；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
   parameters: z.strictObject({}),
   execute(_args, { signal }) {
     signal?.throwIfAborted();

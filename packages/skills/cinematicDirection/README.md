@@ -11,7 +11,7 @@
 name: cinematic-direction       # 应用内调用：/skill:cinematic-direction
 description: …                  # 说明用简短语言写清「源自什么 + 做什么 + 何时用」
 metadata:
-  version: "2.0.0"
+  version: "1.0.1"
   displayName: 电影化创作指南
   author: qg-hs
 ```

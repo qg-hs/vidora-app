@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import { safeStringify } from "@vidora/tools-scaffold/runtime";
 import { locale, translate } from "@vidora/i18n/vue";
 import { computed, inject, onBeforeUnmount, reactive, ref, watch } from "vue";
 import axios from "axios";
@@ -441,12 +442,12 @@ async function sendCanvasResult(event: Extract<AgentEvent, { type: "canvasCall" 
     signal.throwIfAborted();
     if (!canvasContext) throw Object.assign(new Error("当前页面没有激活的画布"), { code: "CANVAS_UNAVAILABLE" });
     const result = await canvasContext.call(event, signal);
-    body = JSON.stringify({ directory, callId: event.callId, result: result ?? null });
+    body = safeStringify({ directory, callId: event.callId, result: result ?? null });
   } catch (error) {
-    body = JSON.stringify({ directory, callId: event.callId, error: (error instanceof Error && error.message ? error.message : translate("画布操作失败")).slice(0, 8000), unavailable: (error as { code?: string })?.code === "CANVAS_UNAVAILABLE" });
+    body = safeStringify({ directory, callId: event.callId, error: (error instanceof Error && error.message ? error.message : translate("画布操作失败")).slice(0, 8000), unavailable: (error as { code?: string })?.code === "CANVAS_UNAVAILABLE" });
   }
   const cancelled = signal.aborted;
-  if (cancelled) body = JSON.stringify({ directory, callId: event.callId, error: translate("画布操作已取消"), cancelled: true });
+  if (cancelled) body = safeStringify({ directory, callId: event.callId, error: translate("画布操作已取消"), cancelled: true });
   try {
     const response = await fetch("/api/agent/canvasResult", {
       method: "POST",

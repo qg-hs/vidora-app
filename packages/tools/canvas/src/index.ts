@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ToolPlugin } from "@vidora/tools-scaffold/runtime";
+import { safeStringify, type ToolPlugin } from "@vidora/tools-scaffold/runtime";
 import { canvasOperations } from "./runtime";
 
 const plugin: ToolPlugin = {
@@ -22,7 +22,7 @@ const plugin: ToolPlugin = {
       executionMode: "sequential",
       async execute(_id, params, signal) {
         const result = await canvas.call({ name: operation.name, args: operation.parameters.parse(params) }, signal);
-        return { content: [{ type: "text", text: JSON.stringify(result ?? null) }], details: result };
+        return { content: [{ type: "text", text: safeStringify(result ?? null) }], details: result };
       },
     }));
   },

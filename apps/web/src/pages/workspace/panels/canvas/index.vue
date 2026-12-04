@@ -146,7 +146,7 @@ import { loadNodeComponent } from "./loadNodeComponent";
 import { useCanvasHistory } from "./useCanvasHistory";
 import { copyNodeToClipboard, copyNodesToClipboard, nodeClipboardCommand, readClipboardNodes } from "./nodeClipboard";
 import { normalizeCanvasNodes, remapNodeReferences, serializeCanvasFile } from "./canvasFiles";
-import { readClipboardFiles, readClipboardText, writeClipboardImage } from "@/lib/clipboard";
+import { readClipboardFiles, readClipboardImage, readClipboardText, writeClipboardImage } from "@/lib/clipboard";
 import nodeMenu from "./components/nodeMenu.vue";
 import remoteNode from "./components/remoteNode.vue";
 import canvasMenu from "./components/canvasMenu.vue";
@@ -1017,21 +1017,24 @@ async function copySelectedNodes() {
 
 async function pasteNode(event: ClipboardEvent) {
   if (!canUseCanvasClipboard(event)) return;
-  const text = event.clipboardData?.getData("text/plain") ?? "";
+  event.preventDefault();
+  let text = event.clipboardData?.getData("text/plain") ?? "";
+  if (!text && actualPlatform.isDesktop) text = await readClipboardText().catch(() => "");
   if (nodeClipboardCommand.test(text)) {
-    event.preventDefault();
     await pasteNodeAtCenter(text);
     return;
   }
   const canvasSignal = canvasController.signal;
   let files = getClipboardMediaFiles(event);
-  if (files.length || text.trim()) event.preventDefault();
-  // ACT: 部分 WebView 不向 paste 事件暴露剪贴板文件，桌面端回退到原生剪贴板读取。
+  // ACT: 部分 WebView 不向 paste 事件暴露剪贴板文件，桌面端回退到原生剪贴板读取；图片再回退到 Tauri 读图。
   if (!files.length && actualPlatform.isDesktop) files = await readClipboardFiles().catch(() => []);
+  if (!files.length && actualPlatform.isDesktop) {
+    const image = await readClipboardImage().catch(() => null);
+    if (image) files = [createClipboardMediaFile(image)];
+  }
   if (canvasSignal.aborted) return;
   if (!files.length && text.trim()) files = [new File([text], "粘贴文本.txt", { type: "text/plain" })];
   if (!files.length) return;
-  event.preventDefault();
   const position = pastePosition();
   if (position) await importCanvasContent(files, position);
 }
@@ -1090,10 +1093,11 @@ async function pasteClipboardNode(position: { x: number; y: number }, command?: 
       });
       return true;
     }
-    const files = await readClipboardFiles().catch((error): File[] => {
-      if (text.trim()) return [];
-      throw error;
-    });
+    let files = await readClipboardFiles().catch((): File[] => []);
+    if (!files.length && actualPlatform.isDesktop) {
+      const image = await readClipboardImage().catch(() => null);
+      if (image) files = [createClipboardMediaFile(image)];
+    }
     if (canvasSignal.aborted) return false;
     if (!files.length && text.trim()) files.push(new File([text], "粘贴文本.txt", { type: "text/plain" }));
     if (!files.length) throw new Error("剪贴板中没有可粘贴的节点、文本、图片、视频或音频");
@@ -1206,8 +1210,8 @@ function updateCanvasKeys(event: KeyboardEvent) {
   }
   if (!canvasId.value || !project.value?.directory) return;
   if (action === "copy" && (!flow.getSelectedNodes.value.length || window.getSelection()?.toString())) return;
-  // 桌面快捷键直接复用原生剪贴板桥接；浏览器 Ctrl/Cmd+V 保留原生事件，避免额外读取权限。
-  if (!actualPlatform.isDesktop && action === "paste" && event.code === "KeyV" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) return;
+  // 桌面快捷键直接复用原生剪贴板桥接；Ctrl/Cmd+V 保留原生 paste 事件，媒体文件只能从 clipboardData 读取。
+  if (action === "paste" && event.code === "KeyV" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) return;
   event.preventDefault();
   if (event.repeat) return;
   if (action === "delete") {

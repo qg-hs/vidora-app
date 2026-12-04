@@ -1,13 +1,17 @@
 ---
 name: short-drama-production
-description: 面向短剧的端到端制作流程，将创意、小说或剧本转为子镜表、素材清单、图像与视频提示词，并支持打斗设计、样片验收及剪辑交付。适用于新项目、续集制作及按镜返工；模型和参数以当前工作区已配置的能力为准。
+description: 面向短剧的端到端制作流程，将创意、小说或剧本转为子镜表、素材清单、图像与视频提示词，并支持打斗设计、样片验收及剪辑交付。仅用于短剧子镜表流程，含新项目、续集制作及按镜返工；通用单条制作或多集分集不用本技能；模型和参数以当前工作区已配置的能力为准。
 metadata:
   displayName: 短剧制作指南
-  version: "1.4.0"
+  version: "1.0.1"
   author: qg-hs
 ---
 
 # 短剧制作指南
+
+## 技能边界
+
+本技能是短剧子镜表流程的唯一入口。短剧优先从本技能进入，单集或多集均适用；通用单条制作使用 `canvas-production`，非短剧多集项目使用 `episodic-production`；只做分镜方法参考时读取 `storyboard-design`。镜头语言与表演方法读取 `cinematic-direction` 的 `modules/04-optics.md`、`13-acting.md`；H3 / MOSS / Seedance 的模型专用模板仍以本包 `references/提示词.md` 为准。不把子镜表流程套到非短剧项目，也不与其他流程技能并行套用阶段表。
 
 > 原始短剧工作流由陶（TYAI）编写，本内置版本由 qg-hs 维护。
 
