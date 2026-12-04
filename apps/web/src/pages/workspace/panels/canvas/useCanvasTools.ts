@@ -3,7 +3,7 @@ import { type XYPosition } from "@xyflow/vue";
 import { fitViewWithTimeout, useVueFlow } from "./flowCompat";
 import { useNodeEvent, useNodeToolsContext, validateConnection } from "@vidora/nodes-scaffold/runtime";
 import { canvasSchemas, isNodeToolAllowed, type CanvasContext, type CanvasToolCall } from "@vidora/tool-canvas/runtime";
-import { asrRequestSchema } from "@vidora/tools-scaffold/runtime";
+import { asrRequestSchema, safeStringify } from "@vidora/tools-scaffold/runtime";
 import { pluginDevelopmentSchema, type PluginInstallPreview } from "@vidora/server/pluginDevelopment";
 import { isBrowserAudioAsrSupported, transcribeBrowserAudio } from "@vidora/asr";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
@@ -312,7 +312,9 @@ export function useCanvasTools(options: {
       case "nodeTools": {
         const args = canvasSchemas.nodeTools.parse(request.args);
         if (!isNodeToolAllowed(args.name, agentNodeToolPermissions.value)) throw new Error(`Agent 已禁止调用节点函数 ${args.name}，请在顶部节点工具控制中调整权限`);
-        return getNodeTools().call(args, signal);
+        const result = await getNodeTools().call(args, signal);
+        try { JSON.stringify(result); return result ?? null; }
+        catch { return JSON.parse(safeStringify(result ?? null)); }
       }
       default: throw new Error(`未知画布操作：${request.name}`);
     }
