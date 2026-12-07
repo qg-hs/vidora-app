@@ -15,7 +15,13 @@ function contentHash(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
-export function configureAgentRequests(session: AgentSession, limits?: { maxRequestImageBytes?: number; maxRequestBytes?: number }, runSignal?: AbortSignal, onRetry?: (replyTo?: string) => void) {
+export function configureAgentRequests(
+  session: AgentSession,
+  limits?: { maxRequestImageBytes?: number; maxRequestBytes?: number },
+  runSignal?: AbortSignal,
+  onRetry?: (replyTo?: string) => void,
+  observeModelStream?: (signal: AbortSignal) => { progress(): void; finish(reason: AssistantMessage["stopReason"]): void },
+) {
   for (const value of Object.values(limits ?? {})) {
     if (value !== undefined && (!Number.isSafeInteger(value) || value <= 0)) throw new Error("图片请求预算必须为正安全整数");
   }
@@ -214,7 +220,7 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
           }
           const request = files.fetch;
           streamSignal.throwIfAborted();
-          const stream = await raceWithAbortSignal(Promise.resolve(streamFunction(model, requestContext, {
+          const streamOptions: Parameters<typeof streamFunction>[2] = {
             ...options,
             apiKey,
             onPayload: async (payload, requestModel) => {
@@ -297,18 +303,23 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
               headers.set("x-should-retry", "false");
               return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
             }, request),
-          })), streamSignal);
-          const iterator = stream[Symbol.asyncIterator]();
-          let visible = false;
-          let start: AssistantMessageEvent | undefined;
-          let retry = false;
+          };
+          const observation = observeModelStream?.(streamSignal);
+          let iterator: AsyncIterator<AssistantMessageEvent> | undefined;
+          let stopReason: AssistantMessage["stopReason"] = "error";
           try {
+            const stream = await raceWithAbortSignal(Promise.resolve(streamFunction(model, requestContext, streamOptions)), streamSignal);
+            iterator = stream[Symbol.asyncIterator]();
+            let visible = false;
+            let start: AssistantMessageEvent | undefined;
+            let retry = false;
             for (;;) {
               streamSignal.throwIfAborted();
               const next = await raceWithAbortSignal(iterator.next(), streamSignal);
               streamSignal.throwIfAborted();
               if (next.done) break;
               const event = next.value;
+              if (observation && "contentIndex" in event && (!("delta" in event) || event.delta)) observation.progress();
               if ("partial" in event) partial = event.partial;
               if (event.type === "start") { start = event; continue; }
               if (event.type === "error") {
@@ -322,7 +333,10 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
                 }
               }
               if (start) { output.push(start); start = undefined; }
-              if (event.type === "done" || event.type === "error") return event;
+              if (event.type === "done" || event.type === "error") {
+                stopReason = event.reason;
+                return event;
+              }
               output.push(event);
               visible = true;
             }
@@ -330,13 +344,15 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
             const message = await raceWithAbortSignal(stream.result(), streamSignal);
             streamSignal.throwIfAborted();
             if (message.stopReason === "pending") throw new Error(t`模型数据流未返回最终结果`);
+            stopReason = message.stopReason;
             if (start) output.push(start);
             return message.stopReason === "error" || message.stopReason === "aborted"
               ? { type: "error", reason: message.stopReason, error: message }
               : { type: "done", reason: message.stopReason, message };
           } finally {
+            observation?.finish(streamSignal.aborted ? "aborted" : stopReason);
             // ACT: SDK 的 return 会排在挂起的 next 后面；停止时不等待它，网络仍由同一 signal 取消。
-            void iterator.return?.().catch(() => undefined);
+            void iterator?.return?.().catch(() => undefined);
           }
         }
       }

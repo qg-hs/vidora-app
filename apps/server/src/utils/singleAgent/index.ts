@@ -3,7 +3,7 @@ import { mkdir, rm } from "@vidora/file";
 import { t } from "@/lib/i18n";
 import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager } from "@earendil-works/pi-coding-agent";
 import type { AgentSession, ToolDefinition } from "@earendil-works/pi-coding-agent";
-import type { ImageContent } from "@earendil-works/pi-ai";
+import type { ImageContent, StopReason } from "@earendil-works/pi-ai";
 import type { QuestionContext } from "@vidora/tools-scaffold/runtime";
 import { createAgentToolContext } from "@/agent/tools";
 import { createAgentModel } from "@/agent/runtime/model";
@@ -201,6 +201,53 @@ export async function run(options: {
   active.controller.signal.addEventListener("abort", stopSdk, { once: true });
   const toolResults: SingleAgentResult["toolResults"] = [];
   const imageToolResults = new Map<string, SingleAgentToolResult>();
+  let streamTimeout: Error | undefined;
+  let modelAttempt = 0;
+
+  // ACT: 只监控单次模型流的静默，不把工具、人工等待或重试退避当成模型等待，也不限制持续输出的总时长。
+  function observeModelStream(signal: AbortSignal) {
+    const attempt = ++modelAttempt;
+    const idleLimitMs = 300_000;
+    const startedAt = performance.now();
+    let lastEventAt = startedAt;
+    let firstEventAt: number | undefined;
+    let maxIdleMs = 0;
+    let eventCount = 0;
+    let timer = setTimeout(checkIdle, idleLimitMs);
+
+    function checkIdle() {
+      if (signal.aborted) return;
+      const remaining = idleLimitMs - (performance.now() - lastEventAt);
+      if (remaining > 0) {
+        timer = setTimeout(checkIdle, Math.ceil(remaining));
+        return;
+      }
+      streamTimeout = new Error("模型长时间没有返回内容，请重试");
+      active.controller.abort(streamTimeout);
+    }
+
+    return {
+      progress() {
+        const now = performance.now();
+        firstEventAt ??= now;
+        maxIdleMs = Math.max(maxIdleMs, now - lastEventAt);
+        lastEventAt = now;
+        eventCount++;
+      },
+      finish(stopReason: StopReason) {
+        clearTimeout(timer);
+        const now = performance.now();
+        const elapsedMs = Math.round(now - startedAt);
+        if (!streamTimeout && elapsedMs < 30_000) return;
+        console.warn(`[singleAgent] ${streamTimeout ? "模型流空闲超时" : "模型响应较慢"} ${JSON.stringify({
+          runId: options.runId, providerId: options.providerId, modelId: options.modelId, attempt, stopReason,
+          elapsedMs, firstEventMs: firstEventAt === undefined ? null : Math.round(firstEventAt - startedAt),
+          maxIdleMs: Math.round(Math.max(maxIdleMs, now - lastEventAt)), eventCount,
+        })}`);
+      },
+    };
+  }
+
   try {
     onStart?.();
     setStatus(active, "running");
@@ -246,7 +293,8 @@ export async function run(options: {
       tools: tools.map(tool => tool.name), customTools: tools,
     });
     let messageIndex = 0;
-    configureAgentRequests(session, undefined, active.controller.signal, replyTo => send({ type: "retry", blockPrefix: `${messageIndex}:`, replyTo }));
+    configureAgentRequests(session, undefined, active.controller.signal,
+      replyTo => send({ type: "retry", blockPrefix: `${messageIndex}:`, replyTo }), observeModelStream);
     active.session = session;
     active.controller.signal.throwIfAborted();
     const streamFunction = session.agent.streamFunction;
@@ -333,7 +381,7 @@ export async function run(options: {
     if (reply.stopReason === "length") throw new Error(withCompactionError("模型回复因长度限制被截断，未能完整生成回答。"));
     send({ type: "complete", text: reply.content.filter(part => part.type === "text").map(part => part.text).join("\n"), toolResults });
   } catch (error) {
-    send({ type: "error", message: active.controller.signal.aborted ? "本次回复已停止" : error instanceof Error ? error.message : "临时对话执行失败" });
+    send({ type: "error", message: streamTimeout?.message ?? (active.controller.signal.aborted ? "本次回复已停止" : error instanceof Error ? error.message : "临时对话执行失败") });
   } finally {
     active.controller.signal.removeEventListener("abort", stopSdk);
     signal?.removeEventListener("abort", abort);
