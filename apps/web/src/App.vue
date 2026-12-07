@@ -11,6 +11,7 @@
       <workspacePicker v-if="actualPlatform.isDesktop" ref="menuPicker" hideTrigger />
       <desktopPluginGuide v-if="guideVisible" v-model="guideVisible" />
       <ffmpegRequired />
+      <quitConfirmDialog />
   </el-config-provider>
 </template>
 
@@ -29,6 +30,7 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import loadingPage from "@/components/loadingPage.vue";
 import { useMcpControl } from "@/lib/mcpControl";
 import ffmpegRequired from "@/components/settings/ffmpegRequired.vue";
+import quitConfirmDialog from "@/components/quitConfirmDialog.vue";
 import desktopTitlebar from "@/components/desktopTitlebar.vue";
 import workspacePicker from "@/pages/home/workspacePicker.vue";
 import { useDesktopMenu, type DesktopMenuPage } from "@/lib/desktopMenu";

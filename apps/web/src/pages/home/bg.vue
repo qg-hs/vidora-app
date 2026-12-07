@@ -27,6 +27,7 @@ let resizeObserver: ResizeObserver;
 let themeObserver: MutationObserver;
 let reducedMotion: MediaQueryList;
 let animationFrame = 0;
+let focused = true;
 let elapsed = 9;
 let lastFrame = 0;
 let width = 0;
@@ -169,7 +170,7 @@ function draw() {
 
 function tick(timestamp: number) {
   animationFrame = 0;
-  if (events.signal.aborted || document.hidden || reducedMotion.matches || !width || !height) return;
+  if (!focused || events.signal.aborted || document.hidden || reducedMotion.matches || !width || !height) return;
   if (!lastFrame || timestamp - lastFrame >= 1000 / 30) {
     elapsed += lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.07) : 0;
     lastFrame = timestamp;
@@ -186,7 +187,7 @@ function syncAnimation() {
   animationFrame = 0;
   lastFrame = 0;
   draw();
-  if (logo && width && height && !document.hidden && !reducedMotion.matches && !events.signal.aborted) {
+  if (logo && width && height && focused && !document.hidden && !reducedMotion.matches && !events.signal.aborted) {
     animationFrame = requestAnimationFrame(tick);
   }
 }
@@ -228,7 +229,17 @@ onMounted(() => {
     if (pointer.strength < 0.01) { pointer.x = pointer.targetX; pointer.y = pointer.targetY; }
   }, options);
   canvas.parentElement!.addEventListener("pointerleave", () => { pointer.targetStrength = 0; }, options);
-  window.addEventListener("blur", () => { pointer.targetStrength = 0; }, options);
+  window.addEventListener("blur", () => {
+    focused = false;
+    pointer.strength = pointer.targetStrength = 0;
+    cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
+  }, options);
+  window.addEventListener("focus", () => {
+    focused = true;
+    lastFrame = 0;
+    syncAnimation();
+  }, options);
   document.addEventListener("visibilitychange", syncAnimation, options);
   reducedMotion.addEventListener("change", () => {
     pointer.strength = pointer.targetStrength = 0;

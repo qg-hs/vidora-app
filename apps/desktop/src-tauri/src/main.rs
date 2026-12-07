@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use std::time::Instant;
 use tauri::{Manager, RunEvent, State};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_shell::process::CommandChild;
 
 #[derive(Clone, Serialize)]
@@ -23,7 +22,6 @@ pub struct DesktopConfig {
 pub struct DesktopState {
     config: Mutex<Option<DesktopConfig>>,
     child: Mutex<Option<CommandChild>>,
-    quit_dialog_open: Mutex<bool>,
 }
 
 #[tauri::command]
@@ -123,6 +121,17 @@ fn restart_app(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    let state = app.state::<DesktopState>();
+    if let Ok(mut child) = state.child.lock() {
+        if let Some(child) = child.take() {
+            let _ = child.kill();
+        }
+    }
+    app.exit(0);
+}
+
+#[tauri::command]
 fn log_desktop_error(app: tauri::AppHandle, message: String) {
     sidecar::log(&app, &format!("前端启动失败：{message}"));
 }
@@ -197,7 +206,7 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .manage(DesktopState::default())
         .manage(startup_clock)
-        .invoke_handler(tauri::generate_handler![desktop_config, save_file, read_text_file, set_app_icon, open_devtools, app_ready, restart_app, log_desktop_error, open_desktop_logs])
+        .invoke_handler(tauri::generate_handler![desktop_config, save_file, read_text_file, set_app_icon, open_devtools, app_ready, restart_app, quit_app, log_desktop_error, open_desktop_logs])
         .setup(|app| {
             if startup_animation_enabled(app.handle()) {
                 let splash = tauri::WebviewWindowBuilder::new(
@@ -245,42 +254,13 @@ fn main() {
     .ok();
 
     app.run(|app_handle, event| {
-        if let RunEvent::WindowEvent { label, event, .. } = &event {
+        // ACT: 主窗口销毁后退出，避免前端未接管关闭事件时留下无窗口进程和 sidecar。
+        if let RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } = &event {
             if label == "main" {
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    // ACT: 使用原生确认框，避免 WebView 未监听事件时关闭按钮无响应。
-                    api.prevent_close();
-                    let state = app_handle.state::<DesktopState>();
-                    let mut open = state.quit_dialog_open.lock().unwrap_or_else(|value| value.into_inner());
-                    if *open {
-                        return;
-                    }
-                    *open = true;
-                    drop(open);
-                    let app = app_handle.clone();
-                    app.dialog()
-                        .message("退出后，正在运行的任务将被中断。确定要退出吗？")
-                        .title("退出 Vidora")
-                        .buttons(MessageDialogButtons::OkCancelCustom("退出".to_string(), "取消".to_string()))
-                        .show(move |confirmed| {
-                            let state = app.state::<DesktopState>();
-                            if let Ok(mut open) = state.quit_dialog_open.lock() {
-                                *open = false;
-                            }
-                            if !confirmed {
-                                return;
-                            }
-                            if let Ok(mut child) = state.child.lock() {
-                                if let Some(child) = child.take() {
-                                    let _ = child.kill();
-                                }
-                            }
-                            app.exit(0);
-                        });
-                }
+                app_handle.exit(0);
             }
         }
-        // ACT: macOS 从 Dock 退出可能直接发出 Exit，跳过 ExitRequested。
+        // ACT: 关闭确认由前端应用内弹窗处理，确认后调用 quit_app；这里只负责退出时清理 sidecar。
         if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
             let state = app_handle.state::<DesktopState>();
             if let Ok(mut child) = state.child.lock() {

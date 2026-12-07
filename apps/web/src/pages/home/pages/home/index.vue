@@ -95,14 +95,20 @@ const placeholderPhrases = [
   "从一句话开始，搭建你的创作工作流…",
 ];
 const promptPlaceholder = ref(translate(placeholderPhrases[0]!));
+const focused = ref(true);
+const onWindowFocus = () => { focused.value = true; };
+const onWindowBlur = () => { focused.value = false; };
 
 onMounted(() => {
   window.addEventListener("dragend", clearAttachmentDrag, true);
   window.addEventListener("drop", clearAttachmentDrag, true);
   window.addEventListener("blur", clearAttachmentDrag);
+  window.addEventListener("blur", onWindowBlur);
+  window.addEventListener("focus", onWindowFocus);
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let phraseIndex = 0;
-  watch([() => !!prompt.value, locale], ([hasInput], _previous, onCleanup) => {
+  watch([() => !!prompt.value, locale, focused], ([hasInput, , isFocused], _previous, onCleanup) => {
+    if (!isFocused) return;
     if (reduceMotion) {
       promptPlaceholder.value = translate(placeholderPhrases[0]!);
       return;
@@ -140,6 +146,8 @@ onUnmounted(() => {
   window.removeEventListener("dragend", clearAttachmentDrag, true);
   window.removeEventListener("drop", clearAttachmentDrag, true);
   window.removeEventListener("blur", clearAttachmentDrag);
+  window.removeEventListener("blur", onWindowBlur);
+  window.removeEventListener("focus", onWindowFocus);
 });
 watch(() => props.disabled, disabled => {
   if (disabled) clearAttachmentDrag();
