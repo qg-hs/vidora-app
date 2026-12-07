@@ -99,7 +99,7 @@ onBeforeUnmount(() => { unlisten?.(); });
 }
 
 .quitPanel {
-  width: min(320px, calc(100vw - 32px));
+  width: min(420px, calc(100vw - 32px));
   padding: 18px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--ui-radius-large);
