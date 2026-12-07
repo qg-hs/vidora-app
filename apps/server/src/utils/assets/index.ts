@@ -39,7 +39,7 @@ async function readAssetContents(path: string, signal?: AbortSignal) {
 export async function readAssetFile(path: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const resolved = await resolveAssetPath(path);
-  const release = lockWorkspaceFiles([resolved.path]);
+  const release = await lockWorkspaceFiles([resolved.path]);
   try {
     const content = await readAssetContents(resolved.path, signal);
     return { path: relative(resolved.directory, resolved.path).split(sep).join("/"), content,
@@ -50,7 +50,7 @@ export async function readAssetFile(path: string, signal?: AbortSignal) {
 export async function writeAssetFile(path: string, content: string | Uint8Array, revision?: string) {
   if (Buffer.byteLength(content) > maxAssetBytes) throw new Error("素材文件不能超过 100 MB");
   const target = await resolveAssetPath(path);
-  const release = lockWorkspaceFiles([target.path]);
+  const release = await lockWorkspaceFiles([target.path]);
   try {
     if (revision !== undefined) {
       const current = createHash("sha256").update(await readAssetContents(target.path)).digest("hex");
@@ -63,7 +63,7 @@ export async function writeAssetFile(path: string, content: string | Uint8Array,
 
 export async function createAssetDirectory(path: string) {
   const target = await resolveAssetPath(path);
-  const release = lockWorkspaceFiles([target.path]);
+  const release = await lockWorkspaceFiles([target.path]);
   try { await mkdir(target.path); }
   finally { release(); }
 }
@@ -72,7 +72,7 @@ export async function moveAsset(path: string, target: string) {
   const source = await resolveAssetPath(path);
   const destination = await resolveAssetPath(target);
   destination.path = resolve(dirname(destination.path), basename(resolve(destination.directory, target)));
-  const release = lockWorkspaceFiles([source.path, destination.path]);
+  const release = await lockWorkspaceFiles([source.path, destination.path]);
   try {
     if ((await lstat(source.path)).isDirectory()) {
       if (relative(source.path, destination.path) !== "" && isWithin(source.path, destination.path)) {
@@ -87,7 +87,7 @@ export async function moveAsset(path: string, target: string) {
 
 export async function removeAsset(path: string) {
   const target = await resolveAssetPath(path);
-  const release = lockWorkspaceFiles([target.path]);
+  const release = await lockWorkspaceFiles([target.path]);
   try {
     const info = await lstat(target.path);
     if (info.isDirectory()) {
@@ -105,7 +105,7 @@ export async function importAssetFile(cwd: string, path: string, target?: string
   const workspacePath = target ?? `assets/imported/${randomUUID()}${extname(source.path)}`;
   const destination = await resolveWorkspacePath(directory, workspacePath, target === undefined);
   protectWorkspaceRoot(directory, destination.path);
-  const release = lockWorkspaceFiles([destination.path]);
+  const release = await lockWorkspaceFiles([destination.path]);
   try {
     signal?.throwIfAborted();
     if (target === undefined) await mkdir(dirname(destination.path), { recursive: true });
@@ -146,7 +146,7 @@ export async function queryAssets(options: MentionQuery & { path?: string }) {
   const path = options.path || ".";
   const resolved = await resolveWorkspacePath(directory, path);
   // ACT: 每页扫描期间复用业务锁，目录变更时拒绝新游标；分页间释放锁并保留至多四个短期迭代器。
-  const release = lockWorkspaceFiles([resolved.path]);
+  const release = await lockWorkspaceFiles([resolved.path]);
   try {
     const query = options.query?.trim().toLocaleLowerCase() ?? "";
     const key = JSON.stringify([directory, path, query]);

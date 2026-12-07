@@ -102,7 +102,7 @@ export async function snapshotMentions(cwd: string, mentions: AgentMention[], sa
       const path = `assets/chat/${crypto.randomUUID()}${/^\.[a-zA-Z0-9]{1,16}$/.test(extension) ? extension.toLowerCase() : ""}`;
       const folder = await resolveWorkspacePath(cwd, "assets/chat", true);
       const target = await resolveWorkspacePath(cwd, path, true);
-      const release = lockWorkspaceFiles([source, target.path]);
+      const release = await lockWorkspaceFiles([source, target.path]);
       try {
         await mkdir(folder.path, { recursive: true });
         await copyFile(source, target.path, constants.COPYFILE_EXCL);

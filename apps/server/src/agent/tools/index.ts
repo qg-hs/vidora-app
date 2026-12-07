@@ -56,7 +56,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
   };
   const withWritePaths = async (paths: string[], operation: (targets: string[]) => Promise<void>) => {
     const targets = await Promise.all(paths.map(path => resolvePath(path)));
-    const release = lockWorkspaceFiles(targets);
+    const release = await lockWorkspaceFiles(targets);
     try { await operation(targets); }
     finally { release(); }
   };
@@ -95,7 +95,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
         if (error.code === "ENOENT") return null;
         throw error;
       }))?.isDirectory()) return;
-      const release = lockWorkspaceFiles([target]);
+      const release = await lockWorkspaceFiles([target]);
       try { await mkdir(target, { recursive }); }
       finally { release(); }
     },

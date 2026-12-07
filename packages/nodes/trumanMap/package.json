@@ -1,6 +1,6 @@
 {
   "name": "@vidora/node-truman-map",
-  "version": "0.16.48",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {

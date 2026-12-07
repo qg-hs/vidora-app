@@ -39,7 +39,7 @@ export async function develop(directory: string, input: unknown, host: PluginDev
   const { path: project } = await resolveWorkspacePath(directory, request.path!);
   const projectFile = async (path: string) => (await resolveWorkspacePath(project, path, true)).path;
   if (project === directory || !(await lstat(project)).isDirectory()) throw Object.assign(new Error("请选择工作区内独立的插件项目目录"), { status: 400 });
-  const release = lockWorkspaceFiles([project]);
+  const release = await lockWorkspaceFiles([project]);
   const key = process.platform === "win32" ? project.toLowerCase() : project;
   try {
     if (request.action !== "build") {

@@ -19,7 +19,6 @@
           </div>
         </div>
         <div class="updateActions">
-          <a :href="desktopReleasePage" target="_blank" rel="noopener noreferrer">{{ desktopReleaseRepository }}</a>
           <el-badge isDot :hidden="!hasDesktopUpdate">
             <el-button size="small" type="primary" plain :loading="checking" @click="openUpdate">
               {{ snapshot?.updating || action === "download" ? "查看更新进度" : snapshot?.updateReady ? "更新已就绪" : hasDesktopUpdate ? "查看新版本" : "检查更新" }}
@@ -37,13 +36,12 @@
     </el-card>
 
     <el-card class="infoCard maintainerCard" shadow="never">
-      <a class="repositoryLink" :href="maintainerUrl" target="_blank" rel="noopener noreferrer" aria-label="GitHub 维护者：qg-hs">
+      <div class="repositoryLink">
         <icon-brand-github class="repositoryIcon" :size="22" aria-hidden="true" />
         <div class="repositoryInfo">
           <span class="repositoryTitle">维护者：qg-hs</span>
         </div>
-        <icon-external-link class="externalIcon" :size="16" aria-hidden="true" />
-      </a>
+      </div>
     </el-card>
 
     <el-dialog v-model="resultVisible" title="版本更新" width="min(480px, 92vw)" alignCenter appendToBody>
@@ -91,7 +89,7 @@
       </div>
       <template #footer>
         <el-button size="small" @click="resultVisible = false">关闭</el-button>
-        <el-button v-if="updateError && !updateInProgress" tag="a" size="small" :href="desktopReleasePage" target="_blank" rel="noopener noreferrer">前往下载页</el-button>
+        <el-button v-if="updateError && !updateInProgress" size="small" @click="runUpdate('check')">重新检查</el-button>
         <el-button v-else-if="snapshot?.updating && !working" size="small" type="primary" @click="runUpdate('read')">重新读取状态</el-button>
         <el-button
           v-else-if="snapshot?.updateAvailable"
@@ -115,7 +113,6 @@ import { ElMessage } from "element-plus";
 import { actualPlatform, isDesktop } from "@/lib/platform";
 import {
   IconRefresh,
-  IconExternalLink,
   IconAlertCircle,
   IconArrowUpCircle,
   IconCircleCheck,
@@ -135,9 +132,6 @@ import {
   startDesktopUpdate,
 } from "@/stores/desktopUpdate";
 
-import { desktopReleasePage, desktopReleaseRepository } from "@vidora/server/desktop";
-
-const maintainerUrl = "https://github.com/qg-hs";
 const currentVersion = computed(() => snapshot.value?.version || import.meta.env.appVersion);
 const isPatchUpdate = computed(() => !!snapshot.value?.updateAvailable && snapshot.value.latestVersion === snapshot.value.version);
 const autoUpdateSaving = ref(false);
@@ -324,13 +318,8 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
     }
 
     &.maintainerCard {
-      transition: border-color 0.2s;
-
       :deep(.el-card__body) {
         padding: 0;
-      }
-      &:hover {
-        border-color: var(--el-border-color-darker);
       }
 
       .repositoryLink {
@@ -339,20 +328,9 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
         gap: 12px;
         padding: 14px;
         color: var(--el-text-color-primary);
-        text-decoration: none;
 
-        &:focus-visible {
-          outline: 2px solid var(--el-color-primary);
-          outline-offset: -2px;
-          border-radius: calc(var(--ui-radius) * 1);
-        }
-
-        .repositoryIcon,
-        .externalIcon {
+        .repositoryIcon {
           flex-shrink: 0;
-        }
-        .externalIcon {
-          color: var(--el-text-color-secondary);
         }
 
         .repositoryInfo {

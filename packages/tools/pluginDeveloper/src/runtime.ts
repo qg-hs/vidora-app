@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export interface PluginDevelopmentHost {
   resolveWorkspacePath(directory: string, path: string, allowMissing?: boolean): Promise<{ path: string }>;
-  lockWorkspaceFiles(paths: string[]): () => void;
+  lockWorkspaceFiles(paths: string[]): Promise<() => void>;
   installTool(fileName: string, source: string): Promise<{ name: string }>;
   parsePluginVersion(value: unknown): string | undefined;
 }

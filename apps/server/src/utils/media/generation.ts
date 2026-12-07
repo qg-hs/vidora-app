@@ -340,7 +340,7 @@ export async function generateMedia(
       const { bytes, mimeType } = content;
       signal?.throwIfAborted();
       const output = await resolveWorkspacePath(directory, outputDirectory, true);
-      const release = lockWorkspaceFiles([output.path]);
+      const release = await lockWorkspaceFiles([output.path]);
       try {
         await mkdir(output.path, { recursive: true });
         const file = join(outputDirectory, `${mediaType}${task ? `${task.taskId.replaceAll("-", "")}${index}` : crypto.randomUUID()}.${mediaExtensions[mimeType]}`);

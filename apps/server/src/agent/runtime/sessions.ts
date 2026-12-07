@@ -162,7 +162,7 @@ async function updateAgentSession(cwd: string, file: string, update: (history: S
   const { path } = await resolveWorkspacePath(cwd, `.agent/sessions/${file}`);
   const active = getActiveAgentSession(path);
   if (active) return update(active.history, active);
-  const release = lockWorkspaceFiles([path]);
+  const release = await lockWorkspaceFiles([path]);
   try {
     const pending = update(SessionManager.open(path, dirname(path), cwd));
     if (pending) await pending;
@@ -196,7 +196,8 @@ export async function deleteAgentMessage(cwd: string, path: string, options: { e
   if (Boolean(options.entryIds) === Boolean(options.replyTo)) {
     throw Object.assign(new Error("请选择要删除的消息"), { status: 400 });
   }
-  const release = lockWorkspaceFiles([path]);
+  if (getActiveAgentSession(path)) throw Object.assign(new Error("对话正在运行，请先停止生成"), { status: 409 });
+  const release = await lockWorkspaceFiles([path]);
   try {
     // ACT: 删除会重写 JSONL，必须拒绝损坏行，不能沿用 SDK 会跳过损坏行的读取器。
     let entries: FileEntry[];
@@ -294,7 +295,8 @@ export async function branchAgentConversation(cwd: string, path: string, options
   if (Boolean(options.entryId) === Boolean(options.replyTo)) {
     throw Object.assign(new Error("请选择要创建分支的消息"), { status: 400 });
   }
-  const release = lockWorkspaceFiles([path]);
+  if (getActiveAgentSession(path)) throw Object.assign(new Error("对话正在运行，请先停止生成"), { status: 409 });
+  const release = await lockWorkspaceFiles([path]);
   try {
     const content = await readFile(path, "utf8");
     const entries = parseSessionEntries(content);
@@ -374,7 +376,7 @@ export async function createAgentConversation(cwd: string, child?: Omit<AgentSub
 }
 
 export async function renameAgentSession(cwd: string, path: string, name: string) {
-  const release = lockWorkspaceFiles([path]);
+  const release = await lockWorkspaceFiles([path]);
   try {
     const entries = parseSessionEntries(await readFile(path, "utf8"));
     if (entries[0]?.type !== "session") throw Object.assign(new Error("会话文件无效"), { status: 400 });

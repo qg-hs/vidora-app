@@ -450,7 +450,7 @@ export async function addMediaProvider(source: string, signal?: AbortSignal, all
   if (result.terminal && !allowTerminal) requireTerminalConfirmation(result.label);
   const { fileName } = result;
   const path = join((await directory(true))!, fileName);
-  const release = lockWorkspaceFiles([path]);
+  const release = await lockWorkspaceFiles([path]);
   try {
     signal?.throwIfAborted();
     await writeWorkspaceFile(path, source, true);
@@ -467,7 +467,7 @@ export async function saveMediaProvider(fileName: string, content: string | z.in
   if (!mediaProviderFileSchema.safeParse(fileName).success) invalid("供应商文件名无效");
   const path = await directory();
   if (!path) invalid("供应商文件不存在", 404);
-  const release = lockWorkspaceFiles([join(path, fileName)]);
+  const release = await lockWorkspaceFiles([join(path, fileName)]);
   try {
     const current = await readProvider(path, fileName);
     if (current.revision !== revision) invalid("供应商文件已被修改，请刷新页面后再编辑", 409);
@@ -534,7 +534,7 @@ export async function deleteMediaProvider(fileName: string, revision: string) {
   const path = await directory();
   if (!path) invalid("供应商文件不存在", 404);
   const file = join(path, fileName);
-  const release = lockWorkspaceFiles([file]);
+  const release = await lockWorkspaceFiles([file]);
   try {
     const current = await readProvider(path, fileName);
     if (current.revision !== revision) invalid("供应商文件已被修改，请刷新页面后再删除", 409);

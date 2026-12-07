@@ -8,15 +8,15 @@
 
 | 节点 | 包名 | 版本 | 作用 | 输入 → 输出 |
 | --- | --- | --- | --- | --- |
-| 文本节点 | `@vidora/node-text` | 2.0.0 | Markdown 编写、AI 生成正文；保存 `content.md` | 文本/图片/视频 → 字符串 |
-| 图片节点 | `@vidora/node-image` | 2.0.0 | 展示图片，支持编辑、局部重绘、全景、打光、多角度、九宫格 | 文件/素材 → 图片 |
-| 视频节点 | `@vidora/node-video` | 2.0.0 | 播放、截帧、拉片、重拍、处理 | 文件/素材 → 视频 |
-| 音频节点 | `@vidora/node-audio` | 2.0.0 | 播放、裁剪、变速、波形 | 文件/素材 → 音频 |
-| 图片生成节点 | `@vidora/node-image-generation` | 2.0.0 | 文生图/图生图，复用图片编辑 | 文本/图片 → 图片 |
-| 视频生成节点 | `@vidora/node-video-generation` | — | 文生视频/图生视频/首尾帧/参考视频/重拍 | 文本/图片/视频/音频 → 视频 |
-| 音频生成节点 | `@vidora/node-audio-generation` | 2.0.0 | 文本转语音/音效生成 | 文本/图片/音频 → 音频 |
-| 逐帧拉片 | `@vidora/node-frame-analysis` | 1.3.0 | 本地镜头检测 + AI 分镜描述 | 视频 → 图片/视频/音频节点 |
-| 3D 导演台 | `@vidora/node-director3d` | 2.0.0 | 三维人偶、动画、运镜、导出图片/视频 | 文本/图片/视频 → 图片/视频 |
+| 文本节点 | `@vidora/node-text` | 1.0.1 | Markdown 编写、AI 生成正文；保存 `content.md` | 文本/图片/视频 → 字符串 |
+| 图片节点 | `@vidora/node-image` | 1.0.1 | 展示图片，支持编辑、局部重绘、全景、打光、多角度、九宫格 | 文件/素材 → 图片 |
+| 视频节点 | `@vidora/node-video` | 1.0.1 | 播放、截帧、拉片、重拍、处理 | 文件/素材 → 视频 |
+| 音频节点 | `@vidora/node-audio` | 1.0.1 | 播放、裁剪、变速、波形 | 文件/素材 → 音频 |
+| 图片生成节点 | `@vidora/node-image-generation` | 1.0.1 | 文生图/图生图，复用图片编辑 | 文本/图片 → 图片 |
+| 视频生成节点 | `@vidora/node-video-generation` | 1.0.1 | 文生视频/图生视频/首尾帧/参考视频/重拍 | 文本/图片/视频/音频 → 视频 |
+| 音频生成节点 | `@vidora/node-audio-generation` | 1.0.1 | 文本转语音/音效生成 | 文本/图片/音频 → 音频 |
+| 逐帧拉片 | `@vidora/node-frame-analysis` | 1.0.1 | 本地镜头检测 + AI 分镜描述 | 视频 → 图片/视频/音频节点 |
+| 3D 导演台 | `@vidora/node-director3d` | 1.0.1 | 三维人偶、动画、运镜、导出图片/视频 | 文本/图片/视频 → 图片/视频 |
 
 ## 2. 文本节点 `textNode`
 

@@ -136,7 +136,7 @@ export async function run(
   }
   // ACT: SDK 新会话先分配文件名、首条回复才落盘；只锁所属文件，允许不同对话同时运行。
   const newHistory = sessionPath ? undefined : SessionManager.create(cwd, sessionsDir);
-  const release = lockWorkspaceFiles([sessionPath ?? newHistory!.getSessionFile()!]);
+  const release = await lockWorkspaceFiles([sessionPath ?? newHistory!.getSessionFile()!]);
   const controller = new AbortController();
   signal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
   const finished = Promise.withResolvers<void>();

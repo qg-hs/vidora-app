@@ -21,7 +21,7 @@
 
 ## 编号参考文档
 
-编号文档正在逐步按当前实现重写；01、02、03 已修正 Tauri、Hono 与桌面能力等主要过期描述，其余文档仍可能保留迁移前设计。构建、发布和实际行为以现行指南与源码为准。
+编号文档可能落后于当前实现；构建、发布和实际行为以现行指南与源码为准。
 
 ### 总览
 
@@ -56,14 +56,12 @@
 - [10 工具插件 packages/tools](./10-工具插件-packages-tools.md)
   - askUser、assetOperator、browser、canvas、ffmpeg、pluginDeveloper、sandbox、skillOperator、trumanMap、webFetch、webSearch、workspace 的逐文件方法。
 - [11 技能与团队](./11-技能与团队.md)
-  - `packages/skills` 下的 7 套技能、`packages/teams/storyboardTeam` 团队包、团队脚手架与 A2A 协议。
+  - `packages/skills` 下的 8 套技能、`packages/teams/storyboardTeam` 团队包、团队脚手架与 A2A 协议。
 
 ### 规范与运维
 
 - [12 数据格式与接口约定](./12-数据格式与接口约定.md)
   - 工作区目录、画布 JSON、Agent 事件与 NDJSON、设置文件、插件元数据、媒体任务、`scene.json`、MCP/A2A 协议。
-- [15 重构技术方案（历史）](./15-重构技术方案.md)
-  - Tauri 2.13 桌面壳、Hono 4.13 服务端、Module Federation 2 可信插件、Pi 1.7 升级与分阶段迁移路线。
 
 ## 阅读约定
 
@@ -71,7 +69,7 @@
 - **“组件方法”** 指 `<script setup>` 内声明的函数；模板事件绑定与生命周期钩子只在与行为强相关时单独说明。
 - 文档中的 `@/` 表示 `apps/web/src/` 或 `apps/server/src/`（按所在应用决定），与服务端 `tsconfig` 的路径别名一致。
 - **ACT 注释** 是源码中的决策说明，表示“此处有非显然约束”；文档会保留其关键语义，避免后续修改踩坑。
-- 实际行为和函数签名以当前源码为准；不要从历史章节复制构建或发布命令。
+- 实际行为和函数签名以当前源码为准；不要从过期章节复制构建或发布命令。
 
 ## 维护这份文档
 

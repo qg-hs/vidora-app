@@ -45,7 +45,7 @@ skills.get("/list", async c => {
   const parsed = z.object({ name: z.string().min(1).max(1024) }).safeParse(c.req.query());
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机查看技能文件", null, 403), 403);
-  const release = u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     const { mainPath, files } = await u.skillFile.list(parsed.data.name);
     c.header("Cache-Control", "no-store");
@@ -57,7 +57,7 @@ skills.get("/read", async c => {
   const parsed = z.object({ name: z.string().min(1).max(1024), path: z.string().min(1).max(1024).optional() }).safeParse(c.req.query());
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机读取技能", null, 403), 403);
-  const release = u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     const { target } = await u.skillFile.locate(parsed.data.name, parsed.data.path);
     const bytes = await readFile(target);
@@ -78,7 +78,7 @@ skills.put("/save", async c => {
   const { name, path, content } = parsed.data;
   if (Buffer.byteLength(content, "utf8") > u.skillFile.maxBytes) return c.json(error("技能文件不能超过 20 MB", null, 413), 413);
   if (content.includes("\u0000")) return c.json(error("内容不能包含空字符", null, 400), 400);
-  const release = u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     const { target, isMain } = await u.skillFile.locate(name, path);
     if (isMain) {
@@ -100,7 +100,7 @@ skills.put("/setEnabled", async c => {
   const parsed = z.object({ name: z.string().min(1).max(1024), enabled: z.boolean() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机管理技能", null, 403), 403);
-  const release = u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     await u.skillFile.setEnabled(parsed.data.name, parsed.data.enabled);
     return c.json(success({ name: parsed.data.name, enabled: parsed.data.enabled }));
@@ -112,7 +112,7 @@ skills.post("/create", async c => {
   const parsed = z.object({ name: z.string().min(1).max(1024), path: z.string().min(1).max(1024) }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机新增技能文件", null, 403), 403);
-  const release = u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     const target = await u.skillFile.resolveNewFile(parsed.data.name, parsed.data.path);
     try { await u.workspaceFile.writeWorkspaceFile(target, "", true); }
@@ -147,7 +147,7 @@ skills.put("/move", async c => {
   const parsed = z.object({ name: z.string().min(1).max(1024), path: z.string().min(1).max(1024), target: z.string().min(1).max(1024) }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机移动技能文件", null, 403), 403);
-  const release = u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     const { source: sourcePath, target: targetPath } = await u.skillFile.move(parsed.data.name, parsed.data.path, parsed.data.target);
     try { await u.workspaceFile.renameWorkspaceFile(sourcePath, targetPath); }
@@ -163,7 +163,7 @@ skills.put("/order", async c => {
   const parsed = z.object({ name: z.string().min(1).max(1024), order: z.array(z.string().min(1).max(1024)).max(2000) }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机调整技能文件顺序", null, 403), 403);
-  const release = u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     await u.skillFile.saveOrder(parsed.data.name, parsed.data.order);
     return c.json(success(null, "顺序已保存"));
@@ -174,7 +174,7 @@ skills.delete("/uninstall", async c => {
   const parsed = z.object({ name: z.string().min(1).max(1024) }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机卸载技能", null, 403), 403);
-  const release = u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     await u.skillFile.uninstall(parsed.data.name);
     return c.json(success(null, "技能已卸载"));

@@ -219,7 +219,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
       protectWorkspaceRoot(directory!, destination.path);
       destination.path = resolve(dirname(destination.path), basename(resolve(directory!, args.target!)));
     }
-    const release = lockWorkspaceFiles([source.path, ...(destination ? [destination.path] : [])]);
+    const release = await lockWorkspaceFiles([source.path, ...(destination ? [destination.path] : [])]);
     try {
       if (args.action === "writeBinary") {
         if (args.base64 === undefined) throw new Error("写入二进制文件需要 base64");

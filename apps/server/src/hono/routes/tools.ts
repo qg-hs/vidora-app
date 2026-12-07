@@ -46,7 +46,7 @@ tools.put("/save", async c => {
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机管理工具", null, 403), 403);
   const { name, config } = parsed.data;
-  const release = u.workspaceFile.lockWorkspaceFiles([resolve(u.plugins.toolsDirectory, `${name}.tool.js`)]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([resolve(u.plugins.toolsDirectory, `${name}.tool.js`)]);
   try {
     const { plugin } = await u.plugins.loadTool(name);
     const value = u.plugins.validateToolConfig(plugin, config);
@@ -78,7 +78,7 @@ tools.put("/setEnabled", async c => {
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机管理工具", null, 403), 403);
   const { name, enabled } = parsed.data;
-  const release = u.workspaceFile.lockWorkspaceFiles([resolve(u.plugins.toolsDirectory, `${name}.tool.js`)]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([resolve(u.plugins.toolsDirectory, `${name}.tool.js`)]);
   try {
     if (!(await lstat(resolve(u.plugins.toolsDirectory, `${name}.tool.js`))).isFile()) return c.json(error("工具文件无效", null, 400), 400);
     const markerPath = resolve(u.plugins.toolsDirectory, `${name}.disabled`);
@@ -101,7 +101,7 @@ tools.delete("/uninstall", async c => {
   const path = resolve(u.plugins.toolsDirectory, `${name}.tool.js`);
   const resources = resolve(u.plugins.toolsDirectory, "pluginResources");
   const toolResources = resolve(resources, name);
-  const release = u.workspaceFile.lockWorkspaceFiles([path, toolResources]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([path, toolResources]);
   try {
     if (!(await lstat(path)).isFile()) return c.json(error("工具文件无效", null, 400), 400);
     const resourceInfo = await lstat(toolResources).catch((cause: NodeJS.ErrnoException) => { if (cause.code !== "ENOENT") throw cause; });

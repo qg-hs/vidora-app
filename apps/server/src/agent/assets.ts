@@ -14,7 +14,7 @@ async function readWorkspaceSource(cwd: string, path: string, signal?: AbortSign
   const directory = await realpath(cwd);
   const source = await resolveWorkspacePath(directory, path);
   protectWorkspaceRoot(directory, source.path);
-  const release = lockWorkspaceFiles([source.path]);
+  const release = await lockWorkspaceFiles([source.path]);
   try {
     signal?.throwIfAborted();
     const info = await lstat(source.path);

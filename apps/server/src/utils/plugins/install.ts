@@ -36,7 +36,7 @@ export function requireNewerVersion(current: unknown, incoming: unknown, label: 
   const installed = parsePluginVersion(current);
   const next = parsePluginVersion(incoming);
   if (!installed || !next) invalid(t`${label}已安装，但现有或待安装版本缺失或无效，无法判断更新顺序；请在开发者设置中使用强制安装`, 409);
-  if (Bun.semver.order(next, installed) <= 0) invalid(t`${label}已安装版本 ${installed}，待安装版本 ${next} 不高于现有版本；如需覆盖或降级，请在开发者设置中使用强制安装`, 409);
+  if (Bun.semver.order(next, installed) < 0) invalid(t`${label}已安装版本 ${installed}，待安装版本 ${next} 低于现有版本；如需降级，请在开发者设置中使用强制安装`, 409);
 }
 
 function remoteAddress(value: string) {
@@ -124,7 +124,7 @@ export async function installTool(fileName: string, source: string, force = fals
   await mkdir(toolsDirectory, { recursive: true });
   if ((await lstat(toolsDirectory)).isSymbolicLink()) invalid("工具目录不能是符号链接", 403);
   const path = resolve(toolsDirectory, fileName);
-  const release = lockWorkspaceFiles([path]);
+  const release = await lockWorkspaceFiles([path]);
   try {
     const current = await lstat(path).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
     if (current && !current.isFile()) invalid("现有工具必须是普通文件", 403);
@@ -321,7 +321,7 @@ export async function installSkill(fileName: string, bytes: Uint8Array, force = 
   await mkdir(directory, { recursive: true });
   if ((await lstat(directory)).isSymbolicLink()) invalid("技能目录不能是符号链接", 403);
   const target = join(directory, name);
-  const release = lockWorkspaceFiles([directory]);
+  const release = await lockWorkspaceFiles([directory]);
   let temporary: string | undefined;
   let preserveBackup = false;
   try {

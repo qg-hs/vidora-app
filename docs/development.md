@@ -41,7 +41,7 @@ window.location.href = link.href;
 | `skill` | `SKILL.md`、`.zip`、`.tar`、`.tar.gz`、`.tgz` | `vidoraData/skills/<name>/` |
 | `provider` | 媒体提供方 `.ts` | `vidoraData/providers/` |
 
-下载地址须为 HTTP/HTTPS，文件名来自 URL 路径。同名工具和技能在版本更高时允许更新；覆盖同版本或降级需在开发者选项中使用强制安装，提供方不覆盖同名项。
+下载地址须为 HTTP/HTTPS，文件名来自 URL 路径。同名工具、技能和团队同版本重装会覆盖；降级需在开发者选项中使用强制安装。团队存在本地修改或缺少安装记录时仍需强制安装；提供方不覆盖同名项。
 
 普通插件与技能包最多 20 MB，技能解压后也受此限制；提供方最多 2 MB。技能包支持 ZIP 和 TAR，须包含带有 `name`、`description` frontmatter 的 `SKILL.md`，附属资源放在其所在目录内。TAR 包使用普通 USTAR 格式，不包含链接及 PAX/GNU 扩展条目。
 
@@ -105,7 +105,13 @@ bun run dev
 
 构建与类型检查分别执行。新增业务接口时直接修改 `apps/server/src/hono/routes/` 下对应的业务域文件。
 
-桌面启动和 sidecar 日志位于数据目录的 `logs/desktop.log`。桌面模式优先使用 `VIDORA_DATA_DIR` 指定的目录；开发默认使用仓库根目录的 `vidoraData/`，正式版默认使用系统应用数据目录下的 `vidoraData/`。
+桌面启动和 sidecar 日志位于数据目录的 `logs/desktop.log`。桌面模式优先使用 `VIDORA_DATA_DIR` 指定的目录；开发默认使用仓库根目录的 `vidoraData/`，正式版使用系统应用数据目录下的 `vidoraData/`：
+
+- macOS：`~/Library/Application Support/local.vidora.desktop/vidoraData/`
+- Windows：`%APPDATA%\local.vidora.desktop\vidoraData\`
+- Linux：`~/.local/share/local.vidora.desktop/vidoraData/`
+
+`vidoraData` 是目录，不是单个文件；首次启动时创建。macOS 的 `~/Library` 在 Finder 中默认隐藏，可用 `Command+Shift+G` 粘贴上面的路径。
 
 桌面窗口未出现或提示服务未就绪时，先查看该日志中 sidecar 的启动、握手和退出记录。
 

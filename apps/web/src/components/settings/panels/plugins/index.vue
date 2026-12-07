@@ -7,6 +7,7 @@
           <button class="navButton" type="button" :aria-pressed="activeTab === 'mcp'" @click="activeTab = 'mcp'">MCP</button>
           <button class="navButton" type="button" :aria-pressed="activeTab === 'ffmpeg'" @click="activeTab = 'ffmpeg'">FFmpeg</button>
         </nav>
+        <el-button class="developerGuideButton" text size="small" :icon="IconBook" @click="developerGuideVisible = true">开发者文档</el-button>
       </div>
       <div v-if="activeTab === 'installed'" class="pluginSearchControls">
         <form class="pluginSearch" role="search" @submit.prevent="applySearch">
@@ -184,6 +185,7 @@
         </div>
       </el-dialog>
     </template>
+    <developerDocsDialog v-model="developerGuideVisible" />
   </div>
 </template>
 
@@ -196,6 +198,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import saveFile from "@/lib/saveFile";
 import { writeClipboardText } from "@/lib/clipboard";
 import pluginConfigDialog from "./pluginConfigDialog.vue";
+import developerDocsDialog from "./developerDocsDialog.vue";
 import skillEditorDialog from "./skillEditorDialog.vue";
 import ffmpeg from "./ffmpeg.vue";
 import mcpServers from "./mcpServers.vue";
@@ -240,6 +243,7 @@ const configVisible = ref(false);
 const selectedPlugin = ref<Plugin>();
 const selectedSkill = ref<Plugin>();
 const detailsVisible = ref(false);
+const developerGuideVisible = ref(false);
 const messageMarkdown = defineAsyncComponent(() => import("@/components/messageMarkdown.vue"));
 const requestHeaders = { "x-vidora-workspace": "1" };
 const searchQuery = ref("");
@@ -494,6 +498,11 @@ async function updatePlugin(plugin: Plugin, action: "setEnabled" | "uninstall", 
     background: var(--el-bg-color);
 
     .el-button { margin-left: 0; }
+
+    .developerGuideButton {
+      color: var(--el-text-color-secondary);
+      white-space: nowrap;
+    }
 
     .pluginToolbarHeader {
       display: flex;

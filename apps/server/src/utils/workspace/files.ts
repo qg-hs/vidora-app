@@ -128,15 +128,101 @@ export async function resolveWorkspacePath(root: string, path: string, allowMiss
   return { directory: root, path: actual };
 }
 
-// ACT: 桌面和独立 Server 均为单进程；锁防止并发文件操作互相覆盖。
-const busyFiles = new Set<string>();
-export function lockWorkspaceFiles(paths: string[]) {
-  const keys = paths.map(path => process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path));
-  if (keys.some(path => [...busyFiles].some(busy => isWithin(path, busy) || isWithin(busy, path)))) {
-    throw Object.assign(new Error("文件正在使用，请等待操作完成"), { status: 409, code: "EBUSY" });
+// ACT: 桌面和独立 Server 均为单进程；路径锁把并发写改成排队，而不是把正常并发当失败。
+type LockOptions = { operation?: string; signal?: AbortSignal; timeoutMs?: number };
+type LockHolder = { owner: string; operation: string };
+type PendingLock = {
+  owner: string;
+  keys: string[];
+  operation: string;
+  resolve: (release: () => void) => void;
+  reject: (error: unknown) => void;
+  signal?: AbortSignal;
+  timer?: ReturnType<typeof setTimeout>;
+  onAbort?: () => void;
+};
+const activeLocks = new Map<string, LockHolder>();
+const pendingLocks: PendingLock[] = [];
+
+function lockKey(path: string) {
+  const key = resolve(path);
+  return process.platform === "win32" ? key.toLowerCase() : key;
+}
+
+function activeConflict(keys: string[]) {
+  for (const key of keys) {
+    for (const busy of activeLocks.keys()) {
+      if (isWithin(key, busy) || isWithin(busy, key)) return busy;
+    }
   }
-  keys.forEach(path => busyFiles.add(path));
-  return () => keys.forEach(path => busyFiles.delete(path));
+}
+
+function grantLocks(owner: string, keys: string[], operation: string) {
+  for (const key of keys) activeLocks.set(key, { owner, operation });
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    for (const key of keys) if (activeLocks.get(key)?.owner === owner) activeLocks.delete(key);
+    drainPendingLocks();
+  };
+}
+
+function pendingConflict(keys: string[], before: number) {
+  for (let index = 0; index < before; index++) {
+    for (const waiting of pendingLocks[index]!.keys) {
+      for (const key of keys) if (isWithin(key, waiting) || isWithin(waiting, key)) return true;
+    }
+  }
+  return false;
+}
+
+function drainPendingLocks() {
+  for (let index = 0; index < pendingLocks.length;) {
+    const request = pendingLocks[index]!;
+    // ACT: 同一路径族按到达顺序放行；无关路径不排队，避免长任务阻塞整个工作区。
+    if (activeConflict(request.keys) || pendingConflict(request.keys, index)) {
+      index++;
+      continue;
+    }
+    pendingLocks.splice(index, 1);
+    if (request.timer) clearTimeout(request.timer);
+    if (request.signal && request.onAbort) request.signal.removeEventListener("abort", request.onAbort);
+    if (request.signal?.aborted) {
+      request.reject(request.signal.reason ?? Object.assign(new Error("文件操作已取消"), { code: "ABORT_ERR" }));
+      continue;
+    }
+    request.resolve(grantLocks(request.owner, request.keys, request.operation));
+  }
+}
+
+export async function lockWorkspaceFiles(paths: string[], options: LockOptions = {}) {
+  const keys = [...new Set(paths.map(lockKey))];
+  const owner = crypto.randomUUID();
+  const operation = options.operation ?? "文件操作";
+  if (!activeConflict(keys)) return grantLocks(owner, keys, operation);
+
+  const timeoutMs = options.timeoutMs ?? 30_000;
+  return new Promise<() => void>((resolvePromise, reject) => {
+    const request: PendingLock = { owner, keys, operation, resolve: resolvePromise, reject, signal: options.signal };
+    const fail = (error: unknown) => {
+      const index = pendingLocks.indexOf(request);
+      if (index >= 0) pendingLocks.splice(index, 1);
+      if (request.timer) clearTimeout(request.timer);
+      if (request.signal && request.onAbort) request.signal.removeEventListener("abort", request.onAbort);
+      reject(error);
+    };
+    const onAbort = () => fail(options.signal?.reason ?? Object.assign(new Error("文件操作已取消"), { code: "ABORT_ERR" }));
+    request.onAbort = onAbort;
+    request.timer = setTimeout(() => {
+      const busy = activeConflict(keys) ?? keys[0]!;
+      const holder = activeLocks.get(busy);
+      fail(Object.assign(new Error(`文件正在使用，请等待操作完成：${busy}${holder ? `（${holder.operation}）` : ""}`), { status: 409, code: "EBUSY" }));
+    }, timeoutMs);
+    if (options.signal?.aborted) return onAbort();
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    pendingLocks.push(request);
+  });
 }
 
 export function protectWorkspaceRoot(directory: string, path: string) {

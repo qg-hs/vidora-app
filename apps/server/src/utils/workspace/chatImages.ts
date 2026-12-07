@@ -53,7 +53,7 @@ export async function importImage(cwd: string, value: string) {
     const path = `${outputDirectory}/${hash}.${imageFormats[mimeType]}`;
     const output = await resolveWorkspacePath(directory, outputDirectory, true);
     const candidate = await resolveWorkspacePath(directory, path, true);
-    const release = lockWorkspaceFiles([candidate.path]);
+    const release = await lockWorkspaceFiles([candidate.path]);
     try {
       await mkdir(output.path, { recursive: true });
       const target = await resolveWorkspacePath(directory, path);

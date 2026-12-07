@@ -62,7 +62,7 @@ export async function saveDocument(document: PersonalizationDocument, content: s
     content = content.replace(/^\uFEFF/, "");
     if (content.length > maxDocumentLength) throw Object.assign(new Error(t`个性化文档不能超过 ${maxDocumentLength} 个字符`), { status: 413 });
     const path = await documentPath(document);
-    const release = lockWorkspaceFiles([path]);
+    const release = await lockWorkspaceFiles([path]);
     try {
       const current = result(await readContent(path));
       if (revision !== current.revision) throw Object.assign(new Error("文档已被其他操作更新，请重新加载后再保存，避免覆盖最新内容"), { status: 409 });

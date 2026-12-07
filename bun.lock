@@ -147,7 +147,7 @@
     },
     "packages/ext/canvasNode": {
       "name": "@vidora/ext-canvas-node",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@vidora/ext-scaffold": "workspace:*",
       },
@@ -162,7 +162,7 @@
     },
     "packages/ext/image": {
       "name": "@vidora/ext-image",
-      "version": "0.1.0",
+      "version": "1.0.1",
       "dependencies": {
         "@vidora/ext-scaffold": "workspace:*",
       },
@@ -179,7 +179,7 @@
     },
     "packages/ext/md": {
       "name": "@vidora/ext-md",
-      "version": "0.1.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
         "@vidora/ext-scaffold": "workspace:*",
@@ -213,7 +213,7 @@
     },
     "packages/ext/media": {
       "name": "@vidora/ext-media",
-      "version": "0.1.0",
+      "version": "1.0.1",
       "dependencies": {
         "@vidora/ext-scaffold": "workspace:*",
       },
@@ -230,7 +230,7 @@
     },
     "packages/ext/txt": {
       "name": "@vidora/ext-txt",
-      "version": "0.1.0",
+      "version": "1.0.1",
       "dependencies": {
         "@vidora/ext-scaffold": "workspace:*",
       },
@@ -380,7 +380,7 @@
     },
     "packages/nodes/audioGenerationNode": {
       "name": "@vidora/node-audio-generation",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
       },
@@ -400,7 +400,7 @@
     },
     "packages/nodes/audioNode": {
       "name": "@vidora/node-audio",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
       },
@@ -420,7 +420,7 @@
     },
     "packages/nodes/director3dNode": {
       "name": "@vidora/node-director3d",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
         "@tweenjs/tween.js": "25.0.0",
@@ -445,7 +445,7 @@
     },
     "packages/nodes/frameAnalysisNode": {
       "name": "@vidora/node-frame-analysis",
-      "version": "1.3.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
       },
@@ -466,7 +466,7 @@
     },
     "packages/nodes/imageGenerationNode": {
       "name": "@vidora/node-image-generation",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
       },
@@ -486,7 +486,7 @@
     },
     "packages/nodes/imageNode": {
       "name": "@vidora/node-image",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
         "three": "0.184.0",
@@ -507,7 +507,7 @@
     },
     "packages/nodes/textNode": {
       "name": "@vidora/node-text",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
       },
@@ -541,7 +541,7 @@
     },
     "packages/nodes/trumanMap": {
       "name": "@vidora/node-truman-map",
-      "version": "0.16.48",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "3.46.0",
         "fzstd": "0.1.1",
@@ -580,7 +580,7 @@
     },
     "packages/nodes/videoGenerationNode": {
       "name": "@vidora/node-video-generation",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
       },
@@ -600,7 +600,7 @@
     },
     "packages/nodes/videoNode": {
       "name": "@vidora/node-video",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
       },
@@ -661,7 +661,7 @@
     },
     "packages/teams/storyboardTeam": {
       "name": "@vidora/team-storyboard",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "devDependencies": {
         "@vidora/teams-scaffold": "workspace:*",
       },
@@ -689,7 +689,7 @@
     },
     "packages/tools/askUser": {
       "name": "@vidora/tool-ask-user",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
         "zod": "^4.6.2",
@@ -708,7 +708,7 @@
     },
     "packages/tools/assetOperator": {
       "name": "@vidora/tool-asset-operator",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "zod": "^4.6.2",
       },
@@ -718,7 +718,7 @@
     },
     "packages/tools/browser": {
       "name": "@vidora/tool-browser",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
         "@vidora/file": "workspace:*",
@@ -737,7 +737,7 @@
     },
     "packages/tools/canvas": {
       "name": "@vidora/tool-canvas",
-      "version": "3.0.1",
+      "version": "1.0.1",
       "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
         "zod": "^4.6.2",
@@ -754,7 +754,7 @@
     },
     "packages/tools/ffmpeg": {
       "name": "@vidora/tool-ffmpeg",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@vidora/ffmpeg": "workspace:*",
         "zod": "^4.6.2",
@@ -765,7 +765,7 @@
     },
     "packages/tools/pluginDeveloper": {
       "name": "@vidora/tool-plugin-developer",
-      "version": "1.3.0",
+      "version": "1.0.1",
       "dependencies": {
         "@vidora/file": "workspace:*",
         "fflate": "0.8.3",
@@ -785,7 +785,7 @@
     },
     "packages/tools/sandbox": {
       "name": "@vidora/tool-sandbox",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "just-bash": "3.6.0",
         "zod": "^4.6.2",
@@ -796,7 +796,7 @@
     },
     "packages/tools/skillOperator": {
       "name": "@vidora/tool-skill-operator",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "zod": "^4.6.2",
       },
@@ -806,7 +806,7 @@
     },
     "packages/tools/trumanMap": {
       "name": "@vidora/tool-truman-map",
-      "version": "0.4.1",
+      "version": "1.0.1",
       "dependencies": {
         "@vidora/file": "workspace:*",
         "acorn": "8.15.0",
@@ -820,7 +820,7 @@
     },
     "packages/tools/webFetch": {
       "name": "@vidora/tool-web-fetch",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "zod": "^4.6.2",
       },
@@ -830,7 +830,7 @@
     },
     "packages/tools/webSearch": {
       "name": "@vidora/tool-web-search",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "@deepseek-ai/dsh-web-search-deepseek": "0.1.5-rc.2",
         "duck-duck-scrape": "^2.2.7",
@@ -842,7 +842,7 @@
     },
     "packages/tools/workspace": {
       "name": "@vidora/tool-workspace",
-      "version": "2.0.0",
+      "version": "1.0.1",
       "dependencies": {
         "re2js": "2.8.6",
         "zod": "^4.6.2",

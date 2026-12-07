@@ -90,7 +90,7 @@ workspaces.put("/files/write", async c => {
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const { directory, path } = await u.workspaceFile.resolveWorkspaceFile(toHttpRequest(c), parsed.data.directory, parsed.data.path);
   u.workspaceFile.protectWorkspaceRoot(directory, path);
-  const release = u.workspaceFile.lockWorkspaceFiles([path]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([path]);
   let revision: string | undefined;
   try {
     let bytes = Buffer.from(await c.req.arrayBuffer());
@@ -123,7 +123,7 @@ workspaces.post("/files/mkdir", async c => {
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const { directory, path } = await u.workspaceFile.resolveWorkspaceFile(toHttpRequest(c), parsed.data.directory, parsed.data.path);
   u.workspaceFile.protectWorkspaceRoot(directory, path);
-  const release = u.workspaceFile.lockWorkspaceFiles([path]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([path]);
   try { await mkdir(path); } finally { release(); }
   return c.json(success());
 });
@@ -133,7 +133,7 @@ workspaces.delete("/files/remove", async c => {
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const { directory, path } = await u.workspaceFile.resolveWorkspaceFile(toHttpRequest(c), parsed.data.directory, parsed.data.path);
   u.workspaceFile.protectWorkspaceRoot(directory, path);
-  const release = u.workspaceFile.lockWorkspaceFiles([path]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([path]);
   try { await u.workspaceFile.removeWorkspaceFile(directory, path, parsed.data.recursive === true); } finally { release(); }
   return c.json(success());
 });
@@ -146,7 +146,7 @@ workspaces.post("/files/rename", async c => {
   u.workspaceFile.protectWorkspaceRoot(source.directory, source.path);
   u.workspaceFile.protectWorkspaceRoot(target.directory, target.path);
   target.path = resolve(dirname(target.path), basename(resolve(source.directory, parsed.data.target)));
-  const release = u.workspaceFile.lockWorkspaceFiles([source.path, target.path]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([source.path, target.path]);
   try { await u.workspaceFile.renameWorkspaceFile(source.path, target.path); } finally { release(); }
   return c.json(success());
 });
@@ -158,7 +158,7 @@ workspaces.post("/files/copy", async c => {
   const target = await u.workspaceFile.resolveWorkspacePath(source.directory, parsed.data.target);
   u.workspaceFile.protectWorkspaceRoot(source.directory, source.path);
   u.workspaceFile.protectWorkspaceRoot(target.directory, target.path);
-  const release = u.workspaceFile.lockWorkspaceFiles([source.path, target.path]);
+  const release = await u.workspaceFile.lockWorkspaceFiles([source.path, target.path]);
   try {
     await u.workspaceFile.copyWorkspaceFile(source.path, target.path);
     return c.json(success());
@@ -374,7 +374,7 @@ workspaces.post("/clone", async c => {
     directory = await mkdtemp(join(parent, `${name}-`));
     created = await lstat(directory);
     if (!u.workspaceFile.isWithin(parent, await realpath(directory))) throw new Error("项目下载目录超出所选位置");
-    release = u.workspaceFile.lockWorkspaceFiles([directory]);
+    release = await u.workspaceFile.lockWorkspaceFiles([directory]);
     for (const [path, content] of files) {
       signal.throwIfAborted();
       const candidate = await u.workspaceFile.resolveWorkspacePath(directory, path, true);

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { readFile, readdir } from "@vidora/file";
+import { lstat, readFile, readdir, rm } from "@vidora/file";
 import { setBuiltinPlugins } from "@/lib/builtinPlugins";
 import { setLocaleFallback } from "@/lib/i18n";
-import initializePlugins from "@/utils/plugins/initialize";
+import initializePlugins, { directoryRevision } from "@/utils/plugins/initialize";
 import initializeSkills from "@/utils/skills/initialize";
 import { detectLocale, normalizeLocale } from "@vidora/i18n";
 
@@ -43,6 +43,19 @@ export async function initializeServer({
   if (dataDirectory) process.env.VIDORA_DATA_DIR = resolve(dataDirectory);
   process.env.VIDORA_WEB_ROOT = resolve(webRoot);
   process.env.VIDORA_PLUGIN_METADATA_ROOT = resolve(pluginMetadataRoot);
+  if (dataDirectory) {
+    for (const legacy of ["nodes", "ext"] as const) {
+      const directory = resolve(dataDirectory, legacy);
+      const exists = await lstat(directory).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return null;
+        throw error;
+      });
+      if (!exists?.isDirectory()) continue;
+      // ACT: 旧版把内置节点/扩展复制到这里，当前版本从发行包读取；清理后不再生成。
+      await rm(directory, { recursive: true, force: true })
+        .catch(error => console.warn(`旧版插件目录清理失败：${directory}`, error));
+    }
+  }
   const { default: conf } = await import("@/utils/conf");
   const { initializeNetwork } = await import("@/utils/network");
   await initializeNetwork();
@@ -53,7 +66,7 @@ export async function initializeServer({
   if (dataDirectory && toolsRoot)
     await initializePlugins(resolve(dataDirectory, "tools"), toolsRoot, /^[a-z][a-zA-Z0-9]*\.tool\.js$/, builtinRevision);
   const builtinSkills = skillsRoot ? await initializeSkills(skillsRoot, dataDirectory ? resolve(dataDirectory, "skills") : undefined) : new Set<string>();
-  if (dataDirectory && agentsRoot) await initializePlugins(resolve(dataDirectory, "agents"), agentsRoot);
+  if (dataDirectory && agentsRoot) await initializePlugins(resolve(dataDirectory, "agents"), agentsRoot, undefined, await directoryRevision(agentsRoot));
   // ACT: 内置身份取自当前发行包，不依赖作者或安装记录。
   const builtinPlugins = Object.fromEntries(await Promise.all(
     Object.entries({ tool: toolsRoot, node: resolve(pluginMetadataRoot, "nodes"), ext: resolve(pluginMetadataRoot, "ext"), agent: agentsRoot }).map(async ([type, root]) => {

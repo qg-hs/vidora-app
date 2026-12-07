@@ -22,6 +22,21 @@ if (actualPlatform.isDesktop) {
   });
 }
 
+// ACT: 桌面 WebView 不处理 target="_blank"；外部链接统一交给系统浏览器。
+if (isTauri()) {
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented) return;
+    const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!(anchor instanceof HTMLAnchorElement) || anchor.hasAttribute("download")) return;
+    const href = anchor.getAttribute("href");
+    if (!href || !/^https?:\/\//i.test(href)) return;
+    event.preventDefault();
+    void import("@tauri-apps/plugin-opener")
+      .then(({ openUrl }) => openUrl(href))
+      .catch(error => console.warn("打开外部链接失败：", error));
+  });
+}
+
 const webEntryMs = Math.round(performance.now());
 setLocale(detectLocale(navigator.languages));
 document.documentElement.classList.toggle("dark", window.matchMedia("(prefers-color-scheme: dark)").matches);

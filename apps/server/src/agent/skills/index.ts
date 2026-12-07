@@ -53,7 +53,7 @@ export function createSkillContext(cwd: string): SkillContext {
         throw new Error("SKILL.md 必须包含匹配的 name 和非空 description");
       }
     }
-    const release = lockWorkspaceFiles([target]);
+    const release = await lockWorkspaceFiles([target]);
     try {
       if (!create && !(await stat(target)).isFile()) throw new Error("只能修改已有的普通文件");
       signal?.throwIfAborted();
