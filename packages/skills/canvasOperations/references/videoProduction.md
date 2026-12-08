@@ -44,7 +44,13 @@
 
 操作顺序为：`addNode` → 记录返回的 `node.id` → `getNodeTools` 查询函数 → `renameNodes`（需要时，传 `renames` 数组）→ `nodeTools` 填内容。创建时也可直接设置名称；已有节点从修改内容开始。只创建空节点或把提示词留在聊天里，都不算完成画布搭建。
 
-当前内置节点按用途提供 `node:setText`、`node:setImage`、`node:setVideo`、`node:setAudio`、`node:setPrompt`、`node:getConfig`、`node:setConfig` 和生成函数。它们是经 `getNodeTools` 发现、通过 `nodeTools` 调用的节点函数，不是可直接调用的顶层工具；第三方节点只按其实际清单与 schema 操作。
+当前内置节点按用途提供 `node:setText`、`node:setImage`、`node:setReference`、`node:setVideo`、`node:setAudio`、`node:setPrompt`、`node:getConfig`、`node:setConfig` 和生成函数。它们是经 `getNodeTools` 发现、通过 `nodeTools` 调用的节点函数，不是可直接调用的顶层工具；第三方节点只按其实际清单与 schema 操作。
+
+### 导入已有图片
+
+- 图片素材节点 `remote-imageNode`：用 `node:setImage({ path, mimeType })` 设置输出，`path` 为工作区相对路径。
+- 图片生成节点 `remote-imageGenerationNode`：用 `node:setImage({ path, mimeType })` 设置节点输出；用 `node:setReference({ path, mimeType, label? })` 自动创建并连接一个图片素材节点作为参考图。
+- `getAppState` 的 `connections[].state.tools` 为空是正常的；节点函数必须用 `getNodeTools({ nodeIds })` 查询。参考图顺序按入边和 `referenceOrder`，写提示词前用 `getCanvasEdges`、`getCanvasNodes` 核对 `{{ref N}}`。
 
 文本节点写入的是可供下游读取的文本内容，不等同于触发节点内的语言模型。文字已由当前助手完成时直接写入，不需要再次生成。用 `getCanvasNodes` 的 `fields: ["data"], dataKeys: ["textPath"]` 读取正文文件位置，再读取实际文件核对；需要查看当前内存正文时用 `path: ["outputs", "text", "value"]` 分段读取。默认详情未包含正文不代表节点为空，也不要猜路径或直接改文件替代节点函数。
 

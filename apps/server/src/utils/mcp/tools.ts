@@ -10,7 +10,8 @@ import type { McpTool } from "@vidora/mcp";
 import { createAgentTools } from "@/agent/tools";
 import { run as runAgent } from "@/agent";
 import conf from "@/utils/conf";
-import { callControl, getConnection, listConnections } from "@/utils/mcp/control";
+import { callControl, getConnection, getControlHealth, listConnections } from "@/utils/mcp/control";
+import { getOperation, startOperation } from "@/utils/mcp/jobs";
 import { appOperations, runAppOperation, type InstallDetails } from "@/utils/mcp/operations";
 import { listTools } from "@/utils/plugins/tools";
 import { runPluginDevelopment } from "@/utils/plugins/development";
@@ -104,6 +105,14 @@ const uiSchemas = {
   getSettings: z.strictObject({}),
   updateSettings: z.strictObject({ patch: z.record(z.string(), z.json()).refine(patch => !["mcp", "stores"].some(key => Object.hasOwn(patch, key)), "不能通过 MCP 修改连接凭证或项目列表") }),
 };
+const operationStatusSchema = z.strictObject({ jobId: z.uuid() });
+const nodeContextSchema = z.strictObject({
+  nodeIds: z.array(z.string().min(1).max(256)).min(1).max(20).refine(value => new Set(value).size === value.length, "nodeIds 不能重复，请先去重"),
+  fields: z.array(z.enum(["label", "type", "position", "ports", "data", "outputs"])).max(6).optional(),
+  dataKeys: z.array(z.string().min(1).max(256)).min(1).max(20).optional(),
+  names: z.array(z.string().regex(/^(?:node:)?[a-z][a-zA-Z0-9]{0,63}$/)).min(1).max(20).optional(),
+  limit: z.number().int().min(1).max(50).optional(),
+});
 const uiDescriptions: Record<keyof typeof uiSchemas, string> = {
   openProject: "在目标 vidora 页面打开已有工作目录，并等待工作区就绪；操作前获取 getAppState 的 connectionId。",
   switchPanel: "切换工作区的 canvas 画布或 document 文档面板，先保存当前编辑。",
@@ -144,14 +153,24 @@ export async function getMcpTools(): Promise<McpTool[]> {
   const authorizationSignal = authorizationController.signal;
   let pluginError: string | undefined;
   const tools: McpTool[] = [{
-    name: "getAppState", description: t`列出连接的 vidora 页面及其 connectionId、工作目录、画布、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象。服务端工作区工具可显式指定 target.directory。`,
+    name: "getAppState", description: t`列出连接的 vidora 页面及其 connectionId、工作目录、画布、项目列表；state.tools 不包含节点函数，节点函数需用 getNodeTools 查询。控制多个页面时用 target.connectionId 明确操作对象。服务端工作区工具可显式指定 target.directory。`,
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     async execute() {
       const workspaceRoot = resolve(dirname(conf.path), "workspaces");
       await mkdir(workspaceRoot, { recursive: true });
-      return { connections: listConnections(), workspaceRoot, ...(pluginError ? { pluginError } : {}) };
+      const nodeToolsHint = t`节点函数不在 connections[].state.tools 中。请对目标节点调用 getNodeTools({ nodeIds }) 查询实际函数，再用 nodeTools 调用。批量读取同一批节点的详情和函数用 getNodeContext。导入工作区图片：图片素材节点用 node:setImage；图片生成节点可用 node:setImage 设置输出、node:setReference 导入单张参考图，多张图片用 node:setReferences。`;
+      return { connections: listConnections(), controlHealth: getControlHealth(), workspaceRoot, nodeToolsHint, ...(pluginError ? { pluginError } : {}) };
     },
   }];
+  tools.push({
+    name: "getOperationStatus",
+    description: t`查询后台任务状态。developPlugin 和 transcribeAudio 会立即返回 jobId；用该工具查询 pending、succeeded 或 failed 及最终 result/error。任务完成后保留 30 分钟。`,
+    inputSchema: z.toJSONSchema(operationStatusSchema),
+    async execute(input) {
+      const { jobId } = operationStatusSchema.parse(input);
+      return getOperation(jobId);
+    },
+  });
   for (const [name, schema] of Object.entries(uiSchemas)) {
     tools.push(wrapTool(name, uiDescriptions[name as keyof typeof uiSchemas], z.toJSONSchema(schema), async (input, target, signal) => {
       const args = schema.parse(input);
@@ -162,35 +181,71 @@ export async function getMcpTools(): Promise<McpTool[]> {
       return name === "getSettings" || name === "updateSettings" ? redactSecrets(result) : result;
     }));
   }
+  tools.push(wrapTool("getNodeContext", "一次读取同一批节点的详情和实际注册函数，减少回填时的控制往返；返回 nodes（getCanvasNodes 结果）和 nodeTools（getNodeTools 结果），各自保留分页信息。", z.toJSONSchema(nodeContextSchema), async (input, target, signal) => {
+    const args = nodeContextSchema.parse(input);
+    const { connection, directory } = await resolveTarget(target);
+    if (!connection) throw new Error("请先打开 vidora 桌面或网页");
+    const canvasId = target.canvasId ? { canvasId: target.canvasId } : {};
+    const [nodes, nodeTools] = await Promise.all([
+      callControl(connection.id, "getCanvasNodes", {
+        ...canvasId,
+        nodeIds: args.nodeIds,
+        ...(args.fields ? { fields: args.fields } : {}),
+        ...(args.dataKeys ? { dataKeys: args.dataKeys } : {}),
+      }, signal, directory),
+      callControl(connection.id, "getNodeTools", {
+        ...canvasId,
+        nodeIds: args.nodeIds,
+        ...(args.names ? { names: args.names } : {}),
+        ...(args.limit ? { limit: args.limit } : {}),
+      }, signal, directory),
+    ]);
+    return { nodes, nodeTools };
+  }));
   const canvasStub: CanvasContext = { id: "mcp", tools: [], async call() { throw new Error("尚未绑定画布"); } };
   // ACT: 插件损坏时仍保留应用管理工具，允许读取错误并修复插件。
   const definitions = await createAgentTools(dirname(conf.path), canvasStub, undefined, false).catch(error => {
     pluginError = error instanceof Error ? error.message : String(error);
     return [];
   });
+  const backgroundToolNames = new Set(["developPlugin", "transcribeAudio"]);
+  async function executeAgentTool(definition: (typeof definitions)[number], args: Record<string, unknown>, target: z.infer<typeof targetSchema>, signal: AbortSignal) {
+    if (definition.name === "developPlugin" && localMcpRequest.getStore() && !target.connectionId && !target.canvasId
+      && (args.action === "guide" || (args.action === "build" && target.directory))) {
+      const directory = target.directory ? await resolveDirectory(target.directory) : "";
+      const details = await runPluginDevelopment(directory, args, signal);
+      return { content: [{ type: "text", text: JSON.stringify(details ?? null) }], details };
+    }
+    const { connection, directory } = await resolveTarget(target);
+    if (["write", "edit"].includes(definition.name) && typeof args.path === "string") await assertFileNotOpen(directory!, args.path);
+    const canvas: CanvasContext | undefined = connection ? {
+      id: connection.state.canvasId ?? "mcp", tools: connection.state.tools,
+      call: (request, callSignal) => callControl(connection.id, request.name, request.args, callSignal ?? signal, directory),
+    } : undefined;
+    const current = (await createAgentTools(directory!, canvas, undefined, false)).find(tool => tool.name === definition.name);
+    if (!current) throw new Error("工具已禁用，或所需 vidora 页面未连接，请重新读取工具列表");
+    // ACT: MCP 没有 Pi 对话；仅提供宿主注入的能力，不绕过会话权限开放 Pi 的嵌套工具调用。
+    const context = new Proxy({ cwd: directory, mode: "rpc", hasUI: false, model: undefined, signal }, {
+      get(value, key) { if (Reflect.has(value, key)) return Reflect.get(value, key); throw new Error(t`MCP 不提供内置 Agent 会话能力：${String(key)}`); },
+    }) as unknown as ExtensionToolContext;
+    return current.execute(crypto.randomUUID(), args, signal, undefined, context);
+  }
   for (const definition of definitions) {
     if (tools.some(tool => tool.name === definition.name)) throw new Error(t`MCP 工具名称重复：${definition.name}`);
-    tools.push(wrapTool(definition.name, [definition.description, ...(definition.promptGuidelines ?? [])].join("\n"), definition.parameters, async (args, target, signal) => {
-      if (definition.name === "developPlugin" && localMcpRequest.getStore() && !target.connectionId && !target.canvasId
-        && (args.action === "guide" || (args.action === "build" && target.directory))) {
-        const directory = target.directory ? await resolveDirectory(target.directory) : "";
-        const details = await runPluginDevelopment(directory, args, signal);
-        return { content: [{ type: "text", text: JSON.stringify(details ?? null) }], details };
-      }
-      const { connection, directory } = await resolveTarget(target);
-      if (["write", "edit"].includes(definition.name) && typeof args.path === "string") await assertFileNotOpen(directory!, args.path);
-      const canvas: CanvasContext | undefined = connection ? {
-        id: connection.state.canvasId ?? "mcp", tools: connection.state.tools,
-        call: (request, callSignal) => callControl(connection.id, request.name, request.args, callSignal ?? signal, directory),
-      } : undefined;
-      const current = (await createAgentTools(directory!, canvas, undefined, false)).find(tool => tool.name === definition.name);
-      if (!current) throw new Error("工具已禁用，或所需 vidora 页面未连接，请重新读取工具列表");
-      // ACT: MCP 没有 Pi 对话；仅提供宿主注入的能力，不绕过会话权限开放 Pi 的嵌套工具调用。
-      const context = new Proxy({ cwd: directory, mode: "rpc", hasUI: false, model: undefined, signal }, {
-        get(value, key) { if (Reflect.has(value, key)) return Reflect.get(value, key); throw new Error(t`MCP 不提供内置 Agent 会话能力：${String(key)}`); },
-      }) as unknown as ExtensionToolContext;
-      return current.execute(crypto.randomUUID(), args, signal, undefined, context);
-    }));
+    const description = [definition.description, ...(definition.promptGuidelines ?? [])].join("\n");
+    if (backgroundToolNames.has(definition.name)) {
+      tools.push(wrapTool(definition.name, `${description}\n需要页面执行的调用会启动后台任务并立即返回 jobId；用 getOperationStatus({ jobId }) 查询结果，不要把它当成同步返回值。`, definition.parameters, async (args, target, signal) => {
+        if (definition.name === "developPlugin" && localMcpRequest.getStore() && !target.connectionId && !target.canvasId
+          && (args.action === "guide" || (args.action === "build" && target.directory))) {
+          return executeAgentTool(definition, args, target, signal);
+        }
+        const { connection } = await resolveTarget(target);
+        if (!connection) throw new Error("请先打开 vidora 桌面或网页");
+        return startOperation(definition.name, jobSignal => executeAgentTool(definition, args, target, jobSignal));
+      }));
+      continue;
+    }
+    tools.push(wrapTool(definition.name, description, definition.parameters, (args, target, signal) => executeAgentTool(definition, args, target, signal)));
   }
   const fileSchema = z.strictObject({
     action: z.enum(["list", "mkdir", "rename", "remove", "readBinary", "writeBinary"]), path: z.string().max(4096).default(""),

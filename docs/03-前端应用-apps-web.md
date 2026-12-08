@@ -60,7 +60,7 @@ graph TD
 | `lib/clipboard.ts` | `readClipboardText`、`readClipboardImage`、`readClipboardFiles`、`writeClipboardImage`、`writeClipboardText` | 浏览器剪贴板读写；桌面端使用 `@tauri-apps/plugin-clipboard-manager`；图片转 PNG/Base64。 |
 | `lib/desktopMenu.ts` | `useDesktopMenu(page, picker)` | 桌面原生菜单：菜单项、最近项目、窗口动作；目录选择器与离开守卫；快捷键；监听 `vidora:desktop-menu` 事件。 |
 | `lib/desktopProtocol.ts` | `registerDesktopProtocol()` | 监听 `vidora:install-plugin`，展示安装确认（类型、文件名、URL），确认后调用 `/api/plugins/install`。 |
-| `lib/mcpControl.ts` | `registerWorkspaceControl`、`waitForControlValue`、`useMcpControl` | 前端作为 MCP 控制端：注册画布控制能力、长轮询/事件流、执行调用、回传结果；隐藏鉴权头值。 |
+| `lib/mcpControl.ts` | `registerWorkspaceControl`、`waitForControlValue`、`useMcpControl` | 前端作为 MCP 控制端：注册画布控制能力、长轮询/事件流、执行调用、回传结果；`Authorization` 使用桌面令牌，MCP 令牌放在 `x-vidora-mcp-token`；隐藏鉴权头值。 |
 | `lib/notification.ts` | `getNotificationPermission`、`requestNotificationPermission`、`readNotificationPermission`、`showNotification` | 浏览器/桌面通知权限与发送；桌面转原生通知。 |
 | `lib/pluginServer.ts` | `createPluginServerHost()` | 插件服务宿主：建立到 `/api/pluginServer` 的连接、事件流、消息收发、页面隐藏重连；为插件提供 `createServer`。 |
 | `lib/pluginInstallConfirmation.ts` | `pluginTypeLabels`、`confirmProviderTerminal`、`withTerminalConfirm`、`confirmPluginInstall` | 插件安装确认弹窗；提供方源码含终端调用时二次确认；`withTerminalConfirm` 包装执行。 |

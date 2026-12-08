@@ -230,13 +230,22 @@ graph TD
 | `utils/mcp/runtime.ts` | `initializeMcpRuntime`、`getAppRequestHeaders`、`stopMcpRuntime`、`reloadMcpRuntime`、`getMcpRuntime` | 在独立端口启动 MCP stdio/HTTP 服务，复用宿主协议与鉴权；端口冲突时向后探测。 |
 | `utils/mcp/control.ts` | `controlStateSchema`、`getMcpSettings`、`getAppOrigin`、`authorizeMcp`、`assertAppRequest`、`assertControlRequest`、`listConnections`、`getConnection`、`connectControl`、`updateControlState`、`finishControlCall`、`callControl` | MCP 与前端控制通道：连接、状态同步、调用转发、鉴权。 |
 | `utils/mcp/servers.ts` | `listMcpServers`、`closeMcpServers`、`saveMcpServer`、`saveImportedMcpServers`、`importMcpServers`、`setMcpServerEnabled`、`removeMcpServer`、`testMcpServer`、`createMcpAgentTools` | 外部 MCP 服务器配置、导入、测试、启用、Agent 工具生成。 |
-| `utils/mcp/tools.ts` | `runInMcpRequest`、`redactSecrets`、`getMcpTools` | 暴露给 MCP 客户端的工具集合：工作区、插件、安装、文件、画布等；隐藏密钥。 |
+| `utils/mcp/tools.ts` | `runInMcpRequest`、`redactSecrets`、`getMcpTools` | 暴露给 MCP 客户端的工具集合：工作区、插件、安装、文件、画布等；包含 `getNodeContext`、`getOperationStatus` 和 `controlHealth`；隐藏密钥。 |
+| `utils/mcp/jobs.ts` | `startOperation`、`getOperation` | 进程内后台任务：`developPlugin` / `transcribeAudio` 返回 jobId，完成后保留 30 分钟。 |
 | `utils/mcp/dxt.ts` | `maxDxtBytes`、`dxtUserConfigSchema`、`inspectDxt`、`importDxt`、`removeMcpBundle` | DXT 包检查/导入/卸载与用户变量。 |
 | `utils/mcp/operations.ts` | `appOperations`、`runAppOperation` | MCP 应用操作（插件安装等）与终端确认。 |
 | `utils/mcp/resources.ts` | `skillResources` | 把技能作为 MCP resource 暴露。 |
 | `utils/pluginServer/index.ts` | `messageSchema`、`initializePluginServerRuntime`、`createConnection`、`connectEvents`、`handleMessage`、`stopPluginServerRuntime` | 插件服务桥：连接、事件、消息、权限。 |
 | `utils/pluginServer/gateway.ts` | `openGateway`、`serviceUrl`、`closeService`、`scheduleGatewayStop` | 插件 HTTP/WS 网关：按服务路由、隔离响应头、并发/超时限制。 |
 | `utils/pluginServer/types.ts` | 类型 | 插件服务消息与连接类型。 |
+
+`getAppState` 返回连接状态和 `nodeToolsHint`；节点函数不在 `connections[].state.tools` 中，Agent 必须先调用 `getNodeTools({ nodeIds })` 查询 schema，再通过 `nodeTools` 调用。图片导入可使用图片素材节点的 `node:setImage`，或图片生成节点的 `node:setImage` / `node:setReference` / `node:setReferences`。
+
+控制通道允许只读画布查询并行，写调用仍要求独占。`getNodeContext` 一次读取同一批节点的详情和函数 schema，减少回填时的控制往返。
+
+长任务使用进程内后台任务：`developPlugin` 和 `transcribeAudio` 立即返回 `jobId`，由 `getOperationStatus` 查询状态和结果，任务完成后保留 30 分钟。`getAppState` 的 `controlHealth` 返回各页面 pending 调用及最近一次调用的耗时、状态；`callControl` 向 stderr 记录开始/结束日志，包含连接、工具名、callId、耗时、状态和 pending 数。
+
+页面控制请求的 `Authorization` 使用桌面令牌，MCP 令牌放在 `x-vidora-mcp-token`；外部 `/mcp` 仍使用 `Authorization: Bearer <MCP token>`。这样桌面 `/api` 鉴权与 MCP 鉴权不会争用同一个请求头。
 
 ### 4.5 工作区、文件与网络
 

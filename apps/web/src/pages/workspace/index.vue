@@ -144,6 +144,7 @@ provide("performWorkspaceFileAction", (directory: string, action: "copy" | "rena
   documentPanelRef.value ? documentPanelRef.value.performFileAction(directory, action, path, target, entryType) : performFileAction(directory, action, path, target));
 
 const controlLifetime = new AbortController();
+const canvasReadNames = new Set(["getCanvas", "findCanvasNodes", "getCanvasNodes", "getCanvasEdges", "getNodeTools"]);
 onScopeDispose(() => {
   controlLifetime.abort(new Error("工作区已关闭"));
   // 离开守卫已完成保存，先释放文档观察者，避免画布卸载被当成节点删除。
@@ -167,6 +168,12 @@ registerWorkspaceControl({
       if (directory !== workspaceStore.project?.directory) throw new Error("工作区已切换，本次调用已停止");
     };
     checkDirectory();
+    // ACT: 画布面板始终挂载；只读工具直接读当前画布，不切换面板、不等待文档保存。
+    if (canvasReadNames.has(request.name)) {
+      const panel = canvasPanelRef.value;
+      const context = panel?.canvasReady || (!panel?.canvasId && panel?.canvasListReady) ? panel?.getCanvasContext(true) : undefined;
+      if (context) return context.call({ name: request.name, args: request.args }, callSignal);
+    }
     if (request.name === "switchPanel") {
       if (request.args.panel !== "canvas" && request.args.panel !== "document") throw new Error("未知面板");
       if (!(await switchPanel(request.args.panel))) throw new Error("面板切换失败，请检查文档是否保存成功");

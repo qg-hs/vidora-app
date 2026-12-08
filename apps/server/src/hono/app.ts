@@ -43,7 +43,7 @@ app.use(
   "/api/*",
   cors({
     origin: origin => (allowedOrigins.has(origin) ? origin : null),
-    allowHeaders: ["Authorization", "Content-Type", "Cache-Control", "x-vidora-workspace", "Accept-Language"],
+    allowHeaders: ["Authorization", "Content-Type", "Cache-Control", "x-vidora-workspace", "x-vidora-mcp-token", "Accept-Language"],
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     maxAge: 600,
   }),

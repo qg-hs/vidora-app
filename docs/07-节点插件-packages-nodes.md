@@ -37,7 +37,7 @@
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
-| `src/index.vue` | 275 | `resizeImage`、`openPanorama`、`openLighting`、`openMultiAngle`、`startEditor`、`createInpaint`、`uploadImage`、`selectAsset`、`setImageFile`、`showError` | 图片节点主组件：上传/素材选择、按比例显示、编辑入口、输出图片。 |
+| `src/index.vue` | 274 | `resizeImage`、`openPanorama`、`openLighting`、`openMultiAngle`、`startEditor`、`createInpaint`、`uploadImage`、`selectAsset`、`setImageFile`、`showError`、`node:setImage` | 图片节点主组件：上传/素材选择、按比例显示、编辑入口、输出图片；`node:setImage` 供 Agent 导入工作区图片。 |
 | `src/imageInpaint.ts` | 119 | `buildInpaintPrompt`、`buildInpaintRequest`、`useImageInpaint(generate?)` | 局部重绘：构造提示词/请求、遮罩与参考图、生成/恢复、读取图片。 |
 | `src/imageLighting.ts` | 94 | `lightingPresets`、`readLightingSettings`、`getLightingPosition`、`getLightingDirection`、`buildLightingPrompt` | 打光设置：主光/轮廓光方位与高度、预设、提示词。 |
 | `src/imageMultiAngle.ts` | 77 | `multiAnglePresets`、`multiAngleFocalLengths`、`readMultiAngleSettings`、`getMultiAngleShot`、`getMultiAngleCameraPosition`、`buildMultiAnglePrompt` | 多角度：机位方位/俯仰/距离、焦段、景别、提示词。 |
@@ -86,7 +86,7 @@
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
-| `src/index.vue` | 600 | `refreshProviderModels`、`replaceOutput`、`loadModels`、`selectModel`、`confirmInpaint`、`startGeneration`、`resizeImage`、`openPanorama`、`openLighting`、`openMultiAngle`、`startEditor`、`getConfig` | 图片生成：模型/比例/尺寸、参考图、提示词、生成/停止、局部重绘、全景/打光/多角度入口、结果输出。 |
+| `src/index.vue` | 676 | `refreshProviderModels`、`replaceOutput`、`loadModels`、`selectModel`、`confirmInpaint`、`startGeneration`、`resizeImage`、`openPanorama`、`openLighting`、`openMultiAngle`、`startEditor`、`getConfig`、`setImage`、`setReference`、`setReferences` | 图片生成：模型/比例/尺寸、参考图、提示词、生成/停止、局部重绘、全景/打光/多角度入口、结果输出；`node:setImage` 设置输出，`node:setReference` / `node:setReferences` 导入单张或多张参考图并连接图片素材节点。 |
 | `vite.config.ts` | 9 | 默认导出 | 节点构建配置。 |
 
 依赖 `@vidora/node-image` 的编辑组件与 `@vidora/node-shared` 的模型表单。
@@ -144,7 +144,28 @@
 | `src/threejson.d.ts` | 20 | `createJsonScene`、`getObjectByThreeJsonId`、`registerObject` | `threejson` 类型补充。 |
 | `vite.config.ts` | 9 | 默认导出 | 节点构建配置。 |
 
-## 11. 节点通用约定
+## 11. 节点 MCP 函数
+
+节点在同步 `setup` 中通过 `nodeTools.register` 注册函数。外部 Agent 先调用 `getNodeTools({ nodeIds })` 获取完整参数 schema，再调用 `nodeTools({ nodeId, name, args })`；`getAppState` 的 `connections[].state.tools` 不包含节点函数，为空是正常的。
+
+| 节点 | 函数 | 说明 |
+| --- | --- | --- |
+| `textNode` | `node:setText({ text })` | 写入文本输出。 |
+| `imageNode` | `node:setImage({ path, mimeType })` | 将工作区已有图片设为输出。 |
+| `imageGenerationNode` | `node:getConfig` / `node:setConfig` / `node:setPrompt` / `node:generateImage` | 读取或修改生成配置、写入提示词、启动生成。 |
+| `imageGenerationNode` | `node:setImage({ path, mimeType })` | 将工作区已有图片设为输出，不触发生成。 |
+| `imageGenerationNode` | `node:setReference({ path, mimeType, label? })` | 自动创建并连接 `remote-imageNode` 作为参考图，写入 `referenceOrder`。 |
+| `imageGenerationNode` | `node:setReferences({ references })` | 批量创建并连接图片素材节点，按数组顺序写入参考顺序。 |
+| `videoNode` | `node:setVideo` | 设置视频输出。 |
+| `videoGenerationNode` | `node:getConfig` / `node:setConfig` / `node:setPrompt` / `node:generateVideo` | 读取或修改生成配置、写入提示词、启动生成。 |
+| `audioNode` | `node:setAudio` | 设置音频输出。 |
+| `audioGenerationNode` | `node:getConfig` / `node:setConfig` / `node:setPrompt` / `node:generateAudio` | 读取或修改生成配置、写入提示词、启动生成。 |
+| 生成类节点共用 | `node:getGenerationStatus` / `node:cancelGeneration` | 查询生成状态、取消任务。 |
+| `trumanMap` | `node:worldBegin` / `node:worldApply` / `node:worldTool` | 白模场景工具，详见第 08 篇。 |
+
+`node:setReference` 只接受工作区相对路径；文件必须存在且不超过 100 MB。参考图顺序由入边与 `referenceOrder` 决定，写提示词前用 `getCanvasEdges`、`getCanvasNodes` 核对 `{{ref N}}`。
+
+## 12. 节点通用约定
 
 1. **文件保存**：节点素材保存到工作区 `assets/<节点ID>/`；节点只保存相对路径/引用，不把二进制塞进画布 JSON。
 2. **大文件**：单个导入文件 ≤100MB；生成中任务可恢复；取消后保留已有输出。
