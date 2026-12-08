@@ -27,9 +27,9 @@
 | `node:setConfig` | 修改模型、尺寸、比例或 `other`；不启动生成。 |
 | `node:setPrompt` | 写入普通图片生成提示词；不启动生成。 |
 | `node:setImage({ path, mimeType })` | 将工作区已有图片设为节点输出。 |
-| `node:setReference({ path, mimeType, label? })` | 自动创建并连接图片素材节点作为参考图。 |
-| `node:setReferences({ references })` | 批量创建并连接图片素材节点，按数组顺序写入参考顺序。 |
+| `node:setReference({ path, mimeType, label? })` | 仅在画布没有可复用源节点时使用；已有节点输出请用 `connectNodes` 直接连接。会新建并连接一个图片素材节点。 |
+| `node:setReferences({ references })` | 仅在画布没有可复用源节点时使用；已有节点输出请用 `connectNodes` 直接连接。会批量新建图片素材节点，按数组顺序写入参考顺序。 |
 | `node:generateImage` | 启动后台生成；用 `node:getGenerationStatus` 查询结果。 |
 | `node:cancelGeneration` | 取消当前生成。 |
 
-`path` 使用工作区相对路径，例如 `assets/R01.png`；文件必须存在且不超过 100 MB。`setReference` 会新建 `remote-imageNode`，参考图顺序按入边和 `referenceOrder`，写提示词前核对 `{{ref N}}`。
+`path` 使用工作区相对路径，例如 `assets/R01.png`；文件必须存在且不超过 100 MB。`setReference` 会新建 `remote-imageNode`，不要把画布上已有源节点的输出再复制成素材节点；同一资产跨镜复用同一源节点。参考图顺序按入边和 `referenceOrder`，写提示词前核对 `{{ref N}}`。

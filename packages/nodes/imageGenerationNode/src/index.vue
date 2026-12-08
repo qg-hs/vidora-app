@@ -538,7 +538,7 @@ nodeTools.register({
 
 nodeTools.register({
   name: "setReference",
-  description: "将工作区内已有的图片文件加入此图片生成节点的参考图列表，path 使用工作区相对路径；会自动创建并连接一个图片素材节点，返回 nodeId、edgeId 和参考文件；不启动生成",
+  description: "将工作区内已有的图片文件加入此图片生成节点的参考图列表，path 使用工作区相对路径；仅在画布没有可复用源节点时使用，已有节点输出请用 connectNodes 直接连接；会自动创建并连接一个图片素材节点，返回 nodeId、edgeId 和参考文件；不启动生成",
   parameters: z.strictObject({
     path: z.string().min(1).max(4096),
     mimeType: z.string().regex(/^image\/[a-zA-Z0-9.+-]+$/),
@@ -556,7 +556,7 @@ nodeTools.register({
 
 nodeTools.register({
   name: "setReferences",
-  description: "将工作区内已有的多张图片一次性加入此图片生成节点的参考图列表，path 使用工作区相对路径；会批量创建并连接图片素材节点，按数组顺序写入参考顺序；不启动生成",
+  description: "将工作区内已有的多张图片一次性加入此图片生成节点的参考图列表，path 使用工作区相对路径；仅在画布没有可复用源节点时使用，已有节点输出请用 connectNodes 直接连接；会批量创建并连接图片素材节点，按数组顺序写入参考顺序；不启动生成",
   parameters: z.strictObject({
     references: z.array(z.strictObject({
       path: z.string().min(1).max(4096),
