@@ -112,6 +112,8 @@ metadata:
 - 按该项 `parameters` 的 JSON Schema 构造 `args`，遵守必填字段、枚举与数据结构；无参数函数可省略 `args` 或传 `{}`。
 - `args` 只包含业务字段，不要复制 `nodeId`、`name`、`description`、`parameters` 等外层字段，也不要把 `args` 再嵌套一层。
 - 不假定所有节点都有同一组函数，例如设置提示词、导入素材、生成媒体等能力必须以该节点实际注册内容为准。
+- 导入工作区已有图片：图片素材节点用 `node:setImage({ path, mimeType })`；图片生成节点可用 `node:setImage({ path, mimeType })` 设置输出，或用 `node:setReference({ path, mimeType, label? })` 自动创建并连接图片素材节点作为参考图。不要假设图片生成节点一定有 `setImage`，先查 `getNodeTools`。
+- `getAppState` 的 `connections[].state.tools` 为空是正常的，节点函数不在初始状态中；对目标节点用 `getNodeTools({ nodeIds })` 查询。
 - 需要核对或修改生成配置时，若清单提供 `node:getConfig`，通过它读取当前配置和可用模型能力。沿用用户明确指定或已确认且仍适用的模型；未指定时先问用户本次想用什么模型，可列出实际可用的选项，不按供应商或节点默认值代选。已选模型不支持本次需求时，说明冲突并请用户确认替代方案。使用可用的 `askUser`，没有该工具时用文字提问。
 - 已确认的配置通过 `node:setConfig` 按实际参数说明修改并回读；配置修改不触发生成。媒体生成前展示实际模型、对象与数量、规格、提示词、参考及费用，等待用户明确批准算力消耗方案；报价未知就说明未知。单张、小样、追加、重生成和可能收费的重试都受授权范围约束，具体批次可一次确认。未确认模型或生成方案时不触发生成。
 - 内置图片、视频、音频生成节点的 `node:generateImage` / `node:generateVideo` / `node:generateAudio` 返回 `{ status: "generating" }` 只表示启动或恢复。通过 `nodeTools({ nodeId, name: "node:getGenerationStatus", args: {} })` 查询当前状态、实际输出与可用的任务信息；不要重复调用生成函数来等待结果。
@@ -131,6 +133,10 @@ metadata:
 ### 连接两个已有节点
 
 调用 `findCanvasNodes`，按用户指定的名称或选择状态定位两个节点；已知 ID 时跳过查找，若同名节点无法区分则先明确目标。用 `getCanvasNodes` 读取输出与输入端口后，将实际 ID 填入 `connectNodes` 的 `connections` 数组。检查返回 `edges` 的两端，再按需聚焦这两个节点。
+
+### 导入已有图片作为参考
+
+确认文件在当前工作区内且可读取。对图片生成节点调用 `getNodeTools({ "nodeIds": ["目标ID"], "names": ["node:setReference"] })`，再调用 `nodeTools({ "nodeId": "目标ID", "name": "node:setReference", "args": { "path": "assets/图片.png", "mimeType": "image/png" } })`；它会创建并连接一个图片素材节点。只需展示图片时，新建 `remote-imageNode` 后调用 `node:setImage`。完成后用 `getCanvasEdges` 和 `getCanvasNodes` 核对参考顺序，再写入 `{{ref N}}`。
 
 ### 查找并读取指定片段
 

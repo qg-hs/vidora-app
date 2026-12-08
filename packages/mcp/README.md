@@ -112,6 +112,8 @@ URI 结构为 `vidora://skills/<技能名称编码>/<技能内文件路径分段
 
 画布工具与内置 Agent 共用已有实现。`getCanvas` 默认返回概览，按需附带分页的画布列表或节点类型；`findCanvasNodes` 筛选定位节点，`getCanvasNodes` 按 ID 和字段读取详情，`getCanvasEdges` 分页查询局部连接，`getNodeTools` 查询目标节点完整函数 schema，再通过 `nodeTools` 调用。每次读取限制为 64 KiB，使用 `hasMore/nextCursor` 续读，空结果也可能仍需扫描；大节点字段可通过 `path` 和 `textOffset/textLimit` 或 `valueOffset/valueLimit` 分段读取。全图任务按批推进并保留摘要和游标，不注入全量节点函数。插件禁用、目标不匹配、连接断开时返回明确错误。
 
+`getAppState` 的 `connections[].state.tools` 不包含节点函数，为空是正常的；节点函数必须先通过 `getNodeTools({ nodeIds })` 查询。导入工作区已有图片时，图片素材节点使用 `node:setImage({ path, mimeType })`；图片生成节点可用 `node:setImage` 设置输出，或用 `node:setReference({ path, mimeType, label? })` 自动创建并连接图片素材节点作为参考图。`path` 必须是工作区内已存在且可读取的文件。
+
 节点/连线查询每页最多扫描 2000 项；`totalNodes/totalEdges` 是画布总量，`selectedOnly` 为现场筛选。名称匹配全文，结果名称预览最多 512 字符。详情和函数查询的节点 ID 不能重复；正偏移要求 `path`，路径最多 64 层、2048 JSON UTF-8 字节，`pathDepthLimit` 表示达到深度限制。整理、适配视口和删除回执中的 ID 最多 100 项，并附实际计数及截断标志；不能因回执缩略重复执行。`nodeTools` 的业务返回值不受五个读取工具的 64 KiB 上限约束。
 
 | 能力 | 调用方式 |

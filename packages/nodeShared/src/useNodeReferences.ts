@@ -28,6 +28,7 @@ export function useNodeReferences(handleId = "in") {
   const flow = useVueFlow();
   const { findNode, removeEdges } = flow;
   const selectNodeAsset = inject<((targetId: string, targetHandleId: string) => Promise<{ source: string; sourceHandle: string } | undefined>) | undefined>("selectNodeAsset", undefined);
+  const batchHistory = inject<(action: () => Promise<void>) => Promise<void>>("batchCanvasHistory", action => action());
   let disposed = false;
   onScopeDispose(() => { disposed = true; });
   const inputValues = ref<NodeInputValue[]>([]);
@@ -121,7 +122,38 @@ export function useNodeReferences(handleId = "in") {
     ));
   }
 
-  return { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference };
+  async function addImageReference(path: string, mimeType: string, label?: string) {
+    if (disposed || findNode(id) !== node) throw new Error("节点已变化，请重新操作");
+    if (!flow.nodesConnectable.value || node.connectable === false) throw new Error("当前画布不允许连接参考图");
+    const type = "remote-imageNode";
+    if (!flow.nodeTypes?.value?.[type]) throw new Error("请先启用图片节点插件");
+    const sourceId = crypto.randomUUID();
+    const edgeId = crypto.randomUUID();
+    const key = encodeURIComponent(JSON.stringify([sourceId, "image"]));
+    const position = { x: node.computedPosition.x - 400, y: node.computedPosition.y };
+    await batchHistory(async () => {
+      try {
+        flow.addNodes({
+          id: sourceId,
+          type,
+          position,
+          data: {
+            label: label?.trim() || "参考图",
+            outputs: { image: { dataType: "IMAGE", value: { url: path, mimeType } } },
+          },
+        });
+        flow.addEdges({ id: edgeId, source: sourceId, sourceHandle: "image", target: id, targetHandle: handleId });
+        node.data.referenceOrder = { ...node.data.referenceOrder, [handleId]: [...(node.data.referenceOrder?.[handleId] ?? []), key] };
+        await nextTick();
+      } catch (error) {
+        flow.removeNodes(sourceId, true, false);
+        throw error;
+      }
+    });
+    return { nodeId: sourceId, edgeId };
+  }
+
+  return { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference, addImageReference };
 }
 
 function referenceKey(item: { source: string; sourceHandle: string }) {

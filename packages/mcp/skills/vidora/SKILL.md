@@ -37,6 +37,8 @@ description: 通过 vidora MCP 操作工作区、实时画布、节点、文档�
 - 顶层 `nextCursor` 仅用于保持原参数继续节点分页。处理节点任一 `truncated` 时，仅查询所属节点，使用该项路径及偏移，不携带原 `cursor`：`text` 用该项 `path` 和 `nextOffset` 作为 `textOffset` 续读，`entries` 改用 `valueOffset`；没有 `nextOffset` 表示该路径已到末尾。`depth/budget` 沿该项 `path` 缩小范围重新查询，不携带旧 `cursor`。对象/数组的 `valueLimit` 最多 100，文本的 `textLimit` 最多 4000；正偏移必须提供 `path`。路径最多 64 层和 2048 JSON UTF-8 字节，每段最多 256 字符；`pathDepthLimit/pathBytesLimit/circular` 不可靠重复请求补齐，`keyTooLong` 可按返回的 `nextOffset` 作为 `valueOffset` 跳过该键继续，但被跳过的值仍未取得。不得把截断或省略字段当作完整内容。
 - 使用 `addCanvas`、`switchCanvas`、`addNode`、`connectNodes` 等实时工具。不要直接写入带 `vidoraCanvas` 标记的 JSON；否则会绕开节点校验、历史记录、素材清理和界面状态。
 - 提示词、模型和生成参数通过 `nodeTools` 调用节点注册的函数。先发现函数名和参数，再调用；不要猜测 `node:setPrompt` 或配置结构存在于所有节点。
+- `getAppState` 的 `connections[].state.tools` 为空是正常的，节点函数不在初始状态中；对目标节点调用 `getNodeTools({ nodeIds })` 查询实际函数，再用 `nodeTools` 调用。
+- 导入工作区已有图片：图片素材节点用 `node:setImage({ path, mimeType })`；图片生成节点可用 `node:setImage({ path, mimeType })` 设置输出，或用 `node:setReference({ path, mimeType, label? })` 自动创建并连接图片素材节点作为参考图。`path` 必须是工作区内已存在且可读取的文件。
 - 连接前用 `getCanvasNodes` 的 `fields: ["ports"]` 确认真实的 `sourceHandle`、`targetHandle` 和兼容的数据类型。图片或视频引用由连线提供；提示词中的引用标记应与节点实际引用顺序一致，需要核对时用 `getCanvasEdges` 查询目标入边、`getCanvasNodes` 读取目标 `data.referenceOrder` 和源节点输出。
 - 批量操作优先使用支持数组的工具。只在用户需要整理整体布局时使用 `arrangeCanvas`，局部调整使用 `moveNodes`，查看内容使用 `fitCanvas`。
 - 整理、视口适配和删除的 ID 回执最多 100 项，另提供 `arrangedCount`、`nodeCount` 或 `removedEdgeCount`；`truncated` 不代表操作只完成了部分，不为获取完整回执而重执行。`nodeTools` 返回具体业务结果，不适用五个读取工具的 64 KiB 上限。

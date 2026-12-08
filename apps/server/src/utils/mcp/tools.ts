@@ -144,12 +144,13 @@ export async function getMcpTools(): Promise<McpTool[]> {
   const authorizationSignal = authorizationController.signal;
   let pluginError: string | undefined;
   const tools: McpTool[] = [{
-    name: "getAppState", description: t`列出连接的 vidora 页面及其 connectionId、工作目录、画布、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象。服务端工作区工具可显式指定 target.directory。`,
+    name: "getAppState", description: t`列出连接的 vidora 页面及其 connectionId、工作目录、画布、项目列表；state.tools 不包含节点函数，节点函数需用 getNodeTools 查询。控制多个页面时用 target.connectionId 明确操作对象。服务端工作区工具可显式指定 target.directory。`,
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     async execute() {
       const workspaceRoot = resolve(dirname(conf.path), "workspaces");
       await mkdir(workspaceRoot, { recursive: true });
-      return { connections: listConnections(), workspaceRoot, ...(pluginError ? { pluginError } : {}) };
+      const nodeToolsHint = t`节点函数不在 connections[].state.tools 中。请对目标节点调用 getNodeTools({ nodeIds }) 查询实际函数，再用 nodeTools 调用。导入工作区图片：图片素材节点用 node:setImage；图片生成节点可用 node:setImage 设置输出、node:setReference 导入参考图。`;
+      return { connections: listConnections(), workspaceRoot, nodeToolsHint, ...(pluginError ? { pluginError } : {}) };
     },
   }];
   for (const [name, schema] of Object.entries(uiSchemas)) {

@@ -16,3 +16,19 @@
 5. 完成后在节点内查看结果，选中节点可从上方下载或放大预览。
 
 参考素材可在输入区调整顺序或移除。连接的节点需要已有内容，修改提示词或设置后需再次点击生成才会产生新图片。
+
+## Agent/MCP 函数
+
+通过 `getNodeTools({ nodeIds: [...] })` 查询实际 schema，再用 `nodeTools({ nodeId, name, args })` 调用：
+
+| 函数 | 说明 |
+| --- | --- |
+| `node:getConfig` | 读取当前模型、尺寸、比例、`other` 与可选模型能力。 |
+| `node:setConfig` | 修改模型、尺寸、比例或 `other`；不启动生成。 |
+| `node:setPrompt` | 写入普通图片生成提示词；不启动生成。 |
+| `node:setImage({ path, mimeType })` | 将工作区已有图片设为节点输出。 |
+| `node:setReference({ path, mimeType, label? })` | 自动创建并连接图片素材节点作为参考图。 |
+| `node:generateImage` | 启动后台生成；用 `node:getGenerationStatus` 查询结果。 |
+| `node:cancelGeneration` | 取消当前生成。 |
+
+`path` 使用工作区相对路径，例如 `assets/R01.png`；文件必须存在且不超过 100 MB。`setReference` 会新建 `remote-imageNode`，参考图顺序按入边和 `referenceOrder`，写提示词前核对 `{{ref N}}`。

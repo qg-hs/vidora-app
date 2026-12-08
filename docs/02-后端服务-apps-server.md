@@ -238,6 +238,10 @@ graph TD
 | `utils/pluginServer/gateway.ts` | `openGateway`、`serviceUrl`、`closeService`、`scheduleGatewayStop` | 插件 HTTP/WS 网关：按服务路由、隔离响应头、并发/超时限制。 |
 | `utils/pluginServer/types.ts` | 类型 | 插件服务消息与连接类型。 |
 
+`getAppState` 返回连接状态和 `nodeToolsHint`；节点函数不在 `connections[].state.tools` 中，Agent 必须先调用 `getNodeTools({ nodeIds })` 查询 schema，再通过 `nodeTools` 调用。图片导入可使用图片素材节点的 `node:setImage`，或图片生成节点的 `node:setImage` / `node:setReference`。
+
+页面控制请求的 `Authorization` 使用桌面令牌，MCP 令牌放在 `x-vidora-mcp-token`；外部 `/mcp` 仍使用 `Authorization: Bearer <MCP token>`。这样桌面 `/api` 鉴权与 MCP 鉴权不会争用同一个请求头。
+
 ### 4.5 工作区、文件与网络
 
 | 文件 | 主要方法 | 说明 |
