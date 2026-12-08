@@ -55,10 +55,12 @@ export function getAppOrigin(req: Request) {
   return url.origin;
 }
 
-export function authorizeMcp(req: Request) {
+export function authorizeMcp(req: Request, allowMcpHeader = false) {
   const { enabled, token } = getMcpSettings();
   if (!enabled || token.length < 32 || !allowedHost(req)) return false;
-  const actual = Buffer.from(req.get("authorization") ?? "");
+  // ACT: 页面控制请求的 Authorization 留给桌面令牌，MCP 令牌改由专用请求头携带。
+  const credential = allowMcpHeader ? req.get("x-vidora-mcp-token") ?? req.get("authorization") : req.get("authorization");
+  const actual = Buffer.from(credential ?? "");
   const expected = Buffer.from(`Bearer ${token}`);
   if (req.get("origin")) {
     try { getAppOrigin(req); } catch { return false; }
@@ -73,7 +75,7 @@ export function assertAppRequest(req: Request) {
 
 export function assertControlRequest(req: Request) {
   assertAppRequest(req);
-  if (!authorizeMcp(req)) throw Object.assign(new Error("MCP 未开启或访问凭证无效"), { status: 403 });
+  if (!authorizeMcp(req, true)) throw Object.assign(new Error("MCP 未开启或访问凭证无效"), { status: 403 });
 }
 
 export function listConnections() {

@@ -6,6 +6,7 @@ import { invalidateNodeModels } from "@vidora/nodes-scaffold/nodeAi";
 import { saveSettings, settings } from "@/stores/settings";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { confirmPluginInstall } from "@/lib/pluginInstallConfirmation";
+import { apiHeaders } from "@/lib/apiUrl";
 
 type ControlCall = { type: "call"; callId: string; name: string; args: Record<string, unknown>; directory?: string };
 type WorkspaceControl = {
@@ -78,7 +79,8 @@ export function useMcpControl() {
       const connectionId = crypto.randomUUID();
       const connection = new AbortController();
       const signal = AbortSignal.any([lifetime.signal, connection.signal]);
-      const headers = { Authorization: `Bearer ${token}`, "x-vidora-workspace": "1" };
+      // ACT: 桌面端 /api 需要桌面令牌，MCP 令牌单独放请求头，避免两个凭据争用 Authorization。
+      const headers = { ...apiHeaders(), "x-vidora-mcp-token": `Bearer ${token}` };
       let revision = 0;
       async function post(path: "state" | "result", body: object, callSignal?: AbortSignal) {
         const response = await fetch(`/api/mcp/control/${path}`, {
