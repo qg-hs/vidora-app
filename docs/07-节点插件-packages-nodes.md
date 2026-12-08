@@ -86,7 +86,7 @@
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
-| `src/index.vue` | 654 | `refreshProviderModels`、`replaceOutput`、`loadModels`、`selectModel`、`confirmInpaint`、`startGeneration`、`resizeImage`、`openPanorama`、`openLighting`、`openMultiAngle`、`startEditor`、`getConfig`、`setImage`、`setReference` | 图片生成：模型/比例/尺寸、参考图、提示词、生成/停止、局部重绘、全景/打光/多角度入口、结果输出；`node:setImage` 设置输出，`node:setReference` 导入参考图并连接图片素材节点。 |
+| `src/index.vue` | 676 | `refreshProviderModels`、`replaceOutput`、`loadModels`、`selectModel`、`confirmInpaint`、`startGeneration`、`resizeImage`、`openPanorama`、`openLighting`、`openMultiAngle`、`startEditor`、`getConfig`、`setImage`、`setReference`、`setReferences` | 图片生成：模型/比例/尺寸、参考图、提示词、生成/停止、局部重绘、全景/打光/多角度入口、结果输出；`node:setImage` 设置输出，`node:setReference` / `node:setReferences` 导入单张或多张参考图并连接图片素材节点。 |
 | `vite.config.ts` | 9 | 默认导出 | 节点构建配置。 |
 
 依赖 `@vidora/node-image` 的编辑组件与 `@vidora/node-shared` 的模型表单。
@@ -155,6 +155,7 @@
 | `imageGenerationNode` | `node:getConfig` / `node:setConfig` / `node:setPrompt` / `node:generateImage` | 读取或修改生成配置、写入提示词、启动生成。 |
 | `imageGenerationNode` | `node:setImage({ path, mimeType })` | 将工作区已有图片设为输出，不触发生成。 |
 | `imageGenerationNode` | `node:setReference({ path, mimeType, label? })` | 自动创建并连接 `remote-imageNode` 作为参考图，写入 `referenceOrder`。 |
+| `imageGenerationNode` | `node:setReferences({ references })` | 批量创建并连接图片素材节点，按数组顺序写入参考顺序。 |
 | `videoNode` | `node:setVideo` | 设置视频输出。 |
 | `videoGenerationNode` | `node:getConfig` / `node:setConfig` / `node:setPrompt` / `node:generateVideo` | 读取或修改生成配置、写入提示词、启动生成。 |
 | `audioNode` | `node:setAudio` | 设置音频输出。 |

@@ -164,7 +164,7 @@ data.value.model ??= "";
 data.value.size ??= "";
 data.value.ratio ??= "16:9";
 data.value.other ??= {};
-const { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference, addImageReference } = useNodeReferences();
+const { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference, addImageReference, addImageReferences } = useNodeReferences();
 const models = shallowRef<NodeMediaModel[]>([]);
 const modelsLoading = ref(false);
 const uploading = ref(false);
@@ -547,6 +547,28 @@ nodeTools.register({
     signal?.throwIfAborted();
     if (!content.byteLength || content.byteLength > 100 * 1024 * 1024) throw new Error("图片不能为空且不能超过 100 MB");
     return { ...await addImageReference(path, mimeType, label), reference: { path, mimeType } };
+  },
+});
+
+nodeTools.register({
+  name: "setReferences",
+  description: "将工作区内已有的多张图片一次性加入此图片生成节点的参考图列表，path 使用工作区相对路径；会批量创建并连接图片素材节点，按数组顺序写入参考顺序；不启动生成",
+  parameters: z.strictObject({
+    references: z.array(z.strictObject({
+      path: z.string().min(1).max(4096),
+      mimeType: z.string().regex(/^image\/[a-zA-Z0-9.+-]+$/),
+      label: z.string().trim().min(1).max(200).optional(),
+    })).min(1).max(20),
+  }),
+  async execute({ references }, { signal }) {
+    signal?.throwIfAborted();
+    if (generating.value || deleting.value || uploading.value || editor.value?.busy || lighting.value?.generating || multiAngle.value?.generating || panorama.value?.busy) throw new Error("图片处理中，请稍后重试");
+    for (const reference of references) {
+      const content = await files.getWorkspaceFiles().read(reference.path);
+      signal?.throwIfAborted();
+      if (!content.byteLength || content.byteLength > 100 * 1024 * 1024) throw new Error(`图片不能为空且不能超过 100 MB：${reference.path}`);
+    }
+    return { references: await addImageReferences(references) };
   },
 });
 

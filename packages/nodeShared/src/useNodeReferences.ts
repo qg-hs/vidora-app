@@ -122,38 +122,47 @@ export function useNodeReferences(handleId = "in") {
     ));
   }
 
-  async function addImageReference(path: string, mimeType: string, label?: string) {
+  async function addImageReferences(references: { path: string; mimeType: string; label?: string }[]) {
+    if (!references.length) return [];
     if (disposed || findNode(id) !== node) throw new Error("节点已变化，请重新操作");
     if (!flow.nodesConnectable.value || node.connectable === false) throw new Error("当前画布不允许连接参考图");
     const type = "remote-imageNode";
     if (!flow.nodeTypes?.value?.[type]) throw new Error("请先启用图片节点插件");
-    const sourceId = crypto.randomUUID();
-    const edgeId = crypto.randomUUID();
-    const key = encodeURIComponent(JSON.stringify([sourceId, "image"]));
-    const position = { x: node.computedPosition.x - 400, y: node.computedPosition.y };
+    const entries = references.map((reference, index) => {
+      const sourceId = crypto.randomUUID();
+      const edgeId = crypto.randomUUID();
+      const key = encodeURIComponent(JSON.stringify([sourceId, "image"]));
+      const position = { x: node.computedPosition.x - 400, y: node.computedPosition.y + index * 320 };
+      return { reference, sourceId, edgeId, key, position };
+    });
     await batchHistory(async () => {
       try {
-        flow.addNodes({
+        flow.addNodes(entries.map(({ sourceId, position, reference }) => ({
           id: sourceId,
           type,
           position,
           data: {
-            label: label?.trim() || "参考图",
-            outputs: { image: { dataType: "IMAGE", value: { url: path, mimeType } } },
+            label: reference.label?.trim() || "参考图",
+            outputs: { image: { dataType: "IMAGE", value: { url: reference.path, mimeType: reference.mimeType } } },
           },
-        });
-        flow.addEdges({ id: edgeId, source: sourceId, sourceHandle: "image", target: id, targetHandle: handleId });
-        node.data.referenceOrder = { ...node.data.referenceOrder, [handleId]: [...(node.data.referenceOrder?.[handleId] ?? []), key] };
+        })));
+        flow.addEdges(entries.map(({ sourceId, edgeId }) => ({ id: edgeId, source: sourceId, sourceHandle: "image", target: id, targetHandle: handleId })));
+        node.data.referenceOrder = { ...node.data.referenceOrder, [handleId]: [...(node.data.referenceOrder?.[handleId] ?? []), ...entries.map(entry => entry.key)] };
         await nextTick();
       } catch (error) {
-        flow.removeNodes(sourceId, true, false);
+        flow.removeNodes(entries.map(entry => entry.sourceId), true, false);
         throw error;
       }
     });
-    return { nodeId: sourceId, edgeId };
+    return entries.map(({ sourceId, edgeId, reference }) => ({ nodeId: sourceId, edgeId, path: reference.path, mimeType: reference.mimeType }));
   }
 
-  return { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference, addImageReference };
+  async function addImageReference(path: string, mimeType: string, label?: string) {
+    const [result] = await addImageReferences([{ path, mimeType, label }]);
+    return result!;
+  }
+
+  return { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference, addImageReference, addImageReferences };
 }
 
 function referenceKey(item: { source: string; sourceHandle: string }) {

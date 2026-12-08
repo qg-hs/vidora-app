@@ -90,6 +90,38 @@ export function useMcpControl() {
         if (path === "result" && response.status === 404 && callSignal?.aborted) return;
         if (!response.ok) throw new Error(`MCP ${path} 请求失败（${response.status}）`);
       }
+      // ACT: 回填时画布会连续变化；状态只保留最新一份，并且同一时间只允许一个状态上报。
+      let stateTimer: ReturnType<typeof setTimeout> | undefined;
+      let statePosting = false;
+      let pendingState: string | undefined;
+      async function flushState() {
+        if (statePosting || pendingState === undefined || signal.aborted) return;
+        statePosting = true;
+        const state = pendingState;
+        pendingState = undefined;
+        try {
+          await post("state", { state: JSON.parse(state) });
+        } catch (error) {
+          if (!signal.aborted) connection.abort(error);
+        } finally {
+          statePosting = false;
+          if (pendingState !== undefined && !signal.aborted) void flushState();
+        }
+      }
+      function queueState(state = JSON.stringify(getState()), delay = 100) {
+        pendingState = state;
+        if (delay === 0) {
+          if (stateTimer) clearTimeout(stateTimer);
+          stateTimer = undefined;
+          if (!statePosting) void flushState();
+          return;
+        }
+        if (stateTimer || statePosting) return;
+        stateTimer = setTimeout(() => {
+          stateTimer = undefined;
+          void flushState();
+        }, delay);
+      }
       let stopState = () => {};
       const connectionCalls = new Map<string, AbortController>();
       async function execute(request: ControlCall) {
@@ -167,8 +199,9 @@ export function useMcpControl() {
         }
         try {
           if (!signal.aborted) {
-            await post("state", { state: getState() });
+            // ACT: 结果优先回传，状态随后异步合并上报，避免状态上报把 MCP 结果排在后面。
             await post("result", { callId: request.callId, ...(error ? { error } : { result: result ?? null }) }, callSignal);
+            if (!signal.aborted) queueState(undefined, 0);
           }
         } finally {
           calls.delete(request.callId);
@@ -178,9 +211,7 @@ export function useMcpControl() {
       try {
         const response = await fetch(`/api/mcp/control/events?connectionId=${encodeURIComponent(connectionId)}`, { headers: { ...headers, "Accept-Language": locale.value }, signal });
         if (!response.ok || !response.body) throw new Error(`MCP 连接失败（${response.status}）`);
-        stopState = watch(() => JSON.stringify(getState()), state => {
-          void post("state", { state: JSON.parse(state) }).catch(error => { if (!signal.aborted) connection.abort(error); });
-        }, { immediate: true, flush: "post" });
+        stopState = watch(() => JSON.stringify(getState()), state => queueState(state), { immediate: true, flush: "post" });
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
         let pending = "";
         let data: string[] = [];
@@ -210,6 +241,9 @@ export function useMcpControl() {
         if (!signal.aborted) console.warn("MCP 控制连接已中断", error);
       } finally {
         stopState();
+        if (stateTimer) clearTimeout(stateTimer);
+        stateTimer = undefined;
+        pendingState = undefined;
         connection.abort();
         if (!lifetime.signal.aborted) reconnect = setTimeout(() => void connect(), 3000);
       }

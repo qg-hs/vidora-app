@@ -28,6 +28,7 @@
 | `node:setPrompt` | 写入普通图片生成提示词；不启动生成。 |
 | `node:setImage({ path, mimeType })` | 将工作区已有图片设为节点输出。 |
 | `node:setReference({ path, mimeType, label? })` | 自动创建并连接图片素材节点作为参考图。 |
+| `node:setReferences({ references })` | 批量创建并连接图片素材节点，按数组顺序写入参考顺序。 |
 | `node:generateImage` | 启动后台生成；用 `node:getGenerationStatus` 查询结果。 |
 | `node:cancelGeneration` | 取消当前生成。 |
 

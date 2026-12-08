@@ -202,8 +202,9 @@ function resolveCanvasContext(fileName: string): CanvasContext | undefined {
   return [...instances.values()].find(instance => instance.canvasId === fileName)?.getCanvasContext();
 }
 
-function getCanvasContext() {
-  return props.active ? activeInstance.value?.getCanvasContext() : undefined;
+// ACT: 只读控制可在文档面板在前台时读取后台画布；写操作仍由工作区切回画布。
+function getCanvasContext(allowInactive = false) {
+  return props.active || allowInactive ? activeInstance.value?.getCanvasContext() : undefined;
 }
 
 async function flushSave(action?: () => Promise<void>) {

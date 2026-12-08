@@ -99,7 +99,7 @@ URI 结构为 `vidora://skills/<技能名称编码>/<技能内文件路径分段
 
 ## 工具约定
 
-`getAppState` 使用 `{}`，先发现连接及工作区。其余业务工具使用以下结构，实际可用字段以 `tools/list` 返回的 JSON Schema 为准：
+`getAppState` 使用 `{}`，先发现连接及工作区；`getOperationStatus` 使用 `{ jobId }`，不属于业务工具的 `target`/`args` 结构。其余工具使用以下结构，实际可用字段以 `tools/list` 返回的 JSON Schema 为准：
 
 ```json
 {
@@ -112,9 +112,15 @@ URI 结构为 `vidora://skills/<技能名称编码>/<技能内文件路径分段
 
 画布工具与内置 Agent 共用已有实现。`getCanvas` 默认返回概览，按需附带分页的画布列表或节点类型；`findCanvasNodes` 筛选定位节点，`getCanvasNodes` 按 ID 和字段读取详情，`getCanvasEdges` 分页查询局部连接，`getNodeTools` 查询目标节点完整函数 schema，再通过 `nodeTools` 调用。每次读取限制为 64 KiB，使用 `hasMore/nextCursor` 续读，空结果也可能仍需扫描；大节点字段可通过 `path` 和 `textOffset/textLimit` 或 `valueOffset/valueLimit` 分段读取。全图任务按批推进并保留摘要和游标，不注入全量节点函数。插件禁用、目标不匹配、连接断开时返回明确错误。
 
-`getAppState` 的 `connections[].state.tools` 不包含节点函数，为空是正常的；节点函数必须先通过 `getNodeTools({ nodeIds })` 查询。导入工作区已有图片时，图片素材节点使用 `node:setImage({ path, mimeType })`；图片生成节点可用 `node:setImage` 设置输出，或用 `node:setReference({ path, mimeType, label? })` 自动创建并连接图片素材节点作为参考图。`path` 必须是工作区内已存在且可读取的文件。
+`getAppState` 的 `connections[].state.tools` 不包含节点函数，为空是正常的；节点函数必须先通过 `getNodeTools({ nodeIds })` 查询。导入工作区已有图片时，图片素材节点使用 `node:setImage({ path, mimeType })`；图片生成节点可用 `node:setImage` 设置输出，或用 `node:setReference({ path, mimeType, label? })` 自动创建并连接图片素材节点作为参考图；多张图片使用 `node:setReferences({ references: [{ path, mimeType, label? }] })` 批量导入。`path` 必须是工作区内已存在且可读取的文件。
+
+回填时可用 `getNodeContext({ nodeIds, fields, dataKeys, names, limit })` 一次读取同一批节点的详情和实际注册函数，返回 `nodes` 和 `nodeTools`，减少控制往返。只读控制调用可以并行，写控制调用仍由一个页面串行执行。
+
+需要页面执行的 `developPlugin` 和 `transcribeAudio` 会启动后台任务并立即返回 `jobId`；用 `getOperationStatus({ jobId })` 查询 `pending`、`succeeded` 或 `failed` 及最终结果。任务完成后结果保留 30 分钟。`getAppState` 的 `controlHealth` 提供各页面 pending 调用和最近一次调用的耗时、状态，便于判断页面是否繁忙或卡住。
 
 节点/连线查询每页最多扫描 2000 项；`totalNodes/totalEdges` 是画布总量，`selectedOnly` 为现场筛选。名称匹配全文，结果名称预览最多 512 字符。详情和函数查询的节点 ID 不能重复；正偏移要求 `path`，路径最多 64 层、2048 JSON UTF-8 字节，`pathDepthLimit` 表示达到深度限制。整理、适配视口和删除回执中的 ID 最多 100 项，并附实际计数及截断标志；不能因回执缩略重复执行。`nodeTools` 的业务返回值不受五个读取工具的 64 KiB 上限约束。
+
+客户端等待单个工具的 HTTP/SSE 超时至少设置为 120 秒，禁止使用 18 秒或更短的自定义超时。短于该值的 HTTP/SSE 超时或 8 秒轮询会先于 Vidora 完成而断开，并表现为“控制命令已取消或超时”。自建脚本必须保持 SSE 连接直到收到对应 `id` 的完整结果；推荐直接使用 MCP SDK 或宿主原生 MCP 客户端。`getAppState`、画布读取和 `getNodeTools` 可以安全重试；画布写入、节点函数、文档写入和安装操作不要盲目重试，先重新读取实际状态。同一页面同时只执行一条控制命令，批量回填应逐条等待或使用批量工具。
 
 | 能力 | 调用方式 |
 | --- | --- |
