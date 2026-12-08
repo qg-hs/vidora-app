@@ -186,7 +186,7 @@ await ai.generate({
 - `ai.generateImage(input, signal?)`：非流式生成并落盘，返回 `{ path, mimeType, mediaType: "image" }[]`。`input` 包含工作区绝对路径 `directory`、`providerId`、`modelId`、`prompt`、工作区相对目录 `outputDirectory`；可传 `images: { path, mimeType }[]`、`ratio`、`size`。图片参考只传工作区相对路径，由后端读取。
 - `ai.generateVideo(input, signal?)`：视频生成并落盘，返回 `{ path, mimeType, mediaType: "video" }[]`。基础字段同图片生成；使用 `duration`、`resolution`、`ratio`、`generateAudio`、`mode` 配置视频，可传 `images`、`videos`、`audios` 和 `firstFrame`、`lastFrame`，素材均为工作区内 `{ path, mimeType }` 引用。
 
-三个媒体 `generate*` 方法保留原返回值，并接受可选第三参数 `{ taskId, nodeId, canvasPath, onStatus }`。`ai.resumeMedia(directory, taskId, signal?, options?)` 只复查已有任务；`ai.cancelMedia(directory, taskId)` 显式取消服务端任务。传入已持久化 `taskId` 时，节点卸载和查询断线仅停止本地等待；旧的两参调用保留卸载或显式 abort 时取消任务的行为。
+三个媒体 `generate*` 方法保留原返回值，并接受可选第三参数 `{ taskId, nodeId, canvasPath, onStatus }`。`ai.resumeMedia(directory, taskId, signal?, options?)` 只复查已有任务；`ai.cancelMedia(directory, taskId)` 显式取消服务端任务并返回本地与远端取消状态，供应商实现 `cancelTask` 时由宿主用独立超时调用，未实现时只停止本地等待、不报错。传入已持久化 `taskId` 时，节点卸载和查询断线仅停止本地等待；旧的两参调用保留卸载或显式 abort 时取消任务的行为。
 
 生成节点复用 `@vidora/node-shared/useNodeGeneration`，在 `node.data.mediaTask` 保存任务身份和非敏感恢复数据，先通过宿主保存画布再提交；重开画布只查询已有 ID，完成后保存输出。宿主的 `useNodePersistence()` 位于 `@vidora/nodes-scaffold/nodeDocument`，返回的上下文绑定当前目录和画布，`save()` 可等待保存完成。节点在 `defineOptions` 中声明 `nodeProject: true` 才会被宿主作为独立项目全屏打开（如白模预演），挂载后须自行打开编辑界面；此时同一模块的 `useNodeProject()` 返回 `{ close, chooseAssetFolder?, saveAssets? }`：`close(error?)` 退出项目，`chooseAssetFolder(defaultName)` 让用户在素材库里选位置并命名（取消返回 `undefined`），`saveAssets(folder, files)` 把一组文件存进全局素材库的该文件夹（重名自动编号）；在画布中返回 `undefined`。供应商未提供可恢复任务凭据时，服务进程中断后的同步生成不能自动重做；生成或恢复失败保留原输出并结束任务，节点回到可发送状态，不需手动复查或放弃。
 

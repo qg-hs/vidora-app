@@ -205,6 +205,17 @@ async function configuredProvider(request: MediaGenerationRequest, mediaType: "i
   return { provider, request, retake: model?.retake };
 }
 
+export async function cancelMediaTask(providerId: string, data: ProviderTaskData, signal?: AbortSignal) {
+  const info = await getMediaProvider(providerId);
+  const configurations = record(conf.get("settings", {}).mediaProviderConfigs);
+  const config = record(configurations[info.id]);
+  const provider = await loadMediaProviderSource(info.source, config, signal);
+  // ACT: 旧供应商没有 cancelTask；无方法时只停止本地等待，不报错、不伪称远端已取消。
+  if (typeof provider.cancelTask !== "function") return { supported: false };
+  await provider.cancelTask(data);
+  return { supported: true };
+}
+
 async function preparePriceRequest(directory: string | undefined, mediaType: "image" | "video" | "audio", request: MediaGenerationRequest, capability: Awaited<ReturnType<typeof configuredProvider>>["retake"], signal?: AbortSignal) {
   const deadline = AbortSignal.timeout(5000);
   const combined = signal ? AbortSignal.any([signal, deadline]) : deadline;

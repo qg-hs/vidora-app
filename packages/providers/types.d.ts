@@ -60,6 +60,7 @@ type ProviderTaskData = { [key: string]: ProviderTaskValue };
 
 interface ProviderContext<TConfig = Record<string, unknown>> {
   config: TConfig;
+  /** 生成时是生成请求的取消信号；宿主调用 cancelTask 时是本次取消请求自己的独立信号。 */
   signal?: AbortSignal;
   /** 异步任务接单后立即等待保存；旧宿主缺省此能力，使用可选链调用。 */
   saveTaskData?: (data: ProviderTaskData) => Promise<void>;
@@ -224,7 +225,7 @@ type AudioRequest = MediaRequest & {
 
 /**
  * 三种生成函数统一返回最终媒体数组，不能返回任务 ID 或原始平台响应。
- * ACT: 保留聚合结果兼容旧调用；异步供应商可通过 saveTaskData 与 resumeTask 增加恢复能力。
+ * ACT: 保留聚合结果兼容旧调用；异步供应商可通过 saveTaskData、resumeTask 与 cancelTask 增加恢复和取消能力。
  */
 type GenerateMedia<TRequest, TConfig = Record<string, unknown>> = (
   this: ProviderContext<TConfig>,
@@ -275,6 +276,12 @@ interface ProviderDefinition<TRules extends readonly ProviderFormRule[] = readon
   generateAudio?: GenerateMedia<AudioRequest, ProviderConfig<TRules>>;
   /** 恢复原任务的等待，结果顺序与原 generate 保持一致；不重复提交已接单阶段。明确失败终态可抛出 code 为 MEDIA_TASK_FAILED 的错误。 */
   resumeTask?: (this: ProviderContext<ProviderConfig<TRules>>, data: ProviderTaskData) => Promise<MediaAsset[]>;
+  /**
+   * 取消供应商侧尚未结束的任务；宿主在用户停止生成时用独立超时调用。
+   * data 是最近一次 saveTaskData 保存的内容，只能按其中记录的本次任务 ID 取消。
+   * 供应商没有安全取消接口时仍实现此方法，并抛出 code 为 MEDIA_CANCEL_UNSUPPORTED 的错误。
+   */
+  cancelTask?: (this: ProviderContext<ProviderConfig<TRules>>, data: ProviderTaskData) => Promise<void>;
   /** 可选的供应商媒体预处理；未实现时保持原请求。 */
   processMedia?: (this: ProviderContext<ProviderConfig<TRules>>, request: ImageRequest | VideoRequest | AudioRequest) => Promise<ImageRequest | VideoRequest | AudioRequest>;
 }

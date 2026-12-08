@@ -3,7 +3,7 @@ import { useVueFlow } from "@vidora/nodes-scaffold/runtime";
 import { useFlowNode as useNode } from "@vidora/nodes-scaffold/runtime";
 import { nodeTools, z } from "@vidora/nodes-scaffold/nodeTools";
 import { useNodePersistence, type NodePersistenceContext } from "@vidora/nodes-scaffold/nodeDocument";
-import type { NodeAudioRequest, NodeImageRequest, NodeMediaResult, NodeMediaTaskStatus, NodeVideoRequest, useNodeAi } from "@vidora/nodes-scaffold/nodeAi";
+import type { MediaCancelResult, NodeAudioRequest, NodeImageRequest, NodeMediaResult, NodeMediaTaskStatus, NodeVideoRequest, useNodeAi } from "@vidora/nodes-scaffold/nodeAi";
 import type { NodeOutputs } from "@vidora/nodes-scaffold/values";
 import { showNodeError } from "./showNodeError";
 
@@ -53,12 +53,12 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
   });
   nodeTools.register({
     name: "cancelGeneration",
-    description: "明确放弃当前任务并停止等待，允许之后重新生成；结果未知时须先核对供应商任务。cancellationRequested 表示已发出停止请求，不会删除已有输出，不能保证供应商撤销任务或费用",
+    description: "明确放弃当前任务并停止本地等待，允许之后重新生成；供应商实现 cancelTask 时会同时请求远端取消，未实现时只停止本地等待并返回 unsupported。结果未知时须先核对供应商任务。cancellationRequested 表示已发出停止请求，不会删除已有输出，不保证供应商撤销任务或费用",
     parameters: z.strictObject({}),
     async execute() {
       const cancellationRequested = generating.value || needsRecovery();
-      if (cancellationRequested) await cancelGeneration();
-      return { ...getStatus(), cancellationRequested };
+      const remote = cancellationRequested ? await cancelGeneration() : undefined;
+      return { ...getStatus(), cancellationRequested, ...(remote ? { remoteCancel: remote } : {}) };
     },
   });
 
@@ -224,32 +224,47 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
     return execute(action);
   }
 
-  async function cancelGeneration(persist = true) {
+  async function cancelGeneration(persist = true): Promise<MediaCancelResult | undefined> {
     if (cancelling.value) throw new Error("任务正在取消，请稍后重试");
     cancelling.value = true;
+    let cancelResult: MediaCancelResult[] | undefined;
+    let cancelError: unknown;
     try {
       const task = savedData.value.mediaTask;
       const context = getPersistence?.();
+      let cancelRemote: NodeGenerationTask | undefined;
       if (options && task && needsRecovery()) {
         if (!context) throw new Error("工作区已变化，无法取消此节点任务");
-        // ACT: 项目移动后的旧任务仅在当前节点放弃，不请求原目录的后台任务。
-        if (task.directory === context.directory) await options.ai.cancelMedia(task.directory, task.taskId);
-        const current = getPersistence?.();
-        if (savedData.value.mediaTask?.taskId === task.taskId && current?.directory === context.directory && isCurrentNode()) {
+        // ACT: 先记录本地取消，避免随后 abort 被 release() 重新标成失败。
+        if (savedData.value.mediaTask?.taskId === task.taskId && context.directory === task.directory && isCurrentNode()) {
           const { state, resumable } = task;
           task.state = "cancelled";
           task.resumable = false;
-          try { if (persist) await current.save(); }
+          try { if (persist) await context.save(); }
           catch (error) { task.state = state; task.resumable = resumable; throw error; }
         }
+        // ACT: 项目移动后的旧任务仅在当前节点放弃，不请求原目录的后台任务。
+        if (task.directory === context.directory) cancelRemote = task;
       }
       recoveryController?.abort();
       executionController?.abort();
       cancel();
+      if (cancelRemote && options) {
+        try { cancelResult = await options.ai.cancelMedia(cancelRemote.directory, cancelRemote.taskId); }
+        catch (error) { cancelError = error; }
+      }
       await recovering?.catch(() => {});
     } finally {
       cancelling.value = false;
     }
+    if (!persist) return;
+    if (cancelError) throw cancelError;
+    const remote = cancelResult?.[0];
+    // ACT: 供应商没有 cancelTask 时只停止本地等待，不把“不支持远端取消”当成代码错误。
+    if (remote?.remoteCancel === "failed") {
+      throw new Error(remote.message || "已停止本地等待，但远端取消失败，任务可能仍在运行。");
+    }
+    return remote;
   }
 
   watch(() => getPersistence?.()?.canvasPath, path => {

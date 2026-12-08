@@ -319,7 +319,7 @@ graph TD
 | `/api/ai/media/balance` | POST | 查询供应商余额。 |
 | `/api/ai/media/balanceEvents` | GET | 余额变更 SSE 订阅。 |
 | `/api/ai/media/tasks/status` | POST | 查询媒体任务状态（可批量、可恢复）。 |
-| `/api/ai/media/tasks/cancel` | POST | 取消媒体任务（先落盘，防止乱序提交）。 |
+| `/api/ai/media/tasks/cancel` | POST | 取消媒体任务（先落盘，防止乱序提交；有 `cancelTask` 时返回远端取消状态）。 |
 
 ### 5.4 素材库 `/api/assets`
 

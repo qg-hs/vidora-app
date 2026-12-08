@@ -7,12 +7,13 @@ import { audioGenerationSchema, imageGenerationSchema, videoGenerationSchema } f
 import { z } from "zod";
 import { error, errorFromCause, success } from "@/lib/responseFormat";
 import conf from "@/utils/conf";
-import { generateMedia, type MediaGenerationCheckpoint } from "@/utils/media/generation";
+import { cancelMediaTask, generateMedia, type MediaGenerationCheckpoint } from "@/utils/media/generation";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
 import { readPriceReference } from "@/utils/media/priceReference";
 
 const maxRecordSize = 16 * 1024 * 1024;
 const maxBlobSize = 140 * 1024 * 1024;
+const cancelTimeoutMs = 8_000;
 const mediaTypeSchema = z.enum(["image", "video", "audio"]);
 const relativePathSchema = z.string().min(1).max(4096).refine(value => !/^[\\/]|[:\u0000-\u001f]/.test(value)
   && value.split(/[\\/]/).every(part => part && part !== "." && part !== ".."));
@@ -72,6 +73,11 @@ type MediaTask = {
   completion?: Promise<void>;
 };
 type TaskOwner = { nodeId?: string; canvasPath?: string };
+export type MediaCancelResult = {
+  taskId: string;
+  remoteCancel: "requested" | "unsupported" | "failed" | "notRunning";
+  message: string;
+};
 
 // ACT: 单进程最多 1000 个执行中任务；磁盘记录保留，结束后只释放五分钟未用的内存缓存。
 const tasks = new Map<string, MediaTask>();
@@ -380,11 +386,11 @@ export async function status(cwd: string, taskIds: string[], resume = false) {
   }));
 }
 
-export async function cancel(cwd: string, taskIds: string[]) {
+export async function cancel(cwd: string, taskIds: string[]): Promise<MediaCancelResult[]> {
   cwd = await realpath(cwd);
-  await Promise.all(taskIds.map(taskId => {
+  return Promise.all(taskIds.map(taskId => {
     const key = taskPath(cwd, taskId);
-    return locked(key, async () => {
+    return locked(key, async (): Promise<MediaCancelResult> => {
       let task = await load(cwd, taskId, key);
       const now = Date.now();
       const exclusive = !task;
@@ -392,17 +398,45 @@ export async function cancel(cwd: string, taskIds: string[]) {
         task = { key, blobs: [], active: false, settledAt: now, record: {
           version: 1, taskId, cwd,
           state: "cancelled", checkpoint: {}, createdAt: now, updatedAt: now,
-          result: error<GeneratedMedia[]>("生成已取消", null, 499),
+          result: error<GeneratedMedia[]>("生成已取消。任务尚未提交，已记录本地取消。", null, 499),
         } };
         tasks.set(key, task);
-      } else if (["succeeded", "failed", "cancelled"].includes(task.record.state)) {
+        await persist(task, exclusive);
+        return { taskId, remoteCancel: "notRunning", message: "任务尚未提交，已记录本地取消。" };
+      }
+      if (["succeeded", "failed", "cancelled"].includes(task.record.state)) {
         if (task.persistenceError) await persist(task);
-        return;
+        return { taskId, remoteCancel: "notRunning", message: "任务已结束，不需要取消。" };
       }
       task.record.state = "cancelled";
       task.record.result = error<GeneratedMedia[]>("生成已取消", null, 499);
       // 取消先落盘；包括尚未收到提交的 ID，防止乱序请求稍后创建付费任务。
       await persist(task, exclusive);
+      // 旧供应商没有 cancelTask 时只停止本地等待；远端取消失败也不影响本地停止。
+      const providerId = task.record.request?.providerId;
+      const providerData = task.record.checkpoint.providerData;
+      let remoteCancel: MediaCancelResult["remoteCancel"] = "unsupported";
+      let message = "已停止本地等待；该供应商没有提供取消远端任务的方法，远端任务可能继续运行。";
+      if (providerId && providerData) {
+        try {
+          const result = await cancelMediaTask(providerId, providerData, AbortSignal.timeout(cancelTimeoutMs));
+          if (result.supported) {
+            remoteCancel = "requested";
+            message = "已停止本地等待，并向供应商发出取消请求。";
+          }
+        } catch (cause) {
+          if ((cause as { code?: string } | null)?.code === "MEDIA_CANCEL_UNSUPPORTED") {
+            remoteCancel = "unsupported";
+            message = "已停止本地等待；该供应商没有提供取消远端任务的方法，远端任务可能继续运行。";
+          } else {
+            remoteCancel = "failed";
+            message = "已停止本地等待；向供应商发送取消请求失败，远端任务可能继续运行。";
+          }
+        }
+      }
+      task.record.result = error<GeneratedMedia[]>(message, null, 499);
+      await persist(task);
+      return { taskId, remoteCancel, message };
     });
   }));
 }

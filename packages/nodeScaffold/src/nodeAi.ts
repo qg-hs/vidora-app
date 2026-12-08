@@ -136,6 +136,11 @@ export type NodeMediaTaskOptions = {
   onStatus?: (status: NodeMediaTaskStatus) => void | Promise<void>;
   isCancelled?: () => boolean;
 };
+export type MediaCancelResult = {
+  taskId: string;
+  remoteCancel: "requested" | "unsupported" | "failed" | "notRunning";
+  message: string;
+};
 type PendingMediaTask = { directory: string; failedAt?: number; resume?: boolean; onStatus?: NodeMediaTaskOptions["onStatus"]; finish: (result: MediaTaskResult) => void; fail: (error: unknown) => void };
 const mediaTasksKey = Symbol.for("vidora.nodeMediaTasks.v2");
 const mediaTasksHost = globalThis as typeof globalThis & { [mediaTasksKey]?: ReturnType<typeof createMediaTasks> };
@@ -426,11 +431,11 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
     return mediaTasks.wait(directory, taskId, requestSignal(signal), options, true);
   }
 
-  async function cancelMedia(directory: string, taskId: string) {
-    await fetch("/api/ai/media/tasks/cancel", {
+  async function cancelMedia(directory: string, taskId: string): Promise<MediaCancelResult[]> {
+    return fetch("/api/ai/media/tasks/cancel", {
       method: "POST", headers: { "Content-Type": "application/json", "x-vidora-workspace": "1" },
       body: JSON.stringify({ directory, taskIds: [taskId] }), signal: AbortSignal.timeout(10000),
-    }).then(readResult);
+    }).then(readResult<MediaCancelResult[]>);
   }
 
   async function generate(input: NodeAiRequest): Promise<NodeAiResult> {

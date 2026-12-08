@@ -26,8 +26,8 @@ ai.post("/media/tasks/cancel", async c => {
   const parsed = z.object({ directory: z.string().min(1).max(4096), taskIds: z.array(z.uuid()).min(1).max(100) }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const cwd = await u.workspace.resolveWorkspace(toHttpRequest(c), parsed.data.directory);
-  await u.mediaTasks.cancel(cwd, parsed.data.taskIds);
-  return c.json(success());
+  const results = await u.mediaTasks.cancel(cwd, parsed.data.taskIds);
+  return c.json(success(results));
 });
 
 ai.post("/media/price", async c => {

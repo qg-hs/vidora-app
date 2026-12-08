@@ -571,7 +571,7 @@ export async function loadMediaProviderSource(source: string, config: Record<str
     sourceRevision: createHash("sha256").update(source).digest("hex"),
     config: providerConfig,
     signal,
-    saveTaskData: typeof definition.resumeTask === "function" && saveTaskData
+    saveTaskData: (typeof definition.resumeTask === "function" || typeof definition.cancelTask === "function") && saveTaskData
       ? async (data: ProviderTaskData) => { await saveTaskData(parseTaskData(data, providerConfig)); } : undefined,
     tool: {
       fetch: signal ? Object.assign((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
@@ -602,6 +602,7 @@ export async function loadMediaProviderSource(source: string, config: Record<str
     ["generateVideo", definition.generateVideo],
     ["generateAudio", definition.generateAudio],
     ["resumeTask", definition.resumeTask],
+    ["cancelTask", definition.cancelTask],
   ] as const) {
     if (!generate) continue;
     Object.assign(provider, { [name]: async (request: ImageRequest | VideoRequest | AudioRequest | ProviderTaskData) => {
@@ -637,6 +638,10 @@ export async function loadMediaProviderSource(source: string, config: Record<str
       const context = { ...provider, tool };
       try {
         if (name === "resumeTask") return await generate.call(context, parseTaskData(request, providerConfig));
+        if (name === "cancelTask") {
+          await generate.call(context, parseTaskData(request, providerConfig));
+          return;
+        }
         const input = request as ImageRequest | VideoRequest | AudioRequest;
         const prepared = definition.processMedia ? await definition.processMedia.call(context, input) : input;
         // ACT: 预处理沿用原生成类型，在动态分发边界按对应方法收窄请求。
