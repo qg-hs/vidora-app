@@ -191,6 +191,23 @@ function onLayoutReady({ api }: DockviewReadyEvent) {
   disposables.push({ dispose: () => observer.disconnect() });
 }
 
+function resizeDocumentLayout() {
+  const element = panelElement.value?.querySelector(".documentLayout");
+  if (!(element instanceof HTMLElement) || !editorApi.value) return;
+  const { width, height } = element.getBoundingClientRect();
+  if (width > 0 && height > 0) editorApi.value.layout(width, height);
+}
+
+let fileTreeRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleFileTreeRefresh() {
+  if (!active.value || lifetime.signal.aborted) return;
+  clearTimeout(fileTreeRefreshTimer);
+  fileTreeRefreshTimer = setTimeout(() => {
+    fileTreeRefreshTimer = undefined;
+    if (active.value && !lifetime.signal.aborted) refreshFileTree();
+  }, 300);
+}
+
 async function onEditorReady({ api }: DockviewReadyEvent) {
   editorApi.value = api;
   disposables.push(api.onDidActivePanelChange(panel => {
@@ -592,6 +609,7 @@ async function performFileAction(currentDirectory: string, action: "copy" | "ren
   refreshFileTree();
 }
 window.addEventListener("vidora:ext-updated", refreshExtensions);
+window.addEventListener("vidora:workspace-files-changed", scheduleFileTreeRefresh);
 function beforeUnload(event: BeforeUnloadEvent) {
   saveLayout();
   if (![...sessions.values()].some(session => session.context.dirty)) return;
@@ -648,14 +666,31 @@ function onDocumentKeydown(event: KeyboardEvent) {
 window.addEventListener("beforeunload", beforeUnload);
 window.addEventListener("focus", onWindowFocus);
 window.addEventListener("keydown", onDocumentKeydown, true);
-onActivated(() => { active.value = true; for (const session of uniqueSessions()) session.context.active = true; refreshDocuments(true); refreshFileTree(); });
-onDeactivated(() => { active.value = false; refreshQueue.clear(); visibleSessions.clear(); for (const session of uniqueSessions()) session.context.active = false; });
+onActivated(() => {
+  active.value = true;
+  for (const session of uniqueSessions()) session.context.active = true;
+  refreshDocuments(true);
+  refreshFileTree();
+  // ACT: KeepAlive 恢复时 dockview 可能仍按隐藏前尺寸布局，空白需滚动才出现；下一帧显式按当前尺寸重排。
+  requestAnimationFrame(resizeDocumentLayout);
+});
+onDeactivated(() => {
+  active.value = false;
+  clearTimeout(fileTreeRefreshTimer);
+  fileTreeRefreshTimer = undefined;
+  refreshQueue.clear();
+  visibleSessions.clear();
+  for (const session of uniqueSessions()) session.context.active = false;
+});
 onBeforeUnmount(() => {
   window.removeEventListener("vidora:ext-updated", refreshExtensions);
+  window.removeEventListener("vidora:workspace-files-changed", scheduleFileTreeRefresh);
   window.removeEventListener("beforeunload", beforeUnload);
   window.removeEventListener("focus", onWindowFocus);
   window.removeEventListener("keydown", onDocumentKeydown, true);
   clearTimeout(layoutTimer);
+  clearTimeout(fileTreeRefreshTimer);
+  fileTreeRefreshTimer = undefined;
   saveLayout();
   lifetime.abort(new Error("文档工作区已关闭"));
   cancelSave();

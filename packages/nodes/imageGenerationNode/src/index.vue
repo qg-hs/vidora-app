@@ -121,6 +121,7 @@ import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch }
 import { ElButton, ElCard, ElOption, ElOptionGroup, ElLoading, ElImageViewer } from "element-plus";
 import { IconCheck, IconPhotoAi, IconSparkles, IconArrowUp, IconPlayerStop, IconTransfer, IconLayoutGrid, IconBrush, IconPencil, IconSun, IconCameraRotate, IconPanoramaHorizontal, IconChevronDown } from "@tabler/icons-vue";
 import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeImageRequest, type NodeHandle } from "@vidora/nodes-scaffold/runtime";
+import { useNodePersistence } from "@vidora/nodes-scaffold/nodeDocument";
 import { groupNodeModels } from "@vidora/node-shared/groupNodeModels";
 import { getMediaMimeType } from "@vidora/node-shared/mediaTypes";
 import modelLabel from "@vidora/node-shared/modelLabel";
@@ -201,6 +202,7 @@ let modelsRequest: Promise<void> | undefined;
 watch(generating, value => { if (!value && !disposed && !deleting.value && !models.value.length) void loadModels().catch(error => showNodeError(error, "模型读取失败")); });
 const selectedModel = useNodeModelSelection(models, computed({ get: () => data.value.model, set: value => { data.value.model = value; } }));
 const modelMemory = useNodeModelMemory("image");
+const getPersistence = useNodePersistence();
 const { sizeOptions, ratioOptions } = useImageModelForm(data, selectedModel);
 const modelGroups = computed(() => groupNodeModels(models.value));
 const generationPrompt = computed(() =>
@@ -318,6 +320,8 @@ function loadModels() {
 function selectModel(value: string) {
   data.value.model = value;
   if (value) modelMemory.set(value);
+  // ACT: 节点 data 不参与画布 deep 监听，切换模型后显式保存一次，避免关闭画布时丢失选择。
+  void getPersistence?.()?.save().catch(() => {});
 }
 
 async function confirmInpaint() {

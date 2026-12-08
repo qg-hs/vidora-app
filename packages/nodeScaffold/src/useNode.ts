@@ -1,4 +1,4 @@
-import { computed, getCurrentInstance, inject, readonly, ref, type Component, type Ref } from "vue";
+import { computed, getCurrentInstance, inject, readonly, ref, watch, type Component, type Ref } from "vue";
 import { useCanvasFlow as useVueFlow, useCanvasNode as useFlowNode } from "./flowCompat";
 import { isTypeCompatible, type NodeData, type NodeHandle } from "./connection";
 import { isNodeOutput, type NodeOutputs } from "./values";
@@ -36,6 +36,10 @@ export function useNode<T extends NodeOutputs = NodeOutputs>(options: NodeOption
       && (!defaultOutput || defaultOutput.dataType === output.dataType);
   }));
   const outputs = ref({ ...options.outputs, ...savedOutputs }) as Ref<T>;
+  // ACT: 节点输出可能来自后台生成、合成或替换，通知文档文件树刷新工作区文件；自身自动保存不经过 outputs。
+  watch(outputs, () => {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("vidora:workspace-files-changed"));
+  }, { deep: true, flush: "post" });
   const nodeProps = computed(() => ({
     previewReady: previewReady.value,
     label: typeof node.data.label === "string" ? node.data.label : options.label,

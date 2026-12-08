@@ -910,6 +910,7 @@ async function saveCanvasState(action?: () => Promise<void>) {
   if (action) savePaused = true;
   try {
     let changed: boolean;
+    let rounds = 0;
     do {
       if (saveCancelled) throw new Error("画布保存已取消");
       const revision = saveRevision;
@@ -927,7 +928,7 @@ async function saveCanvasState(action?: () => Promise<void>) {
       // 画布写入期间节点可能完成生成，等新增落盘后重新保存变化。
       await Promise.all(flow.getNodes.value.map((node) => useNodeEvent(node.id, flow).emit("save")));
       await nextTick();
-    } while (changed);
+    } while (changed && ++rounds < 2);
     if (saveCancelled) throw new Error("画布保存已取消");
     await action?.();
   } finally {

@@ -310,6 +310,7 @@ async function sendQueuedMessage(streamingBehavior: "steer" | "followUp") {
 }
 
 async function copyMessage(content: string) {
+  if (typeof content !== "string" || !content) return;
   try {
     await writeClipboardText(content);
     ElMessage.success("已复制");

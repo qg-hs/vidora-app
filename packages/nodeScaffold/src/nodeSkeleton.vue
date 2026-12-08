@@ -238,6 +238,7 @@ const handleGroups = computed(() => [
 ]);
 const cardHeight = computed(() => Math.max(100, ...handleGroups.value.map((group) => (group.items.length + 1) * 44)));
 const { id: nodeId, node } = useNode();
+let syncedHandles = "";
 const documentContext = inject<NodeDocumentContext | undefined>("nodeDocument", undefined);
 const documentTarget = computed(() => props.readOnly ? undefined : documentContext?.targets.get(nodeId));
 const skeletonElement = ref<HTMLElement>();
@@ -642,12 +643,15 @@ function getHandleStatus(item: NodeHandle) {
 watchEffect(() => {
   if (props.readOnly || props.loading) return;
   // 仅同步端口快照供跨节点校验；端口状态由具体 node 维护。
-  if (JSON.stringify(node.data.handles) !== JSON.stringify(props.handles)) node.data.handles = props.handles.map((item) => ({ ...item }));
+  const nextHandles = JSON.stringify(props.handles);
+  if (syncedHandles === nextHandles) return;
+  syncedHandles = nextHandles;
+  if (JSON.stringify(node.data.handles) !== nextHandles) node.data.handles = props.handles.map((item) => ({ ...item }));
 });
 watchEffect(() => {
   if (props.readOnly || props.loading) return;
-  // 输出由 node 持有，画布仅共享当前值；不使用 JSON 比较或触发端口重测。
-  node.data.outputs = props.outputs;
+  // 输出由 node 持有，画布仅共享当前值；引用未变时不写回，避免触发画布自动保存循环。
+  if (node.data.outputs !== props.outputs) node.data.outputs = props.outputs;
 });
 // 比较内容，避免内联数组的新引用触发渲染循环。
 watch(

@@ -7,7 +7,7 @@
           <icon-file-plus :size="15" aria-hidden="true" />
         </el-button>
         <el-button text circle size="small" :disabled="!directory || creating || busy" aria-label="新建文件夹" title="在当前目录新建文件夹" @click="createEntry(true)"><icon-folder-plus :size="15" /></el-button>
-        <el-button text circle size="small" :disabled="!directory" aria-label="刷新文件树" title="刷新文件树" @click="refreshTree">
+        <el-button text circle size="small" :disabled="!directory" aria-label="刷新文件树" title="刷新文件树" @click="refreshTree()">
           <icon-refresh :size="15" aria-hidden="true" />
         </el-button>
       </span>
@@ -594,17 +594,18 @@ function syncCurrentSelection() {
 watch([activeSelection, treeRows, () => loadingKeys.size], syncCurrentSelection, { immediate: true, flush: "post" });
 watch(activeSelection, () => { focusedItem.value = undefined; });
 
-function refreshTree() {
+function refreshTree(keepContent = false) {
   clearDrag();
   treeController.abort();
   treeController = new AbortController();
   assetNodes.clear();
   treeVersion.value++;
-  childrenByKey.clear();
   pendingLoads.clear();
   loadingKeys.clear();
   loadError.value = "";
   checkedItems.value = [];
+  // ACT: 画布/文档切换后的后台刷新保留现有行，先显示缓存再替换，避免整棵结构树空白等待。
+  if (!keepContent) childrenByKey.clear();
   if (directory.value) void loadChildren(rootItem.value);
 }
 
@@ -664,7 +665,7 @@ async function createEntry(folder: boolean, item = currentItem()) {
 }
 
 watch(directory, () => { clipboard.value = undefined; focusedItem.value = undefined; locatingKey = undefined; menu.value?.handleClose(); loadTreeState(); refreshTree(); }, { flush: "sync", immediate: true });
-watch(() => props.params?.params.revision, refreshTree);
+watch(() => props.params?.params.revision, () => refreshTree(true));
 onBeforeUnmount(() => { clearDrag(); treeVersion.value++; searchRevision++; treeController.abort(); assetNodes.clear(); menu.value?.handleClose(); });
 
 async function readCanvasItems(currentDirectory: string, path: string, signal: AbortSignal) {

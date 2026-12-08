@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, type WritableComputedRef } from "vue";
+import { computed, reactive, type ComputedRef, type WritableComputedRef } from "vue";
 type KeyFilter = string | string[] | null;
 import {
   setupVueFlow as setupRawFlow,
@@ -108,7 +108,10 @@ function getSharedNodeProxy(store: ReturnType<typeof useVueFlowStore>, id: strin
   const proxy = new Proxy({} as CanvasNode, {
     get(_target, key) {
       const internal = currentInternal();
-      return internal ? Reflect.get(wrapCanvasNode(internal), key) : undefined;
+      if (!internal) return undefined;
+      const value = Reflect.get(wrapCanvasNode(internal), key);
+      // ACT: Vue Flow 2 把内部节点 markRaw，data 的原地修改默认不触发响应；节点组件依赖响应式更新模型、保存状态。
+      return key === "data" && value && typeof value === "object" ? reactive(value as Record<string, unknown>) : value;
     },
     set(_target, key, value) {
       const internal = currentInternal();

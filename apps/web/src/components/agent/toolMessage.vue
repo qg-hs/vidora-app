@@ -1,5 +1,5 @@
 <template>
-  <component v-if="renderer" :is="renderer" :tool="tool" :directory="directory" :toolSessionId="toolSessionId" @copy="emit('copy', $event)" />
+  <component v-if="renderer" :is="renderer" :tool="tool" :directory="directory" :toolSessionId="toolSessionId" @copy="copyToolContent" />
   <el-text v-if="rendererError" type="danger">工具界面加载失败，请停止后重试：{{ rendererError }}</el-text>
   <chat-reasoning v-model:collapsed="collapsed" class="messageReasoning toolCall" expandIconPlacement="left">
     <template #expandIcon><component :is="collapsed ? IconChevronRight : IconChevronDown" :size="14" aria-hidden="true" /></template>
@@ -74,6 +74,11 @@ const toolStatusLabels = { running: "调用中…", success: "已完成", error:
 const toolCodeOptions = { maxHeight: 240, lineNumbers: false };
 const args = computed(() => formatToolData(tool.args));
 const result = computed(() => formatToolData(tool.result));
+
+// ACT: renderer 未声明 copy 事件时，Vue 会把监听器透传成根元素的原生 copy 事件；忽略非文本事件，避免把 ClipboardEvent 当内容写入剪贴板。
+function copyToolContent(content: unknown) {
+  if (typeof content === "string") emit("copy", content);
+}
 
 function formatToolData(value: unknown) {
   if (value === undefined) return;
