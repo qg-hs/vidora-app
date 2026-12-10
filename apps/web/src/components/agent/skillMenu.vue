@@ -5,7 +5,7 @@
       <el-scrollbar maxHeight="min(320px, 50dvh)">
         <div :id="listId" class="skillList" role="listbox" aria-label="技能指令" :aria-busy="loading">
           <div v-if="loading || loadError || !filteredSkills.length" class="skillStatus" role="status">{{ loading ? "正在加载技能…" : loadError || (skills.length ? "没有匹配的技能" : "暂无可用技能") }}</div>
-          <button v-for="(skill, index) in filteredSkills" v-else :id="`${listId}-${index}`" :key="skill.name" class="skillItem" :class="{ active: index === activeIndex }" type="button" role="option" :aria-selected="index === activeIndex" @mouseenter="activeIndex = index" @mousedown.prevent @click="selectSkill(skill.name)">
+          <button v-for="(skill, index) in filteredSkills" v-else :id="`${listId}-${index}`" :key="skill.name" class="skillItem" :class="{ active: index === activeIndex }" type="button" role="option" :aria-selected="index === activeIndex" @mouseenter="activeIndex = index" @mousedown.prevent @click="selectSkill(skill)">
             <icon-book class="skillIcon" :size="18" aria-hidden="true" />
             <span class="skillContent">
               <span class="skillHeader">
@@ -26,19 +26,22 @@ import { computed, nextTick, ref, useId, watch } from "vue";
 import axios from "axios";
 import { IconBook } from "@tabler/icons-vue";
 import { ClickOutside as vClickOutside } from "element-plus";
+import type { AgentSkill } from "./types";
 
 const props = defineProps<{ directory?: string; active: boolean; disabled: boolean; query?: string; editor?: HTMLElement }>();
-const emit = defineEmits<{ select: [name: string]; dismiss: [] }>();
+const emit = defineEmits<{ select: [skill: AgentSkill]; dismiss: [] }>();
 const listId = useId();
 const buttonVisible = ref(false);
 const visible = computed(() => props.active && !props.disabled && (buttonVisible.value || props.query !== undefined));
-const skills = ref<{ name: string; displayName: string; description: string }[]>([]);
+const skills = ref<AgentSkill[]>([]);
+const skillsDirectory = ref<string>();
 const loading = ref(false);
 const loadError = ref("");
 const activeIndex = ref(0);
 const filteredSkills = computed(() => {
   const query = (props.query ?? "").toLowerCase();
-  return skills.value.filter(skill => `skill:${skill.name} ${skill.displayName} ${skill.description}`.toLowerCase().includes(query));
+  return skillsDirectory.value === props.directory
+    ? skills.value.filter(skill => `skill:${skill.name} ${skill.displayName} ${skill.description}`.toLowerCase().includes(query)) : [];
 });
 
 function closeMenu() {
@@ -46,9 +49,14 @@ function closeMenu() {
   emit("dismiss");
 }
 
-function selectSkill(name: string) {
-  emit("select", name);
+function selectSkill(skill: AgentSkill) {
+  if (loading.value || skillsDirectory.value !== props.directory) return;
+  emit("select", skill);
   closeMenu();
+}
+
+function getDisplayName(name: string) {
+  if (skillsDirectory.value === props.directory) return skills.value.find(skill => skill.name === name)?.displayName;
 }
 
 function handleKeydown(event: KeyboardEvent) {
@@ -62,7 +70,7 @@ function handleKeydown(event: KeyboardEvent) {
   if (loading.value || loadError.value || !filteredSkills.value.length) return;
   if (event.key === "ArrowUp" || event.key === "ArrowDown") {
     activeIndex.value = (activeIndex.value + (event.key === "ArrowDown" ? 1 : -1) + filteredSkills.value.length) % filteredSkills.value.length;
-  } else selectSkill(filteredSkills.value[activeIndex.value]!.name);
+  } else selectSkill(filteredSkills.value[activeIndex.value]!);
 }
 
 watch(filteredSkills, () => { activeIndex.value = 0; });
@@ -79,27 +87,29 @@ watch([visible, activeIndex, filteredSkills, loading, loadError], async () => {
   } else editor?.removeAttribute("aria-activedescendant");
 });
 
-watch(visible, async (open, _previous, onCleanup) => {
-  if (!open) return closeMenu();
+watch([visible, () => props.directory], async ([open, directory], _previous, onCleanup) => {
+  if (!open || !directory) return closeMenu();
   const controller = new AbortController();
   onCleanup(() => controller.abort());
   loading.value = true;
   loadError.value = "";
   try {
     const { data } = await axios.get("/api/agent/skills", {
-      params: { directory: props.directory }, signal: controller.signal,
+      params: { directory }, signal: controller.signal,
       headers: { "x-vidora-workspace": "1" },
     });
+    if (controller.signal.aborted || directory !== props.directory) return;
     if (data.code !== 200) throw new Error(data.message || "加载技能失败");
     skills.value = data.data;
+    skillsDirectory.value = directory;
   } catch (error) {
-    if (!axios.isCancel(error)) loadError.value = "加载技能失败，请重新打开重试";
+    if (!controller.signal.aborted && !axios.isCancel(error)) loadError.value = "加载技能失败，请重新打开重试";
   } finally {
     if (!controller.signal.aborted) loading.value = false;
   }
 });
 
-defineExpose({ handleKeydown });
+defineExpose({ getDisplayName, handleKeydown });
 </script>
 
 <style lang="scss" scoped>

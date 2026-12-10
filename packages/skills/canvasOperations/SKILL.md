@@ -1,19 +1,28 @@
 ---
 name: canvas-operations
-description: vidora 画布操作手册。使用画布工具创建、切换和重命名画布，添加、移动、重命名、连接和删除节点，自动整理整幅画布、调整视口，以及调用节点注册的函数。仅用于直接操作当前画布、调整节点或连线；需要创作、资产设计、分镜或视频提示词时改用对应制作技能。
+description: 通过 Vidora 画布工具读取和管理画布、编辑节点与连线、整理布局、调整视口和调用节点函数。用于直接操作画布，或落实已选制作流程的当前任务，不用于决定创作、资产设计、分镜或视频提示词方案。
 metadata:
   version: "1.0.1"
   displayName: 画布操作指南
   author: qg-hs
+  defaultPrompt: |-
+    请按下面的要求操作当前画布。先核对目标，只修改我指定的画布、节点或连线；完成后回读确认。不要顺手重排整张画布；需要删除已有内容或触发生成时，先说明影响并等我确认。
+
+    操作要求：
 ---
 
 # 画布操作指南
 
 ## 技能边界
 
-本技能只负责画布工具操作：读取、创建、整理、连线、调整视口和调用节点函数。所有制作流程的画布读写都必须按本技能的操作规则执行。创作判断、资产设计、分镜与视频提示词由对应技能负责；需要制作内容时读取当前制作技能的规则，未指定流程时用 `canvas-production` 的 PART A，本技能不另行编写创作规则，也不启动制作流程。
+纯画布操作不启动制作流程。制作任务沿用用户指定或宿主已选择的主制作 Skill；只在实际落画布、核对媒体引用或执行生成时读取 [媒体画布执行](references/videoProduction.md)。阶段、分镜图、素材样式与节点粒度由主制作 Skill 决定，不另选默认路线或叠加阶段表。
 
-通过已启用的“画布操作”工具控制当前运行中的画布。工具仅在存在画布上下文时可用；缺少工具时，请用户打开目标项目的画布并确认工具已启用，不通过编辑画布 JSON 绕过工具。
+缺少画布上下文或工具时，请用户打开目标项目的画布并确认工具已启用，不通过编辑画布 JSON 绕过工具。
+
+## 调用入口
+
+- **内置 Agent**：下文示例直接传业务参数，不包 `{ name, args }`；`nodeTools` 自身的参数才包含 `nodeId/name/args`。
+- **外部 MCP**：先调用 `getAppState({})` 查实际页面；画布操作按公布 schema 传 `{ target, args }`。写入时用 `target.connectionId` 指定页面、`target.canvasId` 校验当前画布（尚无画布时省略），这不是并发写入锁。创建、切换或改名后按实际回执更新目标；用户手动切换时停止并重新核对。节点函数仍用 `getNodeTools` 查询。
 
 ## 操作流程
 
@@ -22,39 +31,21 @@ metadata:
 3. 用 `getCanvasNodes` 按需读取目标字段，`getCanvasEdges` 查询局部连接；需要调整节点内容时，用 `getNodeTools` 读取该节点函数的描述和完整 `parameters`，通过 `nodeTools` 调用。
 4. 完成结构调整后，按需调用 `fitCanvas` 展示结果，再用 `getCanvasNodes` / `getCanvasEdges` 只核对受影响节点、名称与连接。`arrangeCanvas` 已自动适配视口，不必重复调用 `fitCanvas`。只报告工具实际完成的操作。
 
-故事或视频制作先读取 [制作阶段与确认](references/videoProduction.md#0-逐阶段协作)。默认只落实当前已确认阶段；先逐步收集信息，再展示阶段成果并询问调整，等用户明确继续。不因用户说“做一个短片”就一次创建全部分镜与生成节点，也不把提问失败、跳过或沉默当作确认。
-
-默认从本次完整剧本生成角色、场景、道具资产，再拆为多镜头片段；一片段对应一份视频提示词和一个视频节点，资产直接用于多参生成。资产图与视频提示词应按[视频制作与画布映射](references/videoProduction.md#0-逐阶段协作)中的跨技能入口读取实际制作规则；角色面部特写与正侧背完整三视图不能省成通用单张剧情图。
-
-以下写法表示“工具名（参数对象）”。直接调用对应工具，不额外包一层 `{ name, args }`；只有 `nodeTools` 自身含有 `name` 和 `args` 参数。
-
 ## 读取画布
 
 五个读取工具都支持可选 `canvasId`，用于确认当前激活画布，不能用它读取未激活的画布。每次响应最多 64 KiB，不提供全图快照：
 
 | 工具 | 参数与返回 |
 | --- | --- |
-| `getCanvas` | 默认返回 `id`、节点数、连线数、选中数量和 `viewport`。`include: ["canvases"]` 查询 `{ id, name }` 画布列表，`include: ["nodeTypes"]` 查询 `availableNodeTypes` 的 `{ type, label }`；两类列表共用分页，`limit` 默认 30、最多 100。 |
-| `findCanvasNodes` | 按 `query`（ID 或完整名称）、`types`（最多 20 类）、`selectedOnly` 筛选；省略筛选时分页列举。返回 `nodes` 摘要，名称预览最多 512 字符；`limit` 默认 30、最多 100。 |
-| `getCanvasNodes` | `nodeIds` 每次 1–20 个、不允许重复；`fields` 默认 `label/type/position`，还可选 `ports/data/outputs`。`dataKeys` 限定需要的 data 自身属性，最多 20 个；返回 `nodes` 投影。 |
-| `getCanvasEdges` | `nodeIds` 可选、最多 20 个；`direction` 取 `incoming/outgoing/both`，默认 `both`，省略 ID 才分页遍历全部边。返回 `edges`；`limit` 默认 100、最多 200。 |
-| `getNodeTools` | `nodeIds` 每次 1–20 个、不允许重复，`names` 可筛选最多 20 个完整函数名。返回 `nodeTools`（含 `nodeId/name/description/parameters`）；`limit` 默认 20、最多 50。schema 不截断，单项过大则明确报错。 |
+| `getCanvas` | 默认返回 `id`、计数和 `viewport`；按需用 `include` 查询 `canvases` 或 `availableNodeTypes`（传 `nodeTypes`），共用分页。 |
+| `findCanvasNodes` | `query` 按 ID、名称做不区分大小写的子串匹配；还可用 `types`、`selectedOnly`。例如 `G51` 也可能命中 `G510`，写入前核对完整名称和 ID，歧义未解不操作。 |
+| `getCanvasNodes` | 传不重复的 `nodeIds`；`fields` 默认 `label/type/position`，可选 `ports/data/outputs`。`dataKeys` 只筛选 `data` 自身属性；未请求的字段不代表没有值。 |
+| `getCanvasEdges` | 用 `nodeIds` 和 `direction: "incoming"/"outgoing"/"both"` 查询局部边；省略 `nodeIds` 才查全部边。局部结果同样要分页。 |
+| `getNodeTools` | 传不重复的 `nodeIds`，可用 `names` 筛选。返回 `nodeId/name/description/parameters`；schema 不截断，单项超限会报错。 |
 
-分页检查 `hasMore` / `nextCursor`，保留全部原查询参数，仅替换 `cursor`；节点筛选和连线查询每次最多扫描 2000 项，即使当前 `nodes` / `edges` 为空，`hasMore: true` 也表示尚未扫描完。`totalNodes` / `totalEdges` 是整张画布的总量，不是筛选命中数。游标不自行解析或构造，失效后重新查询。`selectedOnly` 按各页读取当时的选择状态筛选，用户编辑可能改变查询结果，不把分页当成冻结快照。
+**分页**：即使返回空页，`hasMore: true` 也要继续，保留原查询参数，仅替换为返回的 `nextCursor`；总数不是命中数。分页不是冻结快照。游标失效时从头查询，按已处理 ID 核对，不重复写入；全图任务只保留当前批次和累计摘要。
 
-单节点内部也可能很大。`getCanvasNodes` 用 `path` 选择投影内的子路径，例如 `path: ["data", "promptModel"]` 或 `["outputs", "text", "value"]`，返回该路径的 `value`；首段只能是六种投影字段，`ports` 对应节点的 `data.handles`。数组和对象用 `valueOffset` / `valueLimit` 分页，默认 0 / 30、最多 100 项；字符串用 `textOffset` / `textLimit` 分段，默认 0 / 1000、最多 4000 字符。`valueOffset` 或 `textOffset` 大于 0 时必须提供 `path`，避免所有投影字段一起错位。路径只访问自身属性，不能读取继承属性。
-
-`path` 最多 64 层，每段最多 256 字符（允许 JSON 对象的空键），整个路径的 JSON UTF-8 长度最多 2048 字节。达到路径深度或字节边界时返回 `pathDepthLimit` / `pathBytesLimit`，不得将该标记误认成已读完整内容；超长键用 `keyTooLong` 标记，并提供 `nextOffset` 以继续读取后续字段。
-
-顶层 `hasMore/nextCursor` 表示还有节点未返回，保持原参数继续节点分页；每个节点的 `truncated` 表示该节点的值未读全。处理任一截断项时仅查询所属节点，使用该项路径及偏移，不携带原 `cursor`；具体规则：
-
-- `text`：用该项 `path` 和 `nextOffset` 作为 `textOffset` 续读；`entries`：用该项 `path` 和 `nextOffset` 作为 `valueOffset` 续读。没有 `nextOffset` 表示该路径已到末尾，标记仍可能存在，因为本次只返回了后半段。
-- `depth/budget`：以该项 `path` 发起新的详情查询，缩小读取范围；重新读取路径时不携带原查询的 `cursor`。
-- `pathDepthLimit/pathBytesLimit/keyTooLong/circular` 表示无法完整展开。`keyTooLong` 可按返回的 `nextOffset` 跳过该键继续读取后续字段，但被跳过的值仍未取得；不反复重试硬限制或把它当完整内容。
-
-节点内容先读取所需字段，发现截断后再沿路径补齐，不扩大为整图读取。已有文本文件路径用工作区工具 `read({ path })` 读取；核对全文时必须包含已读片段和续读片段。
-
-全局任务逐页处理并记录进度，只在上下文保留当前批次、累计摘要和游标；不要累计全部详情。对全图做增删操作可能使遍历游标失效，重新查询并根据已处理 ID 或结果核对，避免重复执行。节点新增、删除或画布切换后，用 `getNodeTools` 重新发现相关函数。
+**节点值截断时**：`truncated` 与顶层分页无关。用单个节点 ID 和标记中的 `path` 发起新查询，不带旧 `cursor`。`text` / `entries` 分别将 `nextOffset` 用作 `textOffset` / `valueOffset`，无偏移则该路径已到末尾；`depth` / `budget` 按路径缩小范围；`pathDepthLimit` / `pathBytesLimit` / `keyTooLong` / `circular` 不视为已读完整（`keyTooLong` 可按回执偏移跳过该键）。长文本可直接读 `path: ["data", "prompt"]` 或实际正文路径，核对时合并所有片段；已知工作区文件路径则用实际文件读取工具。
 
 ## 画布管理
 
@@ -66,7 +57,7 @@ metadata:
 
 名称去除首尾空白后为 1–120 个字符，不带 `.json` 扩展名，须为合法文件名；不能包含路径分隔符、文件名非法字符、控制字符，不能以点结尾或使用系统保留名。同名文件不会被覆盖。
 
-画布 ID 与文件路径关联。重命名非激活画布不会切换过去，回执仍是激活画布概览；用 `getCanvas({ include: ["canvases"] })` 重新查目标的新 ID。创建或切换后，本轮后续调用作用于新的激活画布。
+画布 ID 与文件路径关联。重命名非激活画布不会切换过去，回执仍是激活画布概览；用 `getCanvas({ include: ["canvases"] })` 重新查目标的新 ID。创建或切换后，本轮后续调用作用于新的激活画布。`addCanvas` 只在工作区根目录创建；`renameCanvas` 不能跨目录移动。需归档时请用户用画布菜单移动，再查询新 ID，不用通用文件改名绕过画布保存。
 
 ## 节点与连线
 
@@ -86,10 +77,10 @@ metadata:
 
 ### 参数约束
 
-- `position` 使用画布坐标，不是屏幕像素坐标；`x`、`y` 必须是有限数字。开启网格吸附时，新增和移动的位置会按网格取整，以返回的 `node.position` 为准。
+- `position` 不是屏幕像素坐标：顶层节点用画布坐标，分组子节点用父组局部坐标。`getCanvasNodes` 不返回 `parentId`；无法确认分组或所需局部坐标时，不用全局坐标移动子节点。网格吸附时以回执位置为准。
 - 节点 `label` 去除首尾空白后为 1–200 个字符。
 - `addNode` 只接受当前 `availableNodeTypes` 中的类型，不接受任意 `data` 或自定义节点 ID。需要填写内容或设置节点参数时使用已注册的节点函数。
-- 上述移动、重命名、删除、连接操作每批 1–64 项，单项也使用数组参数。任一项校验失败则整批不执行；执行期间的异常不代表已产生的副作用自动回滚，恢复前仍需回读。
+- 移动、重命名、删除、连接每批 1–64 项。任一项前置校验失败则不执行；执行期间报错不保证回滚。
 - 工具顶层参数采用严格对象校验，不传未声明字段。`nodeTools.args` 还要满足具体节点函数的参数定义。
 - 节点 ID、画布 ID、边 ID 是不同的标识，不用显示名称代替它们。
 
@@ -100,31 +91,28 @@ metadata:
 - 只能从 `type: "source"` 的输出端口连接到 `type: "target"` 的输入端口。
 - 使用实际端口 ID，不根据“图片输入”等提示文字猜测。不同节点可有同名端口，必须同时确认所属节点。
 - 工具沿用画布和目标节点的连接校验；类型匹配不保证一定可连，目标节点可能有额外规则。连接被拒绝时检查最新端口和函数说明，不修改 JSON 强行接线。
-- 剧本和分镜文本用于规划，不直接作为图片或视频生成节点的输入。先确认角色、场景等资产，再把当前片段的全部镜头转写成一份专用视频提示词；连线只承载本次真正使用的素材。
-- 接好媒体后核对目标的实际引用顺序，再用 `node:setPrompt` 写入 `{{ref N}}`、素材名称和用途。连线成功不等于提示词已绑定素材，详细编号与配置核对见 [制作转换第 3–4 节](references/videoProduction.md)。
-- 节点或连线禁止连接、选择、移动、删除时遵守返回错误。删除有子节点的节点须先删除子节点或将其纳入同一删除批次；若涉及用户未要求删除的内容，先明确范围，不自动扩大删除操作。
+- 连线只承载下游真实使用的内容，不表达制作顺序。需要媒体引用时，先按[媒体画布执行](references/videoProduction.md)核对输入顺序与实际模型、模式的绑定能力；`{{ref N}}` 不是供应商支持的保证。
+
+### 删除前后
+
+删除前核对目标、关联边、子节点与运行任务，记录可用的任务 ID。删除有子节点的节点，必须先删子节点或将其纳入同一批；无法确认成员时不猜。删除前会执行节点删除钩子，生成节点可能停止本地等待或请求上游取消，不保证撤单或退费。涉及未授权的子节点或任务取消时，先说明影响并取得确认。
+
+执行中报错或超时，前面节点的钩子可能已生效，即使节点仍在也不代表任务未被取消。分别核对画布结构和任务状态；节点已不在或仅有本地取消状态时，按任务 ID 查可用的任务记录，查不到就标为未知，不当作供应商已取消。
 
 ## 调用节点函数
 
 使用 `nodeTools({ nodeId, name, args })`：
 
-- `nodeId` 与 `name` 必须来自同一项函数清单；`name` 保留完整 `node:` 前缀。
-- 按该项 `parameters` 的 JSON Schema 构造 `args`，遵守必填字段、枚举与数据结构；无参数函数可省略 `args` 或传 `{}`。
-- `args` 只包含业务字段，不要复制 `nodeId`、`name`、`description`、`parameters` 等外层字段，也不要把 `args` 再嵌套一层。
-- 不假定所有节点都有同一组函数，例如设置提示词、导入素材、生成媒体等能力必须以该节点实际注册内容为准。
-- 导入工作区已有图片：图片素材节点用 `node:setImage({ path, mimeType })`；图片生成节点可用 `node:setImage({ path, mimeType })` 设置输出，或用 `node:setReference({ path, mimeType, label? })` 自动创建并连接图片素材节点作为参考图。不要假设图片生成节点一定有 `setImage`，先查 `getNodeTools`。
-- `getAppState` 的 `connections[].state.tools` 为空是正常的，节点函数不在初始状态中；对目标节点用 `getNodeTools({ nodeIds })` 查询。
-- 需要核对或修改生成配置时，若清单提供 `node:getConfig`，通过它读取当前配置和可用模型能力。沿用用户明确指定或已确认且仍适用的模型；未指定时先问用户本次想用什么模型，可列出实际可用的选项，不按供应商或节点默认值代选。已选模型不支持本次需求时，说明冲突并请用户确认替代方案。使用可用的 `askUser`，没有该工具时用文字提问。
-- 已确认的配置通过 `node:setConfig` 按实际参数说明修改并回读；配置修改不触发生成。媒体生成前展示实际模型、对象与数量、规格、提示词、参考及费用，等待用户明确批准算力消耗方案；报价未知就说明未知。单张、小样、追加、重生成和可能收费的重试都受授权范围约束，具体批次可一次确认。未确认模型或生成方案时不触发生成。
-- 内置图片、视频、音频生成节点的 `node:generateImage` / `node:generateVideo` / `node:generateAudio` 返回 `{ status: "generating" }` 只表示启动或恢复。通过 `nodeTools({ nodeId, name: "node:getGenerationStatus", args: {} })` 查询当前状态、实际输出与可用的任务信息；不要重复调用生成函数来等待结果。
-- 返回值由节点函数决定；无返回值时为 `null`。五个画布读取工具的 64 KiB 上限不适用于 `nodeTools` 业务函数执行结果。执行成功不自动代表媒体生成成功，须检查返回内容及最新节点状态。
-- 新建节点后可立即用返回的节点 ID 查询 `getNodeTools` 并调用，不必结束当前轮对话。
+- 对实际节点查询 `getNodeTools`，新增节点后本轮即可查询。使用同一清单项的 `nodeId` 和完整 `node:` 函数名，按 `parameters` 构造 `args`。只传业务字段，不复制外层字段；无参可省略或传 `{}`。
+- 函数未出现时，先核对分页、节点是否已就绪及节点工具权限。权限不足时说明限制，不自动改权限或换入口绕过。操作结果由节点函数决定；五个只读工具的 64 KiB 上限不适用于 `nodeTools`。
+
+### 触发媒体生成
+
+1. 用已发现的 `node:getConfig` 查配置和候选；沿用用户已确认且仍适用的模型，未选则先问，不用界面默认值代选。通过实际的 `node:setConfig` 修改后回读，不把改配置或改提示词视为授权生成。
+2. 展示实际节点、模型和规格、完整提示词、真实参考及顺序、对象数量与执行次数、预计算力消耗（不明则说明），取得明确批准。具体批次可一次确认；未覆盖的追加、重生成或可能收费的重试重新确认。长方案先完整展示或提供可审阅的版本，确认卡只放批次摘要；跳过、取消或提问失败均不算批准。
+3. **用户回复后、提交前重新比对**目标画布与节点、提示词、当前模型/模式/规格（含声音）、参考路径与顺序、数量和次数。生成函数按调用时状态执行；有变化只重新确认受影响部分。记录原输出，按授权提交后用已发现的 `node:getGenerationStatus` 核对任务和新输出。回执 `generating` 只表示本地启动或恢复，不证明供应商接单；不要重复调用生成函数来等待。
 
 ## 常见任务
-
-### 把创作方案转成可执行画布
-
-剧本、小说或创意制作任务需要把分镜、素材和提示词落实为节点时，读取 [视频制作的画布转换](references/videoProduction.md)。其中说明哪些内容放进文本节点、如何复用媒体和连接真实依赖，以及后台生成的完成核对。通用参数仍以本手册和当前工具返回的说明为准。
 
 ### 新建画布并添加节点
 
@@ -136,15 +124,7 @@ metadata:
 
 ### 导入已有图片作为参考
 
-确认文件在当前工作区内且可读取。对图片生成节点调用 `getNodeTools({ "nodeIds": ["目标ID"], "names": ["node:setReference"] })`，再调用 `nodeTools({ "nodeId": "目标ID", "name": "node:setReference", "args": { "path": "assets/图片.png", "mimeType": "image/png" } })`；它会创建并连接一个图片素材节点。只需展示图片时，新建 `remote-imageNode` 后调用 `node:setImage`。完成后用 `getCanvasEdges` 和 `getCanvasNodes` 核对参考顺序，再写入 `{{ref N}}`。
-
-### 查找并读取指定片段
-
-例如用户指定 G51，先调用 `findCanvasNodes({ "query": "G51", "limit": 20 })`，按分页结果确认目标。以下 `目标ID` 须替换成返回的实际 ID：
-
-- 核对提示词与输出：`getCanvasNodes({ "nodeIds": ["目标ID"], "fields": ["label", "data", "outputs"], "dataKeys": ["prompt", "referenceOrder"] })`。默认字段不含 `ports/data/outputs`，不能把未请求的字段当作空值。
-- 读取长提示词：`getCanvasNodes({ "nodeIds": ["目标ID"], "path": ["data", "prompt"], "textLimit": 4000 })`；后续使用返回的 `nextOffset`，不自行按请求长度推算。
-- 查询目标入边：`getCanvasEdges({ "nodeIds": ["目标ID"], "direction": "incoming", "limit": 100 })`；查询可调用函数：`getNodeTools({ "nodeIds": ["目标ID"], "limit": 20 })`。
+优先连接可复用的素材节点。没有可复用节点时，确认图片在工作区内且可读取，再查询目标实际支持的函数：单张用 `node:setReference({ path, mimeType, label? })`，1–20 张用 `node:setReferences({ references: [{ path, mimeType, label? }] })`。两者会新建并连接素材节点，批量按数组顺序加入，不启动生成。只需展示图片或明确设置节点输出时，使用实际提供的 `node:setImage`。导入后按媒体参考规则回读顺序。
 
 ### 批量整理节点
 
@@ -156,7 +136,7 @@ metadata:
 
 ## 失败后的处理
 
-- 节点类型未启用、端口不存在、函数未注册：分别用 `getCanvas({ include: ["nodeTypes"] })`、`getCanvasNodes`、`getNodeTools` 查询最新状态并调整操作，不要猜测替代函数。
+- 节点类型未启用或端口变化时回读最新状态；函数缺失先查分页、初始化和权限，不猜测替代函数。
 - 画布已关闭、用户手动切换项目或画布、本轮上下文失效：停止沿用旧 ID，请用户在目标画布重新发送请求。
 - 超时、取消或保存失败不等于操作已回滚。上下文仍有效时先读取最新画布状态，确认是否已创建节点、连线或画布，再决定是否重试，避免重复创建或重复触发生成。
 - 工具会等待需要保存的操作完成保存；不要另外直接写画布 JSON。当前工具不提供删除画布、任意写入节点数据或任意设置视口参数的通用接口。

@@ -13,7 +13,7 @@
 
 先完整看一遍，不暂停列小问题。先回答：这场戏是否讲清、情绪是否抵达、观众是否知道该看谁、空间是否可信、摄影语言是否支持而非遮蔽主戏、最好的一刻在哪里。第二遍再按时间码记录问题。
 
-记录问题时同时关联镜头/Take ID、提示词版本和实际可用区间。审片结束后把总导演的过/保/修/废裁决写入 `assets/take-prompt-log-template.csv`，连续性差异写入 `assets/continuity-ledger-template.csv`。
+记录问题时同时关联镜头/Take ID、提示词版本和实际可用区间。需要保存时，把总导演的过/保/修/废裁决和连续性差异记入工作区对应记录；`assets/take-prompt-log-template.csv` 和 `assets/continuity-ledger-template.csv` 只供复用字段。
 
 始终先给总判断：通过 / 有条件通过 / 需局部返工 / 需重新设计。不要从车牌、皮肤纹理或小穿帮开始堆意见。
 

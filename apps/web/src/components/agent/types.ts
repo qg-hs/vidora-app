@@ -2,6 +2,8 @@ import type { AgentToolCall, AgentStats, AgentContext, AgentSubAgent, AgentMenti
 
 export type AgentAttachment = { name: string; path: string; mimeType: string; file?: File };
 
+export type AgentSkill = { name: string; displayName: string; description: string; defaultPrompt?: string };
+
 export type AgentMessagePart =
   | { id: string; type: "text"; content: string }
   | { id: string; type: "thinking"; content: string; collapsed?: boolean; duration?: number }

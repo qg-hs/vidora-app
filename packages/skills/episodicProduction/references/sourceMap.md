@@ -69,8 +69,8 @@
 | [visualStyles](knowledge/visualStyles.md) | 11 种画风的形态、配色、光影、材质、构图、情绪表达及视频表现 | 每个 `vidoraData/skills/art_skills/{风格}/prefix.md`、`driector_skills/` 中 3 份视觉技法、`art_prompt/art_storyboard_video.md` |
 | [assetDesign](knowledge/assetDesign.md) | 角色/场景/道具的结构化设计与提示词、参考身份保持、基础/衍生差异和验收 | 11 种风格的 `art_prompt/art_character.md`、`art_scene.md`、`art_prop.md` 及各自 `_derivative.md`，结合对应 prefix |
 | [shotCraft](knowledge/shotCraft.md) | 叙事镜头语法、空间/视轴/动作连续、拆并镜、对白计时、转场和具体审阅 | `vidoraData/skills/production_skills/storyboard_table_techniques.md`、导演/表/面板执行技能与 `production_agent_supervision.md` |
-| [imagePromptCraft](knowledge/imagePromptCraft.md) | 景别词库、首帧语义、站位/朝向/反射面、参考绑定、Seedream 与 Nanobanana 提示词模板 | `vidoraData/skills/production_skills/storyboard_prompt_techniques.md`、`production_execution_storyboard_panel.md`，结合所选视觉技法 |
-| [videoPromptCraft](knowledge/videoPromptCraft.md) | 首帧、首尾帧、多参模式的动态/镜头/声音/引用结构与模型模板 | `data/modelPrompt/video/` 下通用首尾帧、通用多参、Wan 2.6、Seedance 2 四份文档，结合所选风格 `art_storyboard_video.md` |
+| [imagePromptCraft](knowledge/imagePromptCraft.md) | 景别、首帧、站位/朝向/反射、实际参考与通用单帧骨架 | `vidoraData/skills/production_skills/storyboard_prompt_techniques.md`、`production_execution_storyboard_panel.md`，结合所选视觉技法 |
+| [videoPromptCraft](knowledge/videoPromptCraft.md) | 首帧、首尾帧、多参模式可共用的镜头、动作、声音与引用骨架 | `data/modelPrompt/video/` 的旧资料及所选风格 `art_storyboard_video.md`，不沿用型号分支 |
 
 实际加载链路也已核对：
 
@@ -90,7 +90,7 @@
 - **统一画布是新的存储映射。** 旧版的 planData、SQLite、剧本文本XML与结构化分镜面板写入改为剧本/资产/每集制作画布。分镜面板XML仅为冲突残留，不宣称它本身可可靠落库；不保留旧调用协议，也不要求当前环境存在同名 subagent。
 - **以执行职责消解旧版冲突。** 导演只做分场等规划；衍生分析读取剧本与资产，不强制依赖已被导演执行技能移除的“衍生预划”。分镜以新执行技能的“场→片段→七列表”为准，面板中残留的“组”映射为片段，不额外补造独立朝向列。
 - **真实引用优先。** 旧版制作链不处理缺失基础资产；此技能有独立基础资产步骤，可回到资产画布补齐并确认，不编造资产 ID，也不在单集暗建另一套资产库。
-- **保留 v1.1.8 的 15 秒片段规划口径与默认估时。** 默认沿用执行层4字/秒、审核层停顿与首尾余量；通用技法3/2字/秒作为已确认表演的选项，不静默改变镜长和片段数量。同时服从实际模型更短的上限，不兼容或改变口径时重新确认。语速等数值只作为估计，不是运行能力承诺。
+- **旧版时长只用于明确复刻。** v1.1.8 的 15 秒规划及历史语速可供老项目对照，不作为新项目默认上限。保留已确认镜长与片段数，按当前可选时长与动作、对白容量复核，冲突时再确认。
 - **内容先于商业模板。** 只准竖屏、固定付费节奏、金手指密度等旧商业短剧偏好不强制套用；保留用户已确认的类型、画幅、故事与改编边界。原始屏幕文字不擅自改成新增配音，必要过渡提案先确认。
 - **保留知识，移除失效的执行控制。** 旧文档“不得加载技能/不得再次读取”的指令，与实际注入的技法库和当前分阶段读取机制有冲突，不继承这些运行时限制。镜头技法中的朝向、视轴等知识映射进七列表的画面描述与运镜，不因旧列被删就连专业内容一起删掉。
 - **按类型解释节奏。** 快节奏单线和商业卡点保留为适用项目的方法；青春的双线/碎片、史诗的群像、家庭的日常、仙侠的诗化留白也保留。数字是旧版经验口径，不替代实际对白、动作时长及用户已确认节奏。
@@ -98,7 +98,7 @@
 - **共同资产模板与风格差异分开。** 角色四视图是本技能的统一识别资料方案；旧 `3D_guofeng_cyber/art_character.md` 实际是面部超特写模板，不宣称每种旧画风都已有同一四视图。角色的肤色/身高、现代/古代元素按用户已确认身份与世界观，不能被某个 prefix 的例子覆盖。
 - **保留国风赛博的场景四方向资料。** 该风格的 `art_prompt/art_scene.md:95–117,150–151` 与 `art_scene_derivative.md:124–129,173–174` 要求同中心点前/右/后/左的 2×2 设定，基础与衍生都适用；其余 10 种画风为单场景图。实际比例服从当前模型，衍生沿用父图视点高度，不把旧衍生文档固定 1.6 米覆盖高空父图；四格仅用于资产资料，不是分镜布局。
 - **提示词模板不等于工具协议。** 图像英文 JSON、视频旧式引用标记属于历史内容模板，转换为当前节点提示词和真实媒体引用；不把模板字段当节点配置，不把旧图片张数、视频时长或“不支持某动作”的假设当作当前模型事实。
-- **模型由真实能力决定。** 旧视频提示词有模型绑定、Wan、Seedance、通用首尾帧和多参分支，并非强制 Seedance；不套入当前其他 workflow 的默认模型。
+- **模型由真实能力决定。** 旧路由按型号和模式匹配文件仅作迁移记录；当前用通用语义骨架，再按实际输入和格式能力适配。
 - **不虚构成片能力。** 旧 README 提及拼接导出，但已核对制作路由不足以证明有对应通用接口；当前只通过实际可用工具合成，或如实交付有序片段及清单。
 
 ## 当前执行契约来源

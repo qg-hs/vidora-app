@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { stream } from "hono/streaming";
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import { readFile } from "@vidora/file";
+import { join, relative } from "node:path";
 import { z } from "zod";
 import { safeStringify, type CanvasInfo } from "@vidora/tools-scaffold/runtime";
 import type { AgentEvent, AgentSessionStatus } from "@/agent/runtime/types";
@@ -182,20 +183,30 @@ agent.patch("/rename", async c => {
   return c.json(success(await u.agent.renameAgentSession(cwd, path, name.trim())));
 });
 
+const skillDefaultPromptSchema = z.string().max(2000).transform(value => value.replace(/\r\n?/g, "\n").trim())
+  .refine(value => !!value && !/^\/skill:/i.test(value) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value));
+
 agent.get("/skills", async c => {
   const parsed = z.object({ directory: z.string().min(1).max(4096) }).safeParse(c.req.query());
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const cwd = await u.workspace.resolveWorkspace(toHttpRequest(c), parsed.data.directory);
   const { skills } = u.agent.loadAgentSkills(cwd);
+  const workspaceSkills = join(cwd, "skill");
+  const globalSkills = u.skillFile.directory();
   const items = await Promise.all(skills.map(async ({ name, description, filePath }) => {
     const { frontmatter } = parseFrontmatter(await readFile(filePath, "utf8"));
     const metadata = frontmatter.metadata && typeof frontmatter.metadata === "object" && !Array.isArray(frontmatter.metadata)
       ? frontmatter.metadata as Record<string, unknown> : {};
-    return {
+    const item = {
       name,
       displayName: typeof metadata.displayName === "string" && metadata.displayName.trim() ? metadata.displayName : name,
       description,
     };
+    const template = skillDefaultPromptSchema.safeParse(metadata.defaultPrompt);
+    if (!template.success) return item;
+    const root = u.workspaceFile.isWithin(workspaceSkills, filePath) ? workspaceSkills : globalSkills;
+    if (!u.workspaceFile.isWithin(root, filePath) || !await u.workspaceFile.resolveWorkspacePath(root, relative(root, filePath)).catch(() => undefined)) return item;
+    return { ...item, defaultPrompt: template.data };
   }));
   c.header("Cache-Control", "no-store");
   return c.json(success(items));

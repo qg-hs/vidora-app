@@ -1,39 +1,12 @@
 # 画布执行
 
-> 本文件负责查询画布和真实模型能力、执行参数与引用，不负责重写提示词。允许定稿前只读查询可用能力；正式视频提示词由主 `SKILL.md` 的 PART A 按所选模型规划，执行层不另套分段、格式或连续性规则。
+> 本文件只负责把本流程的定稿与素材落实到画布。定稿前可只读查可用能力；视频提示词使用 [A9 通用结构](partAPromptFormats.md)，执行层按实际能力转换输入，不另套分段、格式或连续性规则。
 
-只用本轮实际提供的工具操作当前 vidora 画布。下面是当前合约；实时 `parameters` 是调用依据，宿主文档中的旧例不覆盖它。制作流程见入口，版本和结果记录见[状态与交付](stateAndDelivery.md)。
+真实操作前按宿主技能路由读取 `canvas-operations` 的 `SKILL.md`；核对媒体映射时按该入口读取其媒体参考。工具发现、分页截断、批次限制、异常与权限以该操作手册和当前工具 schema 为准，缺能力不修改画布 JSON 或改走其他入口绕过。版本和结果记录见[状态与交付](stateAndDelivery.md)。
 
 ## 发现与绑定
 
-`getCanvas({})` 只返回激活画布概览；需要类型或画布列表时传 `include: ["nodeTypes"]` 或 `["canvases"]`。用 `findCanvasNodes` 按名称、类型或选择状态定位目标；已知节点 ID 时直接用 `getCanvasNodes` 读取必要字段，`getCanvasEdges` 读取局部连接，`getNodeTools` 发现函数与完整 schema。节点类型可能带运行时前缀，不硬编码。
-
-五个画布读取工具受条数和 64 KiB 体积限制，按 `hasMore` / `nextCursor` 继续分页；节点和连线每页最多扫描 2000 项，空结果但 `hasMore: true` 仍需继续。`totalNodes/totalEdges` 是画布总量而非命中数；`selectedOnly` 现场筛选，不是冻结快照。保持原查询参数，仅替换游标；游标失效重新查询。全图任务分批处理，上下文仅保留当前批次、摘要和游标。`getCanvasNodes` 默认只读 `label/type/position`，端口、正文和输出须显式选择 `ports/data/outputs`；`dataKeys` 仅在选择 `data` 时筛选字段。详情和函数查询的 `nodeIds` 每批最多 20 个，须先去重；移动、重命名、删除和连接每批最多 64 项。
-
-顶层 `nextCursor` 仅用于保持原参数继续节点分页。处理节点任一 `truncated` 时，仅查询所属节点，使用该项路径及偏移，不携带原 `cursor`：`text` 用该项 `path` 和 `nextOffset` 作为 `textOffset` 续读；`entries` 改用 `valueOffset`，没有 `nextOffset` 表示该路径已到末尾。`depth/budget` 沿该项 `path` 缩小范围重新查询，不携带旧 `cursor`；对象/数组的 `valueLimit` 最多 100，字符串的 `textLimit` 最多 4000，正偏移必须指定 `path`。路径最多 64 层和 2048 JSON UTF-8 字节，每段最多 256 字符；`pathDepthLimit/pathBytesLimit/circular` 不可靠重复请求补齐，`keyTooLong` 可用返回的 `nextOffset` 作为 `valueOffset` 跳过该键继续，但被跳过的值仍未读取。不把截断内容当完整证据。
-
 默认复用当前项目和目标画布。有既有台账时核对绑定；用户已明确切换目标则按其授权操作，含糊的“继续”遇到不同绑定先澄清。新建、切换、重命名成功后使用返回的绑定，不沿用旧 ID。
-
-| 工具 | 当前参数形状 |
-|---|---|
-| `getCanvas` | `{include?:["canvases","nodeTypes"],cursor?,limit?,canvasId?}` |
-| `findCanvasNodes` | `{query?,types?,selectedOnly?,cursor?,limit?,canvasId?}` |
-| `getCanvasNodes` | `{nodeIds:[...],fields?:["label","type","position","ports","data","outputs"],dataKeys?,path?,valueOffset?,valueLimit?,textOffset?,textLimit?,cursor?,canvasId?}` |
-| `getCanvasEdges` | `{nodeIds?:[...],direction?:"incoming"/"outgoing"/"both",cursor?,limit?,canvasId?}` |
-| `getNodeTools` | `{nodeIds:[...],names?,cursor?,limit?,canvasId?}` |
-| `addNode` | `{type, position:{x,y}, label?}` |
-| `nodeTools` | `{nodeId, name:"node:函数名", args:{...}}` |
-| `connectNodes` | `{connections:[{source,sourceHandle,target,targetHandle}]}` |
-| `moveNodes` | `{moves:[{nodeId,position:{x,y}}]}` |
-| `renameNodes` | `{renames:[{nodeId,label}]}` |
-| `deleteNodes` / `deleteEdges` | `{nodeIds:[...]}` / `{edgeIds:[...]}` |
-| `addCanvas` / `switchCanvas` | `{name?}` / `{canvasId}` |
-| `renameCanvas` | `{canvasId?,name}` |
-| `fitCanvas` / `arrangeCanvas` | `{nodeIds?}` / `{}` |
-
-批量修改按实际数量限制拆批。`addNode` 不接受任意 `data`、指定 ID 或正文；用返回的 `node.id` 查询 `getNodeTools`，再按完整 schema 用 `nodeTools` 填内容，新增回执不包含函数清单。不要调用旧版单数移动/重命名工具，不直接写画布 JSON。
-
-结构操作的 ID 回执可能缩略为最多 100 项：`arrangeCanvas` 另给 `arrangedCount`，`fitCanvas` 给 `nodeCount`，`deleteNodes` 给 `removedEdgeCount`。`truncated` 只影响返回 ID 列表，不表示只完成预览部分，不为获取完整回执重复操作；改用只读工具核对。`nodeTools` 返回具体业务函数的结果，不受上述五个读取工具的 64 KiB 上限约束。
 
 按现有布局从左到右放内容、资产、片段，同阶段纵向排列，避免覆盖用户节点。用 `fitCanvas` 展示本轮成果；`arrangeCanvas` 会整理全部顶层节点，只在整幅整理属于用户范围时调用。当前没有分组工具，不伪造分组接口。
 
@@ -51,15 +24,9 @@
 
 生成节点 `prompt` 是本次唯一执行提示词入口，通过 `node:setPrompt({prompt})` 写入。完整剧本和分镜文本节点保留内容依据，不再用 STRING 连线重复挂到生成节点；当前实现会把相连文本全文追加到 prompt。现有无关 STRING 引用在已授权编辑范围内移除，否则说明影响后暂停该生成。
 
-当供应商/画布接口实际使用 `{{ref N}}` 作为传输引用时，`{{ref N}}` 只能对应本次真实连接顺序与类型，不能把计划清单顺序当作真实顺序。**这属于执行层映射，不授权把 PART A 已定稿 `Reference binding` 的原始节点/资产句柄改写成另一套用户可见提示词格式。** 用现有的连线和节点查询还原顺序：
+按 `canvas-operations` 的媒体参考核对有效入边、未就绪占位、顺序和实际适配能力。使用当前支持的输入槽和引用语法；`{{ref N}}` 不是通用格式。审阅稿的资产标识和执行时的引用映射分别记录，不用规划标签代替接线，不改已确认的语义和引用范围。映射无法确认就保留草稿和待核实项，不提交生成。
 
-1. 用 `getCanvasEdges({ nodeIds: [目标ID], direction: "incoming" })` 分页读取全部入边，保持返回顺序，筛选实际输入端口的边。用 `getCanvasNodes` 显式指定 `fields: ["ports", "outputs"]` 分批核对源节点，确认源端口存在且类型兼容，从 `outputs[sourceHandle]` 取实际内容，按截断信息补齐必要字段。
-2. 用 `getCanvasNodes` 的 `fields: ["data"], dataKeys: ["referenceOrder"]` 读取目标排序。以 `encodeURIComponent(JSON.stringify([source,sourceHandle]))` 为键，按 `data.referenceOrder[目标端口]` 中的位置稳定排序；没有列入的排最后并保留原入边顺序。仅在字段完整且确实不存在排序记录时按有效入边顺序。
-3. 排序后第 N 项对应 `{{ref N}}`，不同类型共用编号。输出未就绪的输入仍占位并阻止生成，不能把空项删掉后继续套编号。节点/端口类型兼容性以运行时返回为准。
-
-无法取得完整输入或证明顺序时保留提示词草稿并说明待核实项，不猜编号。
-
-当前画布统一给引用编号，而部分供应商适配按图片、视频、音频重新组织请求。默认采用真实图片资产加已确认的原生声音方案；确需混合媒体时，必须核实画布顺序与实际模型/适配的对应关系。不能证明一致时停在“待引用映射确认”，说明具体冲突；不得静默丢掉指定音频、改模式或假称编号正确。
+当前画布统一给引用编号，而部分供应商适配按图片、视频、音频重新组织请求。按用户确认的声音与素材方案选择实际支持的输入；混合媒体必须核实画布顺序与实际适配的对应关系。不能证明一致时停在“待引用映射确认”，说明具体冲突；不得静默丢掉指定音频、改模式或假称编号正确。
 
 首帧、尾帧有明确语义，顺序变化可能交换作用。只有用户选择该路线且真实能力支持时使用，核对具体输入槽位；不强制所有片段抽尾帧。连接或参考来源变化后重新核对引用和提示词，原授权不自动覆盖变化后的执行方案。
 
@@ -82,7 +49,7 @@
 
 ## 生成中与结果回读
 
-内置节点返回 `{ status: "generating" }` 表示启动或恢复，不代表产出。先记录旧输出；通过 `getNodeTools` 确认函数后，调用 `nodeTools({ nodeId, name: "node:getGenerationStatus", args: {} })`。状态为 `idle/running/succeeded/failed`，同时返回 `outputs`，可能带 `error` 或 `task: { taskId, state, resumable }`；`node:getConfig` 只查配置，不查任务。
+内置节点返回 `{ status: "generating" }` 只表示本地启动或恢复，不证明供应商接单或已有产出。先记录旧输出，再用已发现的 `node:getGenerationStatus` 查实际输出和任务；`node:getConfig` 只查配置，不查任务。
 
 同批已授权且互不依赖的节点可继续执行；依赖基础图、变体或前段采用结果的节点须等实际结果。仍在执行且无法继续等待时，汇总生成中节点和待办，不伪造自动唤醒或无限轮询。
 

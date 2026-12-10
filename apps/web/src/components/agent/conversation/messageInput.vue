@@ -25,6 +25,10 @@
       @keydown.up.prevent="setSenderHeight((sender?.chatElement.rollBox.clientHeight ?? 44) + 16)"
       @keydown.down.prevent="setSenderHeight((sender?.chatElement.rollBox.clientHeight ?? 44) - 16)" />
     <attachmentList v-if="draftAttachments.length" class="draftAttachments" :attachments="draftAttachments" :directory="directory" removable restorable :disabled="locked" @remove="draftAttachments.splice($event, 1)" @restore="restoreTextAttachment" />
+    <div v-if="selectedSkill" class="selectedSkill">
+      <span :title="selectedSkillTitle">{{ selectedSkillTitle }}</span>
+      <el-button text circle :disabled="locked" aria-label="取消选中技能" title="取消选中技能" @click="clearSelectedSkill"><icon-x :size="14" /></el-button>
+    </div>
     <div class="senderInput" @pointerdown.capture="armVoiceInput" @contextmenu="voiceActive && $event.preventDefault()" @dragstart="voiceActive && $event.preventDefault()">
       <div ref="senderElement" class="senderEditor" @keydown.capture="handleSenderKeydown"></div>
       <div v-if="voiceActive" class="voiceOverlay" role="status" aria-live="polite">
@@ -54,7 +58,7 @@
 <script setup lang="ts">
 import { locale, t, translate } from "@vidora/i18n/vue";
 import { computed, inject, ref, shallowRef, watch } from "vue";
-import { IconArrowUp, IconMicrophone, IconPaperclip, IconPhoto, IconPlayerStopFilled } from "@tabler/icons-vue";
+import { IconArrowUp, IconMicrophone, IconPaperclip, IconPhoto, IconPlayerStopFilled, IconX } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
 import { getReadableFileMimeType, readableFileAccept } from "@vidora/server/documentFormats";
 import type { AgentContext, AgentMention, AgentStats } from "@vidora/server/agent/types";
@@ -67,7 +71,7 @@ import mentionThumbnail from "../mentionThumbnail.vue";
 import { mentionName, mentionParts, mentionThumbnailProps } from "../mentionText";
 import attachmentList from "../attachmentList.vue";
 import { createPastedTextFile, readTextAttachment } from "../textAttachments";
-import type { AgentAttachment, AgentMessage } from "../types";
+import type { AgentAttachment, AgentMessage, AgentSkill } from "../types";
 import contextUsagePopover from "./contextUsage.vue";
 import useVoiceInput from "./useVoiceInput";
 import xSender, { type AnyTagProps } from "x-sender";
@@ -89,10 +93,17 @@ const attachmentAccept = `image/*,video/*,${readableFileAccept}`;
 const draftMentions = ref<AgentMention[]>([]);
 const draftMentionTargets = shallowRef<{ key: symbol; element: HTMLElement; mention: AgentMention }[]>([]);
 const draftMentionPreview = ref<InstanceType<typeof mentionContent>>();
-let editDraft: { model: AnyTagProps[][]; mentions: AgentMention[]; attachments: AgentAttachment[] } | undefined;
+type SelectedSkill = { name: string; displayName?: string };
+const selectedSkill = shallowRef<SelectedSkill>();
+const skillCommand = /^\s*\/skill:([a-z0-9][a-z0-9-]{0,63})(?:\s+|$)/i;
+let editDraft: { model: AnyTagProps[][]; mentions: AgentMention[]; attachments: AgentAttachment[]; skill?: SelectedSkill } | undefined;
 let sender: xSender | undefined;
 const senderElement = ref<HTMLElement>();
 const skillMenuRef = ref<InstanceType<typeof skillMenu>>();
+const selectedSkillTitle = computed(() => {
+  const skill = selectedSkill.value;
+  return skill?.displayName ?? (skill && (skillMenuRef.value?.getDisplayName(skill.name) ?? skill.name));
+});
 const skillQuery = ref<string>();
 const mentionMenuRef = ref<InstanceType<typeof mentionMenu>>();
 const mentionQuery = ref<string>();
@@ -147,6 +158,13 @@ watch(running, value => {
 
 function submitDraft(mode: "steer" | "followUp" = "followUp") {
   if (locked.value || !props.active || (running.value && editingId.value)) return;
+  if (selectedSkill.value) {
+    const command = skillCommand.exec(getDraftContent());
+    if (command && command[1] !== selectedSkill.value.name) {
+      ElMessage.warning("正文中的技能指令与已选技能冲突，请保留一个");
+      return;
+    }
+  }
   if (running.value && (draftAttachments.value.length || sender?.getTagData().mention.length)) {
     ElMessage.warning("生成期间仅支持发送文字，请先移除附件和提及；当前草稿已保留");
     return;
@@ -224,18 +242,44 @@ async function removeDraftMention(id: string) {
   if (!locked.value) await sender?.removeMention([id]);
 }
 
-async function selectSkill(name: string) {
+async function selectSkill(skill: AgentSkill) {
   const instance = sender;
-  if (!instance || locked.value || running.value) return;
-  const model = instance.getModel();
-  const first = model[0]?.[0];
-  if (first?.type === "Write") first.text = `/skill:${name} ${first.text.replace(skillQuery.value !== undefined ? /^\/\S*/ : /^\s*\/skill:\S+(?:\s+|$)/, "")}`;
-  if (!model.length) model.push([]);
-  if (first?.type !== "Write") model[0]!.unshift({ type: "Write", text: `/skill:${name} ` });
+  if (!instance || !props.active || locked.value || running.value || instance.chatEditor.isComposition) return;
+  const content = getDraftContent();
+  const search = skillQuery.value !== undefined && content === `/${skillQuery.value}`;
+  const command = skillCommand.exec(content);
+  const body = search ? "" : content.slice(command?.[0].length ?? 0);
+  const emptyBody = !body.trim() && !instance.getTagData().mention.length;
+  const defaultPrompt = emptyBody && !editingId.value ? skill.defaultPrompt : undefined;
+  let model: AnyTagProps[][] | undefined;
+
+  if (emptyBody && (defaultPrompt || search || command)) {
+    model = (defaultPrompt ?? "").split("\n").map(text => [{ type: "Write", text }]);
+  } else if (command) {
+    // 重置旧命令时保留最新正文及原有 Mention；模型的文本值可能落后一帧。
+    model = instance.getModel().map((line, lineIndex) => line.map((tag, tagIndex) => tag.type !== "Write" ? tag : {
+      ...tag, text: instance.chatEditor.NODES[lineIndex]?.children[tagIndex]?.$el.textContent?.replace(/[\ufeff\u200b]/g, "") ?? tag.text,
+    }));
+    const lineIndex = model.findIndex(line => line.some(tag => tag.type !== "Write" || !!tag.text.trim()));
+    const first = model[lineIndex]?.[0];
+    if (first?.type !== "Write" || skillCommand.exec(first.text)?.[1] !== command[1]) {
+      ElMessage.warning("请先移除正文开头的技能指令，再选择技能");
+      return;
+    }
+    first.text = first.text.replace(skillCommand, "");
+    model = model.slice(lineIndex + (!first.text && model[lineIndex]?.length === 1 && model.length > lineIndex + 1 ? 1 : 0));
+  }
+
+  selectedSkill.value = { name: skill.name, displayName: skill.displayName };
   skillQuery.value = undefined;
   mentionMenuRef.value?.closeMenu();
-  await instance.reset({ clearHistory: false, chatNode: model });
-  if (sender === instance) instance.focus("last");
+  if (model) await instance.reset({ clearHistory: false, chatNode: model });
+  else instance.focus("last");
+}
+
+function clearSelectedSkill() {
+  selectedSkill.value = undefined;
+  sender?.focus("last");
 }
 
 async function fillPrompt(prompt: string, attachments?: AgentAttachment[]) {
@@ -246,6 +290,7 @@ async function fillPrompt(prompt: string, attachments?: AgentAttachment[]) {
     return false;
   }
   draftMentions.value = [];
+  selectedSkill.value = undefined;
   if (attachments) draftAttachments.value = [...attachments];
   await instance.reset({ clearHistory: false, chatNode: [[{ type: "Write", text: prompt }]] });
   if (sender !== instance) return false;
@@ -256,12 +301,15 @@ async function fillPrompt(prompt: string, attachments?: AgentAttachment[]) {
 async function editMessage(item: AgentMessage) {
   const instance = sender;
   if (!instance || locked.value || running.value || item.role !== "user") return;
-  if (!editingId.value) editDraft = { model: instance.getModel(), mentions: [...draftMentions.value], attachments: [...draftAttachments.value] };
+  if (!editingId.value) editDraft = { model: instance.getModel(), mentions: [...draftMentions.value], attachments: [...draftAttachments.value], skill: selectedSkill.value };
   editingId.value = item.id;
   draftMentions.value = [...item.mentions ?? []];
   draftAttachments.value = [...item.attachments ?? []];
   mentionMenuRef.value?.closeMenu();
-  const model: AnyTagProps[][] = item.content.split("\n").map(line => mentionParts(line, item.mentions).map(part => part.mention
+  const command = skillCommand.exec(item.content);
+  selectedSkill.value = command?.[1] ? { name: command[1] } : undefined;
+  const content = item.content.slice(command?.[0].length ?? 0);
+  const model: AnyTagProps[][] = content.split("\n").map(line => mentionParts(line, item.mentions).map(part => part.mention
     ? { type: "Mention", id: part.mention.id, name: mentionName(part.mention) } : { type: "Write", text: part.text }));
   await instance.reset({ chatNode: model });
   if (sender === instance) instance.focus("last");
@@ -271,6 +319,7 @@ async function restoreEditingDraft() {
   const draft = editDraft;
   editDraft = undefined;
   editingId.value = undefined;
+  selectedSkill.value = draft?.skill;
   draftMentions.value = draft?.mentions ?? [];
   draftAttachments.value = draft?.attachments ?? [];
   await sender?.reset({ chatNode: draft?.model });
@@ -495,12 +544,18 @@ watch(senderElement, (element, _previous, onCleanup) => {
 
 
 function getDraft() {
-  return { prompt: getDraftContent(), attachments: draftAttachments.value, mentions: draftMentions.value, mentionedIds: sender?.getTagData().mention.map(mention => mention.id) ?? [] };
+  const content = getDraftContent();
+  const skill = selectedSkill.value;
+  const body = skill ? content.replace(skillCommand, "") : content;
+  // Pi 的会话队列按 ASCII 空格拆 Skill ID；正文内部可以保留多行。
+  const prompt = skill ? `/skill:${skill.name}${body ? ` ${body}` : ""}` : body;
+  return { prompt, attachments: draftAttachments.value, mentions: draftMentions.value, mentionedIds: sender?.getTagData().mention.map(mention => mention.id) ?? [] };
 }
 
 async function clearDraft() {
   draftAttachments.value = [];
   draftMentions.value = [];
+  selectedSkill.value = undefined;
   await sender?.reset();
 }
 
@@ -639,6 +694,31 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
 
     .draftAttachments {
       padding: 12px 12px 0;
+    }
+
+    .selectedSkill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 12px 0;
+      color: var(--el-color-primary);
+      font-size: 14px;
+      font-weight: 600;
+
+      > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      > .el-button {
+        flex-shrink: 0;
+        width: 24px;
+        height: 24px;
+        margin: 0;
+        padding: 0;
+        color: inherit;
+      }
     }
 
     .senderEditor .chat-placeholder-wrap {

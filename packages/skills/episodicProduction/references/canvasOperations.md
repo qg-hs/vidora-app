@@ -1,21 +1,14 @@
 # 画布执行
 
-所有操作以本轮实际暴露的工具与节点 schema 为准。以下是当前宿主的已核对用法；工具缺失时说明缺项，不把旧版 XML、旧数据库或手写画布 JSON 当替代执行路径。
+本文件只保留分集项目的画布落点。通用工具、查询与权限规则使用 `canvas-operations`：通过 `skillOperator` 列表确认实际 `name/scope`，再读取该 Skill；涉及媒体输入或生成时按需读取同 Skill 的 `references/videoProduction.md`。没有 `skillOperator` 时按宿主提供的技能目录与可用读取入口；技能或工具不可用时说明缺项，只推进不依赖它的工作，不绕过权限、不写画布 JSON。
 
 ## 读取与定位
 
-1. `getCanvas({ include: ["canvases"] })` 列举画布，按分页结果匹配项目索引中的真实 ID。ID 与文件路径有关，不按标题猜 ID；用工作区的 `ls({ path })` 或 `read({ path })` 核对路径与内容。
-2. 仅当前激活/本轮绑定画布可操作。到其他画布先 `switchCanvas({ canvasId })`，等待保存并使用返回的新 ID；五个读取工具的 `canvasId` 是校验目标，不能用它直接读取未激活画布。
-3. 用 `findCanvasNodes` 查已有节点；已知 ID 时直接 `getCanvasNodes({ nodeIds, fields: ["label", "data", "outputs", "ports"] })`。节点详情一次最多 20 个，避免拉整图。
-4. `hasMore/nextCursor` 表示继续同一查询。节点值的 `truncated` 需按返回 `path/nextOffset` 分段读取，不能把截断剧本或提示词当全文。长文本可用 `path: ["outputs", "text", "value"]` 和返回偏移续读，以实际节点输出为准。
-
-工具成功创建/切换后，本轮后续调用重定向到返回画布。用户手动改项目、移文件或重载导致上下文失效时，停止沿用旧 ID，请其在目标画布重新发送消息。正常切换显示不等于生成取消，仍需查询真实状态。
+按项目索引与 `getCanvas({ include: ["canvases"] })` 的分页结果确认剧本、资产、目标集的实际路径和 ID。先切到目标画布再访问节点；正文和提示词分段回读至完整，不把名称或上一轮摘要当正文。切换画布不等于取消任务。
 
 ## 画布创建与归档
 
-`addCanvas({ name: "剧本" })` 创建空白画布并切换到它，当前实现写在**工作区根目录**。名称不带 `.json`，不能包含路径分隔符；没有 `path/directory` 参数。`renameCanvas` 只改名，不能搬到子目录，且改名后 ID 变化。
-
-当前内置画布工具没有受宿主协调的跨目录移动。对外 MCP 的 `workspaceFiles` 虽支持 `action: "rename"`，但属于通用文件操作，不等于画布菜单的「移动到」。**禁止用通用文件改名、shell 或直接写 JSON 代替画布移动。**
+内置 `addCanvas` 只在工作区根目录新建，`renameCanvas` 不能跨目录移动。通用文件改名不是宿主协调的画布移动，不用它、shell 或手写 JSON 代替画布菜单。
 
 可靠流程：
 
@@ -28,21 +21,7 @@
 
 ## 新增和填写节点
 
-需要新节点时才调用 `getCanvas({ include: ["nodeTypes"] })`，从 `availableNodeTypes` 取真实类型；用 `addNode({ type, position: { x, y }, label })` 创建并保存返回的节点 ID。
-
-先 `getNodeTools({ nodeIds: [nodeId] })` 读取完整函数定义，再 `nodeTools({ nodeId, name, args })`。保留返回的 `node:` 前缀，参数按该函数 schema 填写。当前常见能力如下，不能假设第三方节点也有这些函数：
-
-| 目的 | 发现后使用的函数 |
-| --- | --- |
-| 剧本、方案、阶段记录 | 文本节点 `node:setText`；通过文本输出回读，不能仅改标签 |
-| 同工作区图片引用 | 图片素材节点 `node:setImage`，传真实工作区 `path` 与匹配的 `mimeType` |
-| 图像/视频提示词 | 对应生成节点 `node:setPrompt` |
-| 配置与模型能力 | `node:getConfig`、`node:setConfig`；变更后再次核对配置 |
-| 发起并追踪生成 | `node:generateImage` / `node:generateVideo` / `node:generateAudio`；通过 `node:getGenerationStatus` 核对状态，按节点实际清单调用 |
-
-原生文本函数参数为 `{ text: "完整正文" }`，提示词函数为 `{ prompt: "专用提示词" }`。`node:setText` 回执不含文件路径；需定位正文文件时再读实际 `data.textPath`。通过已有生成节点的 `node:getConfig` 查询模型能力；生成时仍须核对目标节点的实际配置。配置中的 `providerId/modelId` 成对设置，`mode`、时长和分辨率使用实时回执支持的值，不自己拼模式名称。
-
-确认写入结果后按需 `fitCanvas({ nodeIds })`。局部流程仅摆放本批节点，不自动整理用户整个画布；`arrangeCanvas` 是整图整理，不接受局部节点范围。
+新增节点与调用函数按公共 Skill 的发现流程。正式剧本、方案和阶段记录用发现的 `node:setText` 写正文并回读，不能只改标签；需要正文文件位置再查 `data.textPath`。局部流程仅摆放本批节点，按需适配视口，不默认整理整幅画布。
 
 ## 跨画布资产复用
 
@@ -57,16 +36,8 @@
 
 ## 连线与参考顺序
 
-用 `getCanvasNodes` 的 `ports` 取得真实端口，`connectNodes({ connections: [{ source, sourceHandle, target, targetHandle }] })` 只连接本画布的输出端口到输入端口。用 `getCanvasEdges` 回读连接，不能跨画布引用源节点来造边。
-
-连接本次真正使用的媒体，再核对目标真实输入序列，按实际 `{{ref N}}` 映射写提示词。当前原生生成节点的顺序可按以下方式核验：读取目标全部入边，按实际目标端口筛选；对每条边读取源节点的 `outputs[sourceHandle]`，用 `encodeURIComponent(JSON.stringify([sourceId, sourceHandle]))` 得到引用键，按目标 `data.referenceOrder[targetHandle]` 排序，未登记项保持入边顺序追加。不同媒体类型共用该输入序列的编号，未就绪项仍占位并阻止生成。
-
-仅在实际工具提供顺序调整能力时使用其 schema；不能只改提示词编号却不改实际参考。缺失参考不可悄悄过滤后继续使用旧编号。故事/完整剧本节点用于审阅，不将长剧本连到图像/视频输入代替专门提示词；当前生成节点会将连接的 STRING 文本全文追加到提示词中。
+在本集画布只连接真实使用的媒体；完整剧本留作审阅，不以连线代替执行提示词。引用核对按公共媒体参考：未就绪项不能跳号；画布 `{{ref N}}` 不保证模型识别，映射不明标待绑定，不提交生成。修改引用后重新核对实际输入和提示词。
 
 ## 生成与验收
 
-生成前回读实际配置、提示词、参考路径与顺序，核对当前批次已获确认。内置生成函数返回 `{ status: "generating" }` 仅表示启动或恢复；经 `nodeTools({ nodeId, name: "node:getGenerationStatus", args: {} })` 查询 `idle/running/succeeded/failed`、`outputs` 和可用的 `error/task`。完成后再读真实输出并查看媒体。没有状态函数时按真实可用输出或界面核验，不能猜接口。
-
-重载后 `idle` 不证明从未生成；如有 `task: { taskId, state, resumable }`，结合任务记录与实际输出判断本次结果。超时后先查状态，避免重复发起；失败保留先前采用版本，不把旧图旧视频当新结果。
-
-只报告已核实层级：提示词就绪、生成中、生成成功待审、已采用、片段交付或成片交付。没有实际合成和成片文件时，不能声称已完成全片。
+按公共 Skill 的算力授权和状态规则执行：展示模型、规格、提示词、真实参考、数量和执行次数、已知费用（没有可靠报价则说明未知）；批准后、调用前重新回读实际方案和旧输出。按集、镜号或片段号记任务与采用结果。生成启动不是接单或成功，失败保留之前的采用版本。只报告实际核实的成果；未合成时交付片段，不称成片。

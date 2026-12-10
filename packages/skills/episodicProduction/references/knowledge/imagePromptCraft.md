@@ -4,11 +4,9 @@
 
 ## 输入与模型边界
 
-v1.1.8 通用提示词技巧提供 Seedream 中文段落与 Nanobanana/Gemini 英文 JSON 两套参考图模板，前提是已经有真实参考图。它们是旧版写作模板，不保证今天同名模型支持同样的输入、负向提示词字段或参数。
+统一用下文语义骨架；需要正式适配时核对用户已确认的模型及当前节点 schema，不按模型名选模板、语种、结构化字段或负向参数。未选模型可先做通用单帧稿；缺必要参考不擅自改成文生图。
 
-按用户已确认的模型和当前节点 schema 选择：Seedream 可采用下面的中文模板；Nanobanana/Gemini 可采用结构化模板；其他已确认图像模型保留相同画面与一致性约束，调整为其支持的提示词表达。未指定时核对可用选项并询问用户，不沿用旧文“默认 Seedream”；不能因为缺图把参考一致性制作悄悄改成文生图。
-
-参考图须通过 [画布执行](../canvasOperations.md) 的素材节点与连线实际传入。旧 @图N、reference_images、ControlNet 只是旧文适配说明，不在当前画布请求中手工添加这些参数。下面示例采用宿主常见的 {{ref N}}；正式编号必须来自当前真实连接与排序，实际适配采用其他语法时先核实映射。
+参考图须通过 [画布执行](../canvasOperations.md) 的实际素材输入传入。示例用可读素材名称表达职责；只有当前模式已核实引用语法和真实顺序时，才写相应标记。
 
 ## 从分镜到单帧
 
@@ -28,7 +26,7 @@ v1.1.8 通用提示词技巧提供 Seedream 中文段落与 Nanobanana/Gemini �
 
 | 分镜信息 | 图像提示词落点 |
 |---|---|
-| 场景、主体、物件与画面描述 | 画面主段 / scene_and_framing + subject_and_action，逐项保留 |
+| 场景、主体、物件与画面描述 | 画面正文逐项保留，不要求固定字段 |
 | 景别、角度 | 明确构图、裁切范围、观察方向；词汇见 [镜头知识](shotCraft.md) |
 | 动作、姿态、朝向、空间 | 依首帧判断保留该瞬间状态，并写谁在左/右、看谁、持有什么 |
 | 情绪 | 已确认的表情、眼线、肌肉或姿态，不换成另一情绪 |
@@ -42,59 +40,16 @@ v1.1.8 通用提示词技巧提供 Seedream 中文段落与 Nanobanana/Gemini �
 
 从确认分镜读取本场基准与变化点，继承左右、前后、朝向和道具归属。缺乏明确方向时可参照互动对象提出方案，不能在每张图独立随机决定；影响连续性的缺项先回分镜确认。
 
-两个角色对话可以写“{{ref 1}} 位于左前，3/4 正面朝右看向 {{ref 2}}；{{ref 2}} 位于右后，面朝左”；不能只写“双人对话”让模型自行交换身份。过肩镜须说明哪位是前景肩背，哪位在焦点位置。人物转向只能发生在分镜已有变化点，之后沿用新状态。
+两个角色对话写明各自位置与视线，例如“角色 A 位于左前，身体四分之三正面朝右看向角色 B；角色 B 位于右后、面朝左”；不能只写“双人对话”让模型自行交换身份。过肩镜说明哪位在前景、哪位在焦点；人物转向只发生在已确认变化点。
 
 为不同角色保留各自来源和稳定辨识特征；避免同款分身，但不得删除剧情明确需要的相似角色。镜面或水面中的形象仍属于原角色，遵守 [空间与连续性](shotCraft.md#空间与连续性)，不凭“镜像”增加一个真人，也不机械翻转所有反射。
 
-## Seedream 中文参考模板
+## 通用单帧语义骨架
 
-只为当前一镜填写一个版本，所有编号、主体和内容须替换为已验证输入。下面为提示词正文模板，不是 API 参数：
+用一份可读的描述承接当前镜头，不固定语言或厂商模板。先说明实际参考及职责，再写起始景别、观察角度、主体与关键物件的空间关系、朝向与视线、该静态瞬间的动作状态和表情，最后保留已确认的光影、风格和必要的一致性限制。正文明确人物与参考的关系，不只在开头列引用后通篇称“他/她”。
 
-~~~text
-{{ref 1}} 为角色A参考，{{ref 2}} 为角色B参考，{{ref 3}} 为本场景参考。
-
-【画面】在 {{ref 3}} 的已确认空间内，[起始景别及角度]。
-{{ref 1}} 位于[明确位置]，面朝[方向/对象]，[该瞬间动作与表情]；
-{{ref 2}} 位于[明确位置]，[状态与互动关系]。
-[分镜中其他关键物件、空间层次和可见信息，不删不添]。
-
-【风格与一致性】[当前确认风格的必要短锚点]。
-保持各参考角色的面部、发型、服饰与既定状态；沿用场景参考的空间和既定光照。
-主体清晰，[符合当前画风的线条/材质质量要求]；无额外画外字幕、水印或界面覆盖文字。
-~~~
-
-正文中的主体通过相应真实引用标记与名称明确对应，不能只在开头列参考，正文却写含糊“他/她”。不再追加一份英文复述造成不同画面。旧模板没有独立负向词段；当前若只暴露一个 prompt 字符串，就把必要排除项写进正文，不发明 negativePrompt 参数。
-
-## Nanobanana/Gemini 结构化参考模板
-
-这是传给 prompt 的结构化文本；JSON 字段是写作组织方式，不代表当前模型 API 实际存在这些参数。参考图片仍需真实连接，不能仅把 URL 写进 JSON。
-
-~~~json
-{
-  "role": "Create the confirmed storyboard frame while preserving the identities and spatial continuity of the supplied references.",
-  "character_reference": [
-    {
-      "image": 1,
-      "ref": "{{ref 1}}",
-      "description": "Two or three verified identity and wardrobe features of character A."
-    }
-  ],
-  "continuity_rules": [
-    "Preserve the confirmed face, hairstyle, wardrobe and prop ownership.",
-    "Keep the adopted environment and its established lighting.",
-    "Change only the framing, pose and expression specified by this shot.",
-    "Do not introduce additional characters."
-  ],
-  "shot": {
-    "scene_and_framing": "Verified scene reference, starting shot size, camera angle and visible spatial layers.",
-    "subject_and_action": "Every confirmed visible subject and object; exact starting or static state, screen position, facing direction, eye line and expression.",
-    "style": "Only the approved style anchors and appropriate image quality description."
-  },
-  "negative": "Unrequested subtitles, watermark, UI overlays, identity drift, extra characters, incorrect prop ownership."
-}
-~~~
-
-角色参考可以有多项，编号保持真实全体输入序列，不能把全局第 3 个输入重编号为“角色1”。场景/道具引用在 shot 中明确指向实际编号，不冒充角色。确需已确认的光照文字约束时可加 lighting 字段；没有该需求便不为填满旧模板额外设计。negative 仅为提示词文字中的排除项，是否支持独立负向参数仍以节点 schema 为准。
+- 引用只绑定真实媒体，保持当前有效输入的统一顺序。没有引用能力时只保留可审阅的描述草稿，不改走无参路线。
+- 独立字段、结构化正文或负向输入只在实际工具公开支持且本次需要时使用，不把文本里的字段名复制成节点参数。只有一个提示词字段时，将必要限制写成简洁的画面条件。
 
 ## 单帧转换示例
 
@@ -103,8 +58,8 @@ v1.1.8 通用提示词技巧提供 Seedream 中文段落与 Nanobanana/Gemini �
 可写：
 
 ~~~text
-{{ref 1}} 为角色A，{{ref 2}} 为背包，{{ref 3}} 为车票，{{ref 4}} 为站厅。
-【画面】{{ref 4}} 出口的全景构图，右侧保留确认的指示牌。{{ref 1}} 在左前位置停步，身体3/4正面朝右，仰望右侧指示牌，背着 {{ref 2}}，手中攥着 {{ref 3}}；眼神紧张但稳定。保留站厅前后空间关系。
+素材用途：人物参考锁定角色 A，物件参考分别保持背包与车票外观，场景参考保持站厅布局。
+【画面】站厅出口的全景构图，右侧保留确认的指示牌。角色 A 在左前位置停步，身体四分之三正面朝右，仰望右侧指示牌，背着包，手中攥着车票；眼神紧张但稳定。保留站厅前后空间关系。
 【风格与一致性】沿用已确认风格及参考形象、场景状态；主体清晰，无额外字幕、水印和界面覆盖。
 ~~~
 
@@ -120,7 +75,7 @@ v1.1.8 通用提示词技巧提供 Seedream 中文段落与 Nanobanana/Gemini �
 
 ## 写入本集画布
 
-每个实际需图单元保留：分镜来源与版本、首帧/末帧选择理由、起始景别与状态、当前模板/模型、完整执行提示词、真实参考映射。提示词通过节点函数写入，结构化说明写本集已有文本节点；节点字段以 schema 为准。
+每个实际需图单元保留分镜来源与版本、首帧/末帧选择理由、构图与状态、模型/模式和必要格式、完整执行提示词及真实参考映射。提示词通过节点函数写入，说明留在本集文本节点；工具字段以 schema 为准。
 
 在“图像转换检查”记录逐项结果和未解决项，回读生成节点 prompt 与引用。生成成功后还要实际看图，确认身份、手部、接触关系、位置朝向及关键文字，不能以提示词检查替代图片验收。没有图像查看能力时保留待用户预览状态。
 
