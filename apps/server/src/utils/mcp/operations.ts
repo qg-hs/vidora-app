@@ -64,7 +64,7 @@ export const appOperations: {
     name: "listSkillFiles", description: "列出指定全局技能的文件及主文件路径。", method: "GET", path: "/api/skills/list", parameters: z.strictObject({ name: skillName }),
   },
   {
-    name: "readSkillFile", description: "读取指定全局技能的 UTF-8 文件；省略 path 时读取主 SKILL.md。", method: "GET", path: "/api/skills/read",
+    name: "readSkillFile", description: "读取指定全局技能的 UTF-8 文件并返回 revision；省略 path 时读取主 SKILL.md。", method: "GET", path: "/api/skills/read",
     parameters: z.strictObject({ name: skillName, path: skillPath.optional() }),
   },
   {
@@ -72,8 +72,8 @@ export const appOperations: {
     parameters: z.strictObject({ name: skillName, path: skillPath }), refresh: { type: "skill", nameField: "name" },
   },
   {
-    name: "saveSkillFile", description: "保存已有技能文件；主 SKILL.md 必须保留相同的 frontmatter name 和有效 description。", method: "PUT", path: "/api/skills/save",
-    parameters: z.strictObject({ name: skillName, path: skillPath.optional(), content: z.string().max(maxBytes) }), refresh: { type: "skill", nameField: "name" },
+    name: "saveSkillFile", description: "保存已有技能文件；传入修改前 readSkillFile 返回的 revision 以防止覆盖新版本。主 SKILL.md 必须保留相同的 frontmatter name 和有效 description。", method: "PUT", path: "/api/skills/save",
+    parameters: z.strictObject({ name: skillName, path: skillPath.optional(), content: z.string().max(maxBytes), revision: revision.optional() }), refresh: { type: "skill", nameField: "name" },
   },
   {
     name: "moveSkillFile", description: "在指定技能内移动或重命名文件，不覆盖已有目标。", method: "PUT", path: "/api/skills/move",

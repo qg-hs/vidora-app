@@ -93,7 +93,7 @@ const attachmentAccept = `image/*,video/*,${readableFileAccept}`;
 const draftMentions = ref<AgentMention[]>([]);
 const draftMentionTargets = shallowRef<{ key: symbol; element: HTMLElement; mention: AgentMention }[]>([]);
 const draftMentionPreview = ref<InstanceType<typeof mentionContent>>();
-type SelectedSkill = { name: string; displayName?: string };
+type SelectedSkill = { name: string; displayName?: string; autoPrompt?: string };
 const selectedSkill = shallowRef<SelectedSkill>();
 const skillCommand = /^\s*\/skill:([a-z0-9][a-z0-9-]{0,63})(?:\s+|$)/i;
 let editDraft: { model: AnyTagProps[][]; mentions: AgentMention[]; attachments: AgentAttachment[]; skill?: SelectedSkill } | undefined;
@@ -249,11 +249,12 @@ async function selectSkill(skill: AgentSkill) {
   const search = skillQuery.value !== undefined && content === `/${skillQuery.value}`;
   const command = skillCommand.exec(content);
   const body = search ? "" : content.slice(command?.[0].length ?? 0);
-  const emptyBody = !body.trim() && !instance.getTagData().mention.length;
-  const defaultPrompt = emptyBody && !editingId.value ? skill.defaultPrompt : undefined;
+  const untouchedPrompt = content === selectedSkill.value?.autoPrompt;
+  const canReplaceBody = (!body.trim() || untouchedPrompt) && !instance.getTagData().mention.length;
+  const defaultPrompt = canReplaceBody && !editingId.value ? skill.defaultPrompt : undefined;
   let model: AnyTagProps[][] | undefined;
 
-  if (emptyBody && (defaultPrompt || search || command)) {
+  if (canReplaceBody && (defaultPrompt || untouchedPrompt || search || command)) {
     model = (defaultPrompt ?? "").split("\n").map(text => [{ type: "Write", text }]);
   } else if (command) {
     // 重置旧命令时保留最新正文及原有 Mention；模型的文本值可能落后一帧。
@@ -270,7 +271,7 @@ async function selectSkill(skill: AgentSkill) {
     model = model.slice(lineIndex + (!first.text && model[lineIndex]?.length === 1 && model.length > lineIndex + 1 ? 1 : 0));
   }
 
-  selectedSkill.value = { name: skill.name, displayName: skill.displayName };
+  selectedSkill.value = { name: skill.name, displayName: skill.displayName, autoPrompt: defaultPrompt };
   skillQuery.value = undefined;
   mentionMenuRef.value?.closeMenu();
   if (model) await instance.reset({ clearHistory: false, chatNode: model });

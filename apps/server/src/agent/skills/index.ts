@@ -1,10 +1,10 @@
 import { t } from "@/lib/i18n";
-import { existsSync, mkdir, readFile, realpath, stat } from "@vidora/file";
+import { existsSync, mkdir, realpath } from "@vidora/file";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { loadSkills, parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import type { SkillContext, SkillLocation, SkillScope } from "@vidora/tools-scaffold/runtime";
 import conf from "@/utils/conf";
-import { directory, isEnabled } from "@/utils/skills/files";
+import { assertSkillAttachment, assertSkillRevision, directory, isDirectoryManifest, isEnabled, readSkillSnapshot, skillRevision } from "@/utils/skills/files";
 import { isWithin, lockWorkspaceFiles, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
 
 export function loadAgentSkills(cwd: string, scope?: SkillScope) {
@@ -25,6 +25,8 @@ export function loadAgentSkills(cwd: string, scope?: SkillScope) {
 
 export function createSkillContext(cwd: string): SkillContext {
   const skillScope = (filePath: string): SkillScope => isWithin(join(cwd, "skill"), filePath) ? "workspace" : "global";
+  // ACT: 兼容先 read 再 update 的旧调用；只记当前上下文最近读取的版本，不把文件内容留在内存里。
+  const readRevisions = new Map<string, string>();
 
   async function locate(request: SkillLocation, create = false) {
     const scope = create ? request.scope ?? "workspace" : request.scope;
@@ -37,14 +39,22 @@ export function createSkillContext(cwd: string): SkillContext {
     const baseDirectory = skill?.baseDir ?? join(scopeDirectory, request.name);
     if (!isWithin(scopeDirectory, baseDirectory)) throw new Error("技能目录超出指定范围");
     const { path: skillDirectory } = await resolveWorkspacePath(scopeDirectory, relative(scopeDirectory, baseDirectory), true);
-    const path = request.path ?? (skill ? basename(skill.filePath) : "SKILL.md");
+    const mainFile = skill ? basename(skill.filePath) : "SKILL.md";
+    const path = request.path ?? mainFile;
     const { path: target } = await resolveWorkspacePath(skillDirectory, path, true);
     const filePath = relative(skillDirectory, target).split(sep).join("/");
-    if (!skill && filePath !== "SKILL.md") throw new Error("请先创建技能的 SKILL.md，再添加参考资料");
-    return { name: request.name, scope: targetScope, path: filePath, target, manifest: basename(target).toLowerCase() === "skill.md" || target === skill?.filePath };
+    const manifest = filePath === mainFile;
+    if (!manifest) {
+      if (!skill) throw new Error("请先创建技能的 SKILL.md，再添加参考资料");
+      if (!isDirectoryManifest(scopeDirectory, join(skillDirectory, mainFile))) {
+        throw Object.assign(new Error("该技能没有独占的附属资料目录，只能操作主文件"), { status: 403 });
+      }
+      await assertSkillAttachment(skillDirectory, target);
+    }
+    return { name: request.name, scope: targetScope, path: filePath, target, manifest };
   }
 
-  async function write(request: SkillLocation & { content: string }, create: boolean, signal?: AbortSignal) {
+  async function write(request: SkillLocation & { content: string; revision?: string }, create: boolean, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const { target, manifest, ...document } = await locate(request, create);
     if (manifest) {
@@ -53,14 +63,18 @@ export function createSkillContext(cwd: string): SkillContext {
         throw new Error("SKILL.md 必须包含匹配的 name 和非空 description");
       }
     }
-    const release = await lockWorkspaceFiles([target]);
+    if (request.content.includes("\u0000")) throw new Error("内容不能包含空字符");
+    const expected = create ? undefined : request.revision ?? readRevisions.get(target);
+    if (!create && !expected) throw Object.assign(new Error("修改前请先读取文件，并提供返回的 revision"), { status: 409, code: "ESTALE" });
+    const release = await lockWorkspaceFiles([target], { signal });
     try {
-      if (!create && !(await stat(target)).isFile()) throw new Error("只能修改已有的普通文件");
+      if (expected) await assertSkillRevision(target, expected, signal);
       signal?.throwIfAborted();
       if (create) await mkdir(dirname(target), { recursive: true });
       signal?.throwIfAborted();
       await writeWorkspaceFile(target, request.content, create);
-      return document;
+      readRevisions.delete(target);
+      return { ...document, revision: skillRevision(request.content) };
     } finally { release(); }
   }
 
@@ -71,8 +85,11 @@ export function createSkillContext(cwd: string): SkillContext {
     async read(request, signal) {
       signal?.throwIfAborted();
       const { target, manifest, ...document } = await locate(request);
-      if (!(await stat(target)).isFile()) throw new Error("只能读取普通文件");
-      return { ...document, content: await readFile(target, { encoding: "utf8", signal }) };
+      const snapshot = await readSkillSnapshot(target, signal);
+      readRevisions.delete(target);
+      readRevisions.set(target, snapshot.revision);
+      if (readRevisions.size > 128) readRevisions.delete(readRevisions.keys().next().value!);
+      return { ...document, ...snapshot };
     },
     create: (request, signal) => write(request, true, signal),
     update: (request, signal) => write(request, false, signal),

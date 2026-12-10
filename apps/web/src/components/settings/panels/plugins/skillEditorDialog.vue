@@ -92,13 +92,14 @@ const treeVersion = ref(0);
 const selectedPath = ref("");
 const draft = ref("");
 const original = ref("");
+const revision = ref("");
 const fileLoading = ref(true);
 const fileError = ref("");
 const saving = ref(false);
 const creating = ref(false);
 const moving = ref(false);
 const confirming = ref(false);
-const drafts = new Map<string, string>();
+const drafts = new Map<string, { content: string; revision: string }>();
 const dirtyPaths = ref(new Set<string>());
 const headers = { "x-vidora-workspace": "1" };
 let controller = new AbortController();
@@ -170,7 +171,7 @@ async function selectFile(path: string) {
   const previousPath = selectedPath.value;
   if (previousPath && !fileLoading.value && !fileError.value) {
     if (draft.value !== original.value) {
-      drafts.set(previousPath, draft.value);
+      drafts.set(previousPath, { content: draft.value, revision: revision.value });
       dirtyPaths.value.add(previousPath);
     } else {
       drafts.delete(previousPath);
@@ -179,8 +180,9 @@ async function selectFile(path: string) {
   }
   selectedPath.value = path;
   const cached = drafts.get(path);
-  draft.value = cached ?? "";
+  draft.value = cached?.content ?? "";
   original.value = "";
+  revision.value = "";
   fileError.value = "";
   fileLoading.value = true;
   controller.abort();
@@ -193,8 +195,11 @@ async function selectFile(path: string) {
       signal: requestController.signal,
     });
     if (requestController.signal.aborted || selectedPath.value !== path) return;
-    if (data.code !== 200 || typeof data.data?.content !== "string") throw new Error(data.message || "技能内容格式错误");
+    if (data.code !== 200 || typeof data.data?.content !== "string" || typeof data.data.revision !== "string" || !data.data.revision) {
+      throw new Error(data.message || "技能内容或版本格式错误");
+    }
     original.value = data.data.content;
+    revision.value = cached?.revision ?? data.data.revision;
     if (cached === undefined) draft.value = data.data.content;
   } catch (error) {
     if (!requestController.signal.aborted && selectedPath.value === path) fileError.value = errorMessage(error, "读取文件失败，请重新选择重试");
@@ -310,19 +315,26 @@ async function close(done?: () => void) {
 }
 
 async function save() {
-  if (fileLoading.value || saving.value || fileError.value || confirming.value || draft.value === original.value) return;
+  if (fileLoading.value || saving.value || fileError.value || confirming.value || !revision.value || draft.value === original.value) return;
   saving.value = true;
   const path = selectedPath.value;
   const content = draft.value;
   try {
-    const { data } = await axios.put("/api/skills/save", { name: skill.name, ...(path === mainPath.value ? {} : { path }), content }, { headers });
-    if (data.code !== 200) throw new Error(data.message || "保存文件失败");
-    if (selectedPath.value === path) original.value = content;
+    const { data } = await axios.put("/api/skills/save", { name: skill.name, ...(path === mainPath.value ? {} : { path }), content, revision: revision.value }, { headers });
+    if (data.code !== 200 || typeof data.data?.revision !== "string") throw new Error(data.message || "保存文件失败");
+    if (selectedPath.value === path) {
+      original.value = content;
+      revision.value = data.data.revision;
+    }
     drafts.delete(path);
     dirtyPaths.value.delete(path);
     emit("saved");
     ElMessage.success("已保存");
   } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 409) {
+      ElMessage.warning("文件已被修改，当前草稿已保留。请先复制草稿，再重新打开并合并最新内容。");
+      return;
+    }
     ElMessage.error(errorMessage(error, "保存文件失败，请重试"));
   } finally {
     saving.value = false;

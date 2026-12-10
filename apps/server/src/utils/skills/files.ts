@@ -1,12 +1,46 @@
 import { loadSkillsFromDir } from "@earendil-works/pi-coding-agent";
-import { lstat, readdir, readFile, realpath, rm } from "@vidora/file";
-import { basename, dirname, relative, resolve, sep } from "node:path";
+import { createReadStream, lstat, readdir, readFile, realpath, rm } from "@vidora/file";
+import { createHash } from "node:crypto";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import conf from "@/utils/conf";
 import { isWithin, writeWorkspaceFile } from "@/utils/workspace/files";
 
 export const maxBytes = 20 * 1024 * 1024;
 // 记录附属文件的手动排序；不改动真实文件名，避免影响 SKILL.md 内部的相对链接。
 const orderFileName = ".vidoraOrder.json";
+
+export function skillRevision(content: string | Uint8Array) {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+export async function readSkillSnapshot(target: string, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const info = await lstat(target);
+  if (!info.isFile()) throw Object.assign(new Error("只能读取普通文件"), { status: 403 });
+  const tooLarge = () => Object.assign(new Error("技能文件不能超过 20 MB"), { status: 413 });
+  if (info.size > maxBytes) throw tooLarge();
+  const chunks: Buffer[] = [];
+  let size = 0;
+  // ACT: 限制实际读取量，避免文件通过大小检查后又增长。
+  for await (const chunk of createReadStream(target, { end: maxBytes, signal })) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += bytes.byteLength;
+    if (size > maxBytes) throw tooLarge();
+    chunks.push(bytes);
+  }
+  const bytes = Buffer.concat(chunks, size);
+  if (bytes.includes(0)) throw Object.assign(new Error("该文件不是文本内容"), { status: 400 });
+  let content: string;
+  try { content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
+  catch { throw Object.assign(new Error("该文件不是有效的 UTF-8 文本"), { status: 400 }); }
+  return { content, revision: skillRevision(bytes) };
+}
+
+export async function assertSkillRevision(target: string, revision: string, signal?: AbortSignal) {
+  if ((await readSkillSnapshot(target, signal)).revision !== revision) {
+    throw Object.assign(new Error("技能文件已被修改，请重新读取并合并后再保存"), { status: 409, code: "ESTALE" });
+  }
+}
 
 export function directory() {
   return resolve(dirname(conf.path), "skills");
@@ -64,6 +98,29 @@ function validatePath(path: string) {
   return parts;
 }
 
+// 只有技能根目录的直接子目录、且以 SKILL.md 声明的技能，才拥有独立资料目录。
+export function isDirectoryManifest(root: string, manifest: string) {
+  return basename(manifest) === "SKILL.md" && dirname(dirname(manifest)) === root;
+}
+
+async function containsSkillManifest(path: string) {
+  return lstat(join(path, "SKILL.md")).then(() => true, (error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  });
+}
+
+export async function assertSkillAttachment(baseDir: string, target: string) {
+  if (target === baseDir || !isWithin(baseDir, target)) throw Object.assign(new Error("文件路径超出技能目录"), { status: 403 });
+  const leaf = basename(target).toLowerCase();
+  if (leaf === "skill.md" || leaf === orderFileName.toLowerCase()) {
+    throw Object.assign(new Error("不能将技能主文件或系统管理文件当作附属资料"), { status: 403 });
+  }
+  for (let dir = dirname(target); dir !== baseDir; dir = dirname(dir)) {
+    if (await containsSkillManifest(dir)) throw Object.assign(new Error("文件属于目录内的另一项技能"), { status: 403 });
+  }
+}
+
 async function resolveSkill(name: string) {
   const { root, actualRoot } = await verifyRoot();
   const skill = loadSkillsFromDir({ dir: root, source: "user" }).skills.find(skill => skill.name === name);
@@ -72,8 +129,7 @@ async function resolveSkill(name: string) {
   if (mainTarget === root || !isWithin(root, mainTarget)) throw Object.assign(new Error("技能文件超出目录范围"), { status: 403 });
   await verifyChain(actualRoot, root, mainTarget);
   const baseDir = dirname(mainTarget);
-  // 仅当技能是 skills 根目录下一级的独占文件夹（安装流程始终如此创建）时，才浏览/编辑该目录内的附属文件；避免暴露根目录或其他技能。
-  const isDirectorySkill = basename(mainTarget) === "SKILL.md" && dirname(baseDir) === root;
+  const isDirectorySkill = isDirectoryManifest(root, mainTarget);
   return { root, actualRoot, mainTarget, baseDir, isDirectorySkill };
 }
 
@@ -93,28 +149,22 @@ export async function uninstall(name: string) {
 export async function locate(name: string, path?: string) {
   const { actualRoot, mainTarget, baseDir, isDirectorySkill } = await resolveSkill(name);
   if (!path) return { target: mainTarget, isMain: true };
-  if (!isDirectorySkill) throw Object.assign(new Error("该技能没有可编辑的附属文件"), { status: 400 });
-  const parts = validatePath(path);
-  if (parts.length === 1 && parts[0]!.toLowerCase() === orderFileName.toLowerCase()) {
-    throw Object.assign(new Error("该文件由系统管理，不能直接编辑"), { status: 403 });
-  }
+  validatePath(path);
   const target = resolve(baseDir, path);
-  if (!isWithin(baseDir, target)) throw Object.assign(new Error("文件路径超出技能目录"), { status: 403 });
+  if (target === mainTarget) return { target, isMain: true };
+  if (!isDirectorySkill) throw Object.assign(new Error("该技能没有可编辑的附属文件"), { status: 400 });
+  await assertSkillAttachment(baseDir, target);
   await verifyChain(actualRoot, baseDir, target);
-  return { target, isMain: target === mainTarget };
+  return { target, isMain: false };
 }
 
 // 供新增文件与移动的目标路径复用：父目录须已存在，目标本身不能已存在。
 export async function resolveNewFile(name: string, path: string) {
   const { actualRoot, baseDir, isDirectorySkill } = await resolveSkill(name);
   if (!isDirectorySkill) throw Object.assign(new Error("该技能没有可编辑的附属文件"), { status: 400 });
-  const parts = validatePath(path);
-  const leaf = parts.at(-1)!.toLowerCase();
-  if (leaf === "skill.md" || leaf === orderFileName.toLowerCase()) {
-    throw Object.assign(new Error("不能创建或移动为该保留文件名"), { status: 400 });
-  }
+  validatePath(path);
   const target = resolve(baseDir, path);
-  if (!isWithin(baseDir, target)) throw Object.assign(new Error("文件路径超出技能目录"), { status: 403 });
+  await assertSkillAttachment(baseDir, target);
   const parent = dirname(target);
   if (parent !== baseDir) await verifyChain(actualRoot, baseDir, parent, "directory");
   const exists = await lstat(target).catch((err: NodeJS.ErrnoException) => { if (err.code === "ENOENT") return null; throw err; });
@@ -143,12 +193,12 @@ export async function list(name: string) {
   const files: string[] = [];
   async function walk(dir: string, prefix: string) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
-      if (entry.isSymbolicLink() || (!prefix && entry.name === orderFileName)) continue;
+      if (entry.isSymbolicLink() || entry.name.toLowerCase() === orderFileName.toLowerCase()) continue;
       if (files.length >= 2000) throw Object.assign(new Error("技能文件过多，无法列出"), { status: 413 });
       const entryPath = resolve(dir, entry.name);
       const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
-        if (isWithin(actualRoot, await realpath(entryPath))) await walk(entryPath, relPath);
+        if (isWithin(actualRoot, await realpath(entryPath)) && !await containsSkillManifest(entryPath)) await walk(entryPath, relPath);
       } else if (entry.isFile() && isWithin(actualRoot, await realpath(entryPath))) {
         files.push(relPath);
       }

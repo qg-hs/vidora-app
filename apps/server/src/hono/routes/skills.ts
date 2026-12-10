@@ -60,27 +60,24 @@ skills.get("/read", async c => {
   const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     const { target } = await u.skillFile.locate(parsed.data.name, parsed.data.path);
-    const bytes = await readFile(target);
-    if (bytes.byteLength > u.skillFile.maxBytes) return c.json(error("技能文件不能超过 20 MB", null, 413), 413);
-    if (bytes.includes(0)) return c.json(error("该文件不是文本内容，无法在编辑器中打开", null, 400), 400);
-    let content: string;
-    try { content = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-    catch { return c.json(error("该文件不是有效的 UTF-8 文本，无法在编辑器中打开", null, 400), 400); }
+    const { content, revision } = await u.skillFile.readSkillSnapshot(target);
     c.header("Cache-Control", "no-store");
-    return c.json(success({ content }));
+    return c.json(success({ content: content.replace(/^\uFEFF/, ""), revision }));
   } finally { release(); }
 });
 
 skills.put("/save", async c => {
-  const parsed = z.object({ name: z.string().min(1).max(1024), path: z.string().min(1).max(1024).optional(), content: z.string() }).safeParse(await c.req.json().catch(() => null));
+  const parsed = z.object({ name: z.string().min(1).max(1024), path: z.string().min(1).max(1024).optional(), content: z.string(),
+    revision: z.string().regex(/^[a-f0-9]{64}$/).optional() }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   if (!isLocal(c)) return c.json(error("请在桌面端或服务器本机编辑技能", null, 403), 403);
-  const { name, path, content } = parsed.data;
+  const { name, path, content, revision } = parsed.data;
   if (Buffer.byteLength(content, "utf8") > u.skillFile.maxBytes) return c.json(error("技能文件不能超过 20 MB", null, 413), 413);
   if (content.includes("\u0000")) return c.json(error("内容不能包含空字符", null, 400), 400);
   const release = await u.workspaceFile.lockWorkspaceFiles([u.skillFile.directory()]);
   try {
     const { target, isMain } = await u.skillFile.locate(name, path);
+    if (revision) await u.skillFile.assertSkillRevision(target, revision);
     if (isMain) {
       try {
         const normalized = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
@@ -92,7 +89,7 @@ skills.put("/save", async c => {
       }
     }
     await u.workspaceFile.writeWorkspaceFile(target, content);
-    return c.json(success(null, "已保存"));
+    return c.json(success(revision ? { revision: u.skillFile.skillRevision(content) } : null, "已保存"));
   } finally { release(); }
 });
 
