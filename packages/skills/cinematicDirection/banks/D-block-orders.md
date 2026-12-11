@@ -11,7 +11,7 @@
 | # | 槽位 | 放什么 | 何时可省 |
 |---|---|---|---|
 | 1 | SCENE CONTEXT | 2 句：这一镜发生什么；只写本镜，不带场号/前情 | 永不省 |
-| 2 | ACTIVE REFERENCES / TAGS | `@TAG` 名单 + 参考 id + 一句"参考只供什么" | 无参考图时省 |
+| 2 | ACTIVE REFERENCES | 一项一职责；通用稿用素材名，Vidora 执行词用真实 `{{ref N}}`，不照抄历史 TAG 或图号 | 无参考时省 |
 | 3 | OUTPUT SETTINGS | 画幅 / fps / 时长 / 镜头数 / 剪切数 / 色彩模式 | 平台 UI 已选且非叙事关键时省 |
 | 4 | STYLE | 介质、影调、颗粒、调色（逐字块） | 永不省（单片 canon） |
 | 5 | ACTING TASK | GOAL / OBSTACLE / TACTIC（+ MOTIVE / 潜台词） | 画面无活人时省 |

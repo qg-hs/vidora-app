@@ -12,7 +12,9 @@ await createToolConfig({
 节点业务参数和执行行为通过已注册的 nodeTools 操作；nodeId、node:functionName 和参数结构以 getNodeTools 返回值为准，args 根据用户任务填写，不能猜测未注册的函数或字段。
 节点函数参数校验失败时尚未执行，按返回的 parameters 修正 args 后再调用，不原样重复提交；不同函数负责的参数须分别调用对应函数。
 连线前核对输出端口、输入端口及类型兼容性；节点位置使用画布坐标，合理留出内容和连线空间。已有节点能够复用时不要重复创建。
-deleteNodes、moveNodes、renameNodes、connectNodes、deleteEdges 均一次接受多个目标，涉及多个节点或连线时合并为一次调用，不要逐个单独调用；任一目标校验失败则整体不生效，需按返回的错误修正后重新提交整批。
+deleteNodes、moveNodes、renameNodes、deleteEdges 均一次接受多个目标，涉及多个节点或连线时合并为一次调用，不要逐个单独调用；任一目标校验失败则整批不生效，按返回的错误修正后重提该批。
+connectNodes 先按 source、sourceHandle、target、targetHandle 去重。少量连线一次提交；大量连线按目标节点分组，每批建议约 20 条，尽量不拆同一目标节点的输入连线。只有单批保证校验失败时整批不执行；需要全部连线一次生效时，在 64 条上限内一次提交，超出则说明限制，不拆批执行。
+connectNodes 的 JSON 参数解析失败时，只重新生成并提交失败批次的完整 JSON，不重发已成功的批次。超时或保存报错时，先用 getCanvasEdges 核对实际状态，再补缺失的连线。
 每次操作等待返回结果，用 getCanvasNodes/getCanvasEdges 只核对受影响节点、连接和业务输出；节点函数不存在或画布离线时说明具体问题。`,
   configRules: [],
   components: Object.fromEntries([
