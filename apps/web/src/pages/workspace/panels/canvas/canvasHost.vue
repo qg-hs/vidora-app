@@ -28,6 +28,7 @@ import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { createCanvasMention, mentionNodeOutputs, queryMentionNodes, type MentionCanvasSource } from "@vidora/server/agent/mentionSources";
 import type { NodeDocumentState } from "@vidora/nodes-scaffold/nodeDocument";
+import { notifyWorkspaceFilesChanged } from "@vidora/nodes-scaffold/workspaceFiles";
 import { copyCanvasFiles, findRemainingCanvas, readCanvasFiles, type DocumentNode, type DocumentNodeOptions } from "./canvasFiles";
 
 const props = withDefaults(defineProps<{ active?: boolean; settingsVisible?: boolean }>(), { active: true, settingsVisible: false });
@@ -61,6 +62,16 @@ watch(canvases, (current, previous) => {
   if (!entries.value.some(entry => entry.key === activeKey.value)) activeKey.value = entries.value[0]?.key ?? "";
 }, { flush: "sync" });
 onScopeDispose(() => lifetime.abort(new Error("工作区已关闭")));
+
+// 仅跟踪文件树展示的节点字段；生成进度、坐标与正文不触发结构刷新。
+watch(() => new Map([...instances.values()].filter(panel => panel.canvasId).map(panel => [panel.canvasId,
+  JSON.stringify(panel.getMentionNodes().map(node => [node.id, node.type, node.parentId, typeof node.data?.label === "string" ? node.data.label : ""]))])), (current, previous) => {
+  const directory = workspaceStore.project?.directory;
+  if (!directory || lifetime.signal.aborted) return;
+  for (const [canvasPath, snapshot] of current) {
+    if (previous.get(canvasPath) !== snapshot) notifyWorkspaceFilesChanged({ directory, canvasPath });
+  }
+}, { flush: "post" });
 
 function setInstance(key: string, value: Element | ComponentPublicInstance | null) {
   if (value) instances.set(key, value as CanvasInstance);
@@ -181,7 +192,10 @@ async function readDocumentCanvases(directory: string, options: DocumentNodeOpti
   const live = [...instances.values()].filter(panel => panel.canvasId && (!path || identity(panel.canvasId) === identity(path)));
   // 已加载画布直接取实时节点；展开单个 JSON 不再扫描其余画布和素材目录。
   if (path && live.length) return new Map(live.map(panel => [identity(panel.canvasId), { path: panel.canvasId, nodes: panel.getMentionNodes() }]));
-  const stored = await readCanvasFiles(useWorkspaceFiles(directory), path, { signal, onError: options.onError });
+  const livePaths = new Set(live.map(panel => identity(panel.canvasId)));
+  const stored = await readCanvasFiles(useWorkspaceFiles(directory), path, {
+    signal, onError: options.onError, skip: candidate => livePaths.has(identity(candidate)),
+  });
   checkDirectory(directory);
   signal.throwIfAborted();
   const sources = new Map(stored.map(canvas => [identity(canvas.id), { path: canvas.id, nodes: canvas.data.nodes }]));

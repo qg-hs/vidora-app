@@ -8,7 +8,7 @@
     :downloadName="outputFile?.url.split(/[\\/]/).at(-1)"
     @fullscreen="player?.enterFullscreen()"
     :bottomWidth="660"
-    :style="{ width: previewUrl && videoWidth ? `${videoWidth + 18}px` : undefined }">
+    :style="{ width: videoWidth ? `${videoWidth + 18}px` : undefined }">
     <template #topActions>
       <el-button :icon="IconMusic" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing" @click.stop="actions?.open('extractAudio')">提取音轨</el-button>
       <el-button :icon="IconLayersSubtract" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing" @click.stop="actions?.open('separate')">分离音视频</el-button>
@@ -31,13 +31,21 @@
         </template>
       </el-dropdown>
     </template>
-    <div v-loading="generating || uploading" class="videoContent nopan" :aria-busy="generating || uploading">
+    <div ref="previewElement" v-loading="generating || uploading" class="videoContent nopan" :aria-busy="generating || uploading || previewLoading">
       <videoPlayer
         v-if="previewUrl"
         ref="player"
         :src="previewUrl"
+        :initialTime="previewTime"
         label="生成视频"
         @loadedmetadata="resizeVideo" />
+      <button v-else-if="outputFile" type="button" class="videoCover nodrag" :disabled="previewLoading" @click.stop="openPreview">
+        <img v-if="previewPoster" :src="previewPoster" alt="" draggable="false" />
+        <span class="previewLabel">
+          <icon-player-play :size="18" aria-hidden="true" />
+          {{ previewLoading ? "正在加载视频…" : previewFailed ? "重试视频预览" : "打开视频预览" }}
+        </span>
+      </button>
       <div v-else class="videoEmpty" role="img" aria-label="暂无生成视频">
         <icon-camera-ai :size="48" stroke="1.25" aria-hidden="true" />
       </div>
@@ -120,14 +128,15 @@
       </el-card>
     </template>
   </nodeSkeleton>
-  <videoActions ref="actions" :file="outputFile" :src="previewUrl" :disabled="generating || deleting || uploading" />
+  <videoActions ref="actions" :file="outputFile" :disabled="generating || deleting || uploading" />
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCard, ElOption, ElOptionGroup, ElLoading, ElDropdown, ElDropdownMenu, ElDropdownItem, ElInput } from "element-plus";
-import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerStop, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
+import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerPlay, IconPlayerStop, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
 import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeVideoRequest, type NodeHandle } from "@vidora/nodes-scaffold/runtime";
+import { useCanvasFlow } from "@vidora/nodes-scaffold/flowCompat";
 import { groupNodeModels } from "@vidora/node-shared/groupNodeModels";
 import modelLabel from "@vidora/node-shared/modelLabel";
 import modelSelect from "@vidora/node-shared/modelSelect";
@@ -350,10 +359,55 @@ function getGenerationInput(prompt: string): Omit<NodeVideoRequest, "directory">
   };
 }
 const outputFile = computed(() => outputs.value.video?.dataType === "VIDEO" ? outputs.value.video.value : undefined);
-const previewUrl = files.useFileUrl(
-  outputFile,
-  (error) => showNodeError(error, "视频读取失败")
-);
+const { getSelectedNodes } = useCanvasFlow();
+const previewElement = ref<HTMLElement>();
+const previewRequested = ref(false);
+const previewVisible = ref<boolean>();
+const previewPoster = ref("");
+const previewTime = ref(0);
+const previewFailed = ref(false);
+const previewInUse = computed(() => !!(player.value?.playing || player.value?.capturing || player.value?.fullscreen));
+const wantsPreview = computed(() => !!outputFile.value && (previewRequested.value || (node.selected && getSelectedNodes.value.length === 1)));
+const previewFile = computed(() => !previewFailed.value && (previewInUse.value || (wantsPreview.value && previewVisible.value)) ? outputFile.value : undefined);
+const previewUrl = files.useFileUrl(previewFile, error => {
+  previewFailed.value = true;
+  showNodeError(error, "视频读取失败");
+});
+const previewLoading = computed(() => !!previewFile.value && !previewUrl.value);
+
+function openPreview() {
+  previewFailed.value = false;
+  previewRequested.value = true;
+}
+
+// ACT: 只追踪已经请求预览或正在使用的节点。离屏释放播放器，不卸载节点运行时。
+watch([previewElement, () => wantsPreview.value || previewInUse.value], ([element, active], _previous, onCleanup) => {
+  previewVisible.value = undefined;
+  if (!element || !active) return;
+  if (typeof IntersectionObserver === "undefined") {
+    previewVisible.value = true;
+    return;
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    previewVisible.value = entry?.isIntersecting ?? false;
+  }, { rootMargin: "160px" });
+  observer.observe(element);
+  onCleanup(() => observer.disconnect());
+}, { flush: "post" });
+watch([previewVisible, previewInUse], ([visible, inUse]) => {
+  if (visible === false && !inUse) previewRequested.value = false;
+});
+watch(() => node.selected, selected => { if (!selected) previewRequested.value = false; });
+watch(() => player.value?.poster, poster => { if (poster) previewPoster.value = poster; });
+watch(previewFile, (file, previous) => {
+  if (!file && previous === outputFile.value && player.value) previewTime.value = player.value.currentTime;
+});
+watch(outputFile, () => {
+  previewPoster.value = "";
+  previewTime.value = 0;
+  previewFailed.value = false;
+  videoWidth.value = 0;
+}, { flush: "sync" });
 
 onMounted(() => {
   window.addEventListener("vidora:plugin-installed", refreshProviderModels);
@@ -605,7 +659,7 @@ nodeTools.register({
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     --nodeMediaHeight: 100%;
 
-    .videoEmpty { min-height: 0; height: 100%; }
+    .videoEmpty, .videoCover { min-height: 0; height: 100%; }
   }
 
   position: relative;
@@ -620,6 +674,40 @@ nodeTools.register({
     place-items: center;
     min-height: 144px;
     color: var(--el-text-color-placeholder);
+  }
+
+  .videoCover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: var(--nodeMediaHeight, 240px);
+    padding: 0;
+    border: 0;
+    background: var(--el-fill-color-darker);
+    color: var(--el-text-color-primary);
+    cursor: pointer;
+
+    &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
+    &:disabled { cursor: wait; }
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .previewLabel {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: var(--el-border-radius-base);
+      background: var(--el-bg-color-overlay);
+    }
   }
 
   :deep(.el-loading-mask) {

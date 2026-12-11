@@ -10,8 +10,9 @@ export function normalizeCanvasNodes(nodes: CanvasFileNode[]): Node[] {
   return nodes.map(node => node.parentId || !node.parentNode ? node : { ...node, parentId: node.parentNode });
 }
 
-export function serializeCanvasFile(nodes: Node[], edges: Edge[], viewport: Viewport) {
-  return {
+export function serializeCanvasGraphPrefix(nodes: Node[], edges: Edge[]) {
+  // ACT: 缓存去掉末尾换行和右花括号的 JSON；保存视口时复用节点与连线文本，仍写完整画布文件。
+  return JSON.stringify({
     vidoraCanvas: true as const,
     nodes: nodes.map(node => {
       const { parentId, selected, measured, dragging, resizing, ...saved } = node as Node & {
@@ -24,8 +25,12 @@ export function serializeCanvasFile(nodes: Node[], edges: Edge[], viewport: View
       const classNames = edgeClass.split(/\s+/).filter(name => name && name !== "edgeActive" && name !== "edgeHighlight");
       return classNames.length ? { ...edge, class: classNames.join(" ") } : edge;
     }),
-    viewport,
-  };
+  }, null, 2).slice(0, -2);
+}
+
+export function serializeCanvasFile(graphPrefix: string, viewport: Viewport) {
+  const viewportJson = JSON.stringify(viewport, null, 2).replaceAll("\n", "\n  ");
+  return `${graphPrefix},\n  "viewport": ${viewportJson}\n}\n`;
 }
 
 export type DocumentNode = { canvasPath: string; nodeId: string; label: string; nodeType?: string; parentNode?: string };
@@ -71,8 +76,8 @@ export async function findRemainingCanvas(files: Files, excludedPath: string, si
   }
 }
 
-export async function readCanvasFiles(files: Files, path = "", options: Omit<DocumentNodeOptions, "canvasPath"> = {}) {
-  const { signal, onError } = options;
+export async function readCanvasFiles(files: Files, path = "", options: Omit<DocumentNodeOptions, "canvasPath"> & { skip?: (path: string) => boolean } = {}) {
+  const { signal, onError, skip } = options;
   signal?.throwIfAborted();
   const entries = path ? (await files.list(path.slice(0, path.lastIndexOf("/") + 1), signal)).entries.filter(entry => entry.path === path) : (await files.list("", signal)).entries;
   signal?.throwIfAborted();
@@ -86,7 +91,7 @@ export async function readCanvasFiles(files: Files, path = "", options: Omit<Doc
         if (entry.name.toLowerCase() !== "assets") entries.push(...(await files.list(entry.path, signal)).entries);
         continue;
       }
-      if (!/\.json$/i.test(entry.name) || !await isCanvasFile(files, entry.path, signal)) continue;
+      if (!/\.json$/i.test(entry.name) || skip?.(entry.path) || !await isCanvasFile(files, entry.path, signal)) continue;
       const data = await files.readJson<CanvasFile>(entry.path, signal);
       signal?.throwIfAborted();
       if (data?.vidoraCanvas !== true || !Array.isArray(data.nodes) || !Array.isArray(data.edges) || !data.viewport

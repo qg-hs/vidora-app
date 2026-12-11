@@ -12,13 +12,14 @@ import { onActivated, onBeforeUnmount, onDeactivated, ref, shallowReactive, shal
 import { DockviewVue, type DockviewApi, type DockviewReadyEvent } from "dockview-vue";
 import { ElMessage } from "element-plus";
 import type { ExtResource } from "@vidora/ext-scaffold/runtime";
+import { workspaceFilesChanged, type WorkspaceFilesChange } from "@vidora/nodes-scaffold/workspaceFiles";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { settings, settingsStorage } from "@/stores/settings";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { waitForControlValue } from "@/lib/mcpControl";
 import { isCanvasFile } from "@/pages/workspace/canvasFile";
 import type { DocumentNode, DocumentNodeOptions } from "../canvas/canvasFiles";
-import fileTree, { type FileAction, type FileTreeItem, type TreeSelection } from "./components/fileTree.vue";
+import fileTree, { type FileAction, type FileTreeChanges, type FileTreeItem, type TreeSelection } from "./components/fileTree.vue";
 import openWithDialog from "./components/openWithDialog.vue";
 import quickOpen from "./components/quickOpen.vue";
 import workspaceSearch from "./components/workspaceSearch.vue";
@@ -64,7 +65,8 @@ let opening = Promise.resolve();
 let fileRevision = 0;
 const active = ref(true);
 const ready = ref(false);
-let refreshFileTree = () => {};
+let updateFileTree: ((changes?: FileTreeChanges) => void) | undefined;
+function refreshFileTree(changes?: FileTreeChanges) { updateFileTree?.(changes); }
 let restoring = false;
 let rebuilding = false;
 let treeWidth = 260;
@@ -173,7 +175,8 @@ function onLayoutReady({ api }: DockviewReadyEvent) {
   });
   tree.group.header.hidden = true;
   let treeRevision = 0;
-  refreshFileTree = () => tree.api.updateParameters({ revision: ++treeRevision });
+  updateFileTree = changes => tree.api.updateParameters({ revision: ++treeRevision, changes });
+  scheduleFileTreeRefresh();
   tree.group.locked = "no-drop-target";
   const center = api.addGroup({ direction: "right", referenceGroup: tree.group });
   center.header.hidden = true;
@@ -199,13 +202,41 @@ function resizeDocumentLayout() {
 }
 
 let fileTreeRefreshTimer: ReturnType<typeof setTimeout> | undefined;
-function scheduleFileTreeRefresh() {
-  if (!active.value || lifetime.signal.aborted) return;
-  clearTimeout(fileTreeRefreshTimer);
+const pendingTreePaths = new Set<string>();
+const pendingCanvasPaths = new Set<string>();
+let assetsChanged = false;
+
+function scheduleFileTreeRefresh(event?: Event) {
+  if (lifetime.signal.aborted) return;
+  if (event) {
+    const change = (event as CustomEvent<WorkspaceFilesChange>).detail;
+    if (!change) assetsChanged = true;
+    else if (change.directory === directory) {
+      for (const value of [...(Array.isArray(change.paths) ? change.paths : []), change.canvasPath]) {
+        if (typeof value !== "string" || /^(?:[\\/]|[a-z][\w+.-]*:)|\0/i.test(value)) continue;
+        const parts = value.replaceAll("\\", "/").split("/").filter(part => part && part !== ".");
+        if (!parts.length || parts.includes("..")) continue;
+        (value === change.canvasPath ? pendingCanvasPaths : pendingTreePaths).add(parts.join("/"));
+      }
+    }
+  }
+  if (!active.value || !updateFileTree || fileTreeRefreshTimer !== undefined || !(assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
+  // 短窗口合并同批完成的资源，不让持续生成反复重置计时器。
   fileTreeRefreshTimer = setTimeout(() => {
     fileTreeRefreshTimer = undefined;
-    if (active.value && !lifetime.signal.aborted) refreshFileTree();
-  }, 300);
+    flushFileTreeChanges();
+  }, 100);
+}
+
+function flushFileTreeChanges(root = false) {
+  if (!active.value || lifetime.signal.aborted || !updateFileTree || !(root || assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
+  clearTimeout(fileTreeRefreshTimer);
+  fileTreeRefreshTimer = undefined;
+  const changes = { root, assets: assetsChanged, paths: [...pendingTreePaths], canvasPaths: [...pendingCanvasPaths] };
+  pendingTreePaths.clear();
+  pendingCanvasPaths.clear();
+  assetsChanged = false;
+  refreshFileTree(changes);
 }
 
 async function onEditorReady({ api }: DockviewReadyEvent) {
@@ -334,7 +365,7 @@ async function openSelectionNow(selection: TreeSelection, signal: AbortSignal, f
     () => {
       editorApi.value?.getPanel(id)?.api.close();
       // 节点删除先落盘，再重读 JSON 文件树，避免立即刷新读到删除前的节点。
-      if (!changingFiles && !lifetime.signal.aborted) void props.flushNodes().then(refreshFileTree).catch(reportError);
+      if (!changingFiles && !lifetime.signal.aborted) void props.flushNodes().then(() => refreshFileTree(nodeResource && { canvasPaths: [nodeResource.path] })).catch(reportError);
     }, async path => {
       await openSelection({ filePath: path, label: path.split("/").at(-1)! });
       refreshFileTree();
@@ -609,7 +640,7 @@ async function performFileAction(currentDirectory: string, action: "copy" | "ren
   refreshFileTree();
 }
 window.addEventListener("vidora:ext-updated", refreshExtensions);
-window.addEventListener("vidora:workspace-files-changed", scheduleFileTreeRefresh);
+window.addEventListener(workspaceFilesChanged, scheduleFileTreeRefresh);
 function beforeUnload(event: BeforeUnloadEvent) {
   saveLayout();
   if (![...sessions.values()].some(session => session.context.dirty)) return;
@@ -640,7 +671,7 @@ function refreshDocuments(force = false) {
   visibleSessions = visible;
   drainRefreshQueue();
 }
-function onWindowFocus() { refreshDocuments(true); }
+function onWindowFocus() { refreshDocuments(true); flushFileTreeChanges(true); }
 function onDocumentKeydown(event: KeyboardEvent) {
   if (!active.value || event.altKey || !(event.ctrlKey || event.metaKey)) return;
   const target = event.target instanceof Element ? event.target : undefined;
@@ -666,11 +697,14 @@ function onDocumentKeydown(event: KeyboardEvent) {
 window.addEventListener("beforeunload", beforeUnload);
 window.addEventListener("focus", onWindowFocus);
 window.addEventListener("keydown", onDocumentKeydown, true);
+let documentActivated = false;
 onActivated(() => {
   active.value = true;
   for (const session of uniqueSessions()) session.context.active = true;
   refreshDocuments(true);
-  refreshFileTree();
+  if (documentActivated) flushFileTreeChanges(true);
+  else scheduleFileTreeRefresh();
+  documentActivated = true;
   // ACT: KeepAlive 恢复时 dockview 可能仍按隐藏前尺寸布局，空白需滚动才出现；下一帧显式按当前尺寸重排。
   requestAnimationFrame(resizeDocumentLayout);
 });
@@ -684,7 +718,7 @@ onDeactivated(() => {
 });
 onBeforeUnmount(() => {
   window.removeEventListener("vidora:ext-updated", refreshExtensions);
-  window.removeEventListener("vidora:workspace-files-changed", scheduleFileTreeRefresh);
+  window.removeEventListener(workspaceFilesChanged, scheduleFileTreeRefresh);
   window.removeEventListener("beforeunload", beforeUnload);
   window.removeEventListener("focus", onWindowFocus);
   window.removeEventListener("keydown", onDocumentKeydown, true);

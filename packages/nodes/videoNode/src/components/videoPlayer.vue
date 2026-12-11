@@ -63,7 +63,7 @@ import { IconPlayerPlay, IconPlayerPause, IconVolume, IconVolumeOff, IconPhotoSc
 import { useNodeFiles } from "@vidora/nodes-scaffold/workspaceFiles";
 import { useMediaPreview } from "@vidora/node-shared/mediaPreview";
 
-const { src, label = "节点视频", readOnly = false } = defineProps<{ src: string; label?: string; readOnly?: boolean }>();
+const { src, label = "节点视频", readOnly = false, initialTime = 0 } = defineProps<{ src: string; label?: string; readOnly?: boolean; initialTime?: number }>();
 const emit = defineEmits<{ loadedmetadata: [event: Event] }>();
 const video = ref<HTMLVideoElement>();
 const fullscreen = ref(false);
@@ -95,7 +95,14 @@ watch(playbackSrc, () => {
   currentTime.value = 0;
   duration.value = 0;
 }, { flush: "sync" });
-onBeforeUnmount(() => captureController?.abort());
+onBeforeUnmount(() => {
+  captureController?.abort();
+  const element = video.value;
+  if (!element) return;
+  element.pause();
+  element.removeAttribute("src");
+  element.load();
+});
 
 async function enterFullscreen() {
   if (!video.value || !ready.value) return;
@@ -108,7 +115,7 @@ async function enterFullscreen() {
   }
 }
 
-defineExpose({ enterFullscreen, ready, capturing, captureFrame, previewSrc: playbackSrc });
+defineExpose({ enterFullscreen, ready, capturing, captureFrame, previewSrc: playbackSrc, poster, playing, fullscreen, currentTime });
 
 function formatTime(value: number) {
   const seconds = Math.floor(Number.isFinite(value) ? Math.max(0, value) : 0);
@@ -118,6 +125,7 @@ function formatTime(value: number) {
 function readMetadata(event: Event) {
   const value = video.value?.duration ?? 0;
   duration.value = Number.isFinite(value) ? value : 0;
+  if (initialTime > 0 && duration.value) seek(initialTime);
   emit("loadedmetadata", event);
 }
 

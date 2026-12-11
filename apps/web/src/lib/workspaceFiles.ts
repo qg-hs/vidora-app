@@ -4,6 +4,7 @@ import { actualPlatform } from "./platform";
 import { toValue, type MaybeRefOrGetter } from "vue";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { registerApiLanguage } from "@/lib/i18n";
+import { notifyWorkspaceFilesChanged } from "@vidora/nodes-scaffold/workspaceFiles";
 
 type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
 export type TextSnapshot = { text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" };
@@ -50,7 +51,9 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
   }
 
   async function importImage(url: string) {
-    const { data } = await client.post<{ data: { path: string; mimeType: string } }>("/importImage", { directory: getDirectory(), url });
+    const directory = getDirectory();
+    const { data } = await client.post<{ data: { path: string; mimeType: string } }>("/importImage", { directory, url });
+    notifyWorkspaceFilesChanged({ directory, paths: [data.data.path] });
     return data.data;
   }
 
@@ -134,6 +137,8 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     const directory = getDirectory();
     await client.put("/write", content, { params: { directory, path, exclusive }, signal, headers: { "Content-Type": "application/octet-stream" } });
     invalidateUrls(directory, path);
+    // 已存在画布的自动保存不改变目录；节点结构变更由画布单独通知。
+    if (exclusive || cachePath(path).startsWith("assets/")) notifyWorkspaceFilesChanged({ directory, paths: [path] });
   }
 
   function writeJson(path: string, data: unknown, exclusive = false) {
@@ -145,12 +150,14 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     await client.post("/rename", { directory, path, target });
     invalidateUrls(directory, path);
     invalidateUrls(directory, target);
+    notifyWorkspaceFilesChanged({ directory, paths: [path, target] });
   }
 
   async function copy(path: string, target: string) {
     const directory = getDirectory();
     await client.post("/copy", { directory, path, target });
     invalidateUrls(directory, target);
+    notifyWorkspaceFilesChanged({ directory, paths: [target] });
   }
 
   async function reveal(path: string) {
@@ -167,10 +174,13 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     const directory = getDirectory();
     await client.delete("/remove", { data: { directory, path, recursive } });
     invalidateUrls(directory, path);
+    notifyWorkspaceFilesChanged({ directory, paths: [path] });
   }
 
   async function mkdir(path: string) {
-    await client.post("/mkdir", { directory: getDirectory(), path });
+    const directory = getDirectory();
+    await client.post("/mkdir", { directory, path });
+    notifyWorkspaceFilesChanged({ directory, paths: [path] });
   }
 
   // ACT: 当前目录逐次读取；跨 await 或防抖的操作传入目录字符串，固定本次目标。

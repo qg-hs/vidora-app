@@ -99,6 +99,7 @@ import type { DocumentNode, DocumentNodeOptions } from "../../canvas/canvasFiles
 type CanvasNodeSelection = { canvasPath: string; nodeId: string; label: string };
 type FileSelection = { filePath: string; label: string };
 export type TreeSelection = CanvasNodeSelection | FileSelection;
+export type FileTreeChanges = { paths?: string[]; canvasPaths?: string[]; root?: boolean; assets?: boolean };
 export type FileAction = "copy" | "rename" | "move" | "delete" | "reveal" | "create" | "mkdir" | "openWith";
 export type FileTreeItem = {
   key: string;
@@ -120,6 +121,7 @@ const props = defineProps<{
   params?: IDockviewPanelProps<{
     directory: string;
     revision?: number;
+    changes?: FileTreeChanges;
     selection: ShallowRef<TreeSelection | undefined>;
     open: (selection: TreeSelection, preview?: boolean) => void;
     quickOpen?: () => void;
@@ -139,6 +141,7 @@ const loadError = ref("");
 const childrenByKey = shallowReactive(new Map<string, FileTreeItem[]>());
 const loadingKeys = shallowReactive(new Set<string>());
 const pendingLoads = new Map<string, Promise<void>>();
+const staleKeys = new Set<string>();
 const currentKey = ref<string>();
 const menu = ref<DropdownInstance>();
 const menuAnchor = shallowRef({ getBoundingClientRect: () => new DOMRect() });
@@ -156,6 +159,8 @@ const expandedKeys = ref<string[]>([]);
 const searchTerm = ref("");
 const searchResults = shallowRef<FileTreeItem[]>([]);
 const searching = ref(false);
+const searchChanges = ref(0);
+let searchAgain = false;
 let searchRevision = 0;
 let locatingKey: string | undefined;
 const assetNodes = new Map<AbortSignal, Promise<Map<string, DocumentNode[]>>>();
@@ -594,8 +599,7 @@ function syncCurrentSelection() {
 watch([activeSelection, treeRows, () => loadingKeys.size], syncCurrentSelection, { immediate: true, flush: "post" });
 watch(activeSelection, () => { focusedItem.value = undefined; });
 
-function refreshTree(keepContent = false) {
-  clearDrag();
+function refreshTree(reset = false) {
   treeController.abort();
   treeController = new AbortController();
   assetNodes.clear();
@@ -603,10 +607,58 @@ function refreshTree(keepContent = false) {
   pendingLoads.clear();
   loadingKeys.clear();
   loadError.value = "";
-  checkedItems.value = [];
-  // ACT: 画布/文档切换后的后台刷新保留现有行，先显示缓存再替换，避免整棵结构树空白等待。
-  if (!keepContent) childrenByKey.clear();
+  staleKeys.clear();
+  if (reset) {
+    clearDrag();
+    checkedItems.value = [];
+    childrenByKey.clear();
+  } else {
+    // 缓存保留用于显示，但手动刷新时已展开的目录和画布都要重新读取。
+    for (const key of childrenByKey.keys()) if (key === "root" || !key.startsWith('["node",')) staleKeys.add(key);
+  }
   if (directory.value) void loadChildren(rootItem.value);
+}
+
+function refreshBranches({ paths = [], canvasPaths = [], root, assets }: FileTreeChanges) {
+  const branches = new Map<string, FileTreeItem>();
+  const add = (item: FileTreeItem) => branches.set(item.key, item);
+  function findParent(path: string) {
+    let parent = rootItem.value;
+    for (const name of path.split("/").slice(0, -1)) {
+      const child = childrenByKey.get(parent.key)?.find(item => item.type === "directory" && pathIdentity(item.name) === pathIdentity(name));
+      if (!child) break;
+      parent = child;
+    }
+    return parent;
+  }
+  if (root) add(rootItem.value);
+  for (const path of paths) add(findParent(path));
+  for (const path of canvasPaths) {
+    const parent = findParent(path);
+    add(childrenByKey.get(parent.key)?.find(item => item.type === "canvas" && pathIdentity(item.path) === pathIdentity(path)) ?? parent);
+  }
+  const assetDirectory = childrenByKey.get("root")?.find(item => item.type === "directory" && pathIdentity(item.path) === pathIdentity("assets"));
+  if (assets) {
+    // 旧插件只通知有素材变化，兼容刷新素材目录及当前展开的分支。
+    function addAssetBranch(item: FileTreeItem) {
+      add(item);
+      for (const child of childrenByKey.get(item.key) ?? []) if (child.type === "directory" && expandedSet.value.has(child.key)) addAssetBranch(child);
+    }
+    if (assetDirectory) addAssetBranch(assetDirectory);
+    else add(rootItem.value);
+  }
+  if (canvasPaths.length || paths.some(path => /\.json$/i.test(path) && !pathIdentity(path).startsWith("assets/"))) {
+    assetNodes.delete(treeController.signal);
+    if (assetDirectory) add(assetDirectory);
+  }
+  for (const item of branches.values()) {
+    staleKeys.add(item.key);
+    if (item.key === "root" || expandedSet.value.has(item.key)) void loadChildren(item);
+  }
+  if (searchTerm.value.trim()) {
+    if (searching.value) searchAgain = true;
+    else searchChanges.value++;
+  }
 }
 
 function locateItem(item: FileTreeItem) {
@@ -664,8 +716,12 @@ async function createEntry(folder: boolean, item = currentItem()) {
   }
 }
 
-watch(directory, () => { clipboard.value = undefined; focusedItem.value = undefined; locatingKey = undefined; menu.value?.handleClose(); loadTreeState(); refreshTree(); }, { flush: "sync", immediate: true });
-watch(() => props.params?.params.revision, () => refreshTree(true));
+watch(directory, () => { clipboard.value = undefined; focusedItem.value = undefined; locatingKey = undefined; menu.value?.handleClose(); loadTreeState(); refreshTree(true); }, { flush: "sync", immediate: true });
+watch(() => props.params?.params.revision, () => {
+  const changes = props.params?.params.changes;
+  if (changes) refreshBranches(changes);
+  else refreshTree();
+});
 onBeforeUnmount(() => { clearDrag(); treeVersion.value++; searchRevision++; treeController.abort(); assetNodes.clear(); menu.value?.handleClose(); });
 
 async function readCanvasItems(currentDirectory: string, path: string, signal: AbortSignal) {
@@ -703,7 +759,22 @@ function readNodeIndex(currentDirectory: string, signal: AbortSignal) {
   return pending;
 }
 
-async function readDirectory(currentDirectory: string, path: string, signal: AbortSignal) {
+function labelAsset(item: FileTreeItem, index: Map<string, DocumentNode[]>) {
+  const nodes = item.type === "directory" ? index.get(pathIdentity(item.name)) : undefined;
+  if (!nodes?.length) return item;
+  const types = new Set(nodes.map(node => node.nodeType));
+  return { ...item, displayLabel: [...new Set(nodes.map(node => node.label))].join(" / "), nodeId: item.name,
+    nodeType: types.size === 1 ? nodes[0]!.nodeType : undefined,
+    nodeLocations: nodes.map(node => `${node.label} · ${node.canvasPath}`) };
+}
+
+const treeNameCollator = new Intl.Collator("zh-CN", { numeric: true });
+function sortTreeItems(items: FileTreeItem[]) {
+  return items.sort((left, right) => Number(left.type !== "directory") - Number(right.type !== "directory")
+    || fileExtension(left).localeCompare(fileExtension(right), "zh-CN") || treeNameCollator.compare(left.displayLabel || left.name, right.displayLabel || right.name));
+}
+
+async function readDirectory(currentDirectory: string, path: string, signal: AbortSignal, withAssetLabels = false) {
   const version = treeVersion.value;
   const files = useWorkspaceFiles(currentDirectory);
   signal.throwIfAborted();
@@ -711,7 +782,7 @@ async function readDirectory(currentDirectory: string, path: string, signal: Abo
   signal.throwIfAborted();
   if (version !== treeVersion.value || currentDirectory !== directory.value) return [];
   let nodeIndex: Map<string, DocumentNode[]> | undefined;
-  if (pathIdentity(path) === pathIdentity("assets") && props.params?.params.readNodes) {
+  if (withAssetLabels && pathIdentity(path) === pathIdentity("assets") && props.params?.params.readNodes) {
     try { nodeIndex = await readNodeIndex(currentDirectory, signal); }
     catch (error) {
       signal.throwIfAborted();
@@ -726,15 +797,7 @@ async function readDirectory(currentDirectory: string, path: string, signal: Abo
       signal.throwIfAborted();
       const entry = entries[cursor++]!;
       const item: FileTreeItem = { ...entry, key: JSON.stringify([entry.type, entry.path]), isLeaf: entry.type === "file" || undefined };
-      const nodes = entry.type === "directory" ? nodeIndex?.get(pathIdentity(entry.name)) : undefined;
-      if (nodes?.length) {
-        const types = new Set(nodes.map(node => node.nodeType));
-        items.push({ ...item, displayLabel: [...new Set(nodes.map(node => node.label))].join(" / "), nodeId: entry.name,
-          nodeType: types.size === 1 ? nodes[0]!.nodeType : undefined,
-          nodeLocations: nodes.map(node => `${node.label} · ${node.canvasPath}`) });
-        continue;
-      }
-      if (entry.type !== "file" || !entry.name.toLowerCase().endsWith(".json")) { items.push(item); continue; }
+      if (entry.type !== "file" || !entry.name.toLowerCase().endsWith(".json")) { items.push(nodeIndex ? labelAsset(item, nodeIndex) : item); continue; }
       try {
         const canvas = await isCanvasFile(files, entry.path, signal);
         if (canvas !== undefined) items.push(canvas ? { ...item, key: JSON.stringify(["canvas", entry.path]), type: "canvas", isLeaf: undefined } : item);
@@ -745,29 +808,28 @@ async function readDirectory(currentDirectory: string, path: string, signal: Abo
       }
     }
   }));
-  return items.sort((left, right) => Number(left.type !== "directory") - Number(right.type !== "directory")
-    || fileExtension(left).localeCompare(fileExtension(right), "zh-CN") || (left.displayLabel || left.name).localeCompare(right.displayLabel || right.name, "zh-CN", { numeric: true }));
+  return sortTreeItems(items);
 }
 
-watch([searchTerm, directory, treeVersion], ([term, currentDirectory], _previous, onCleanup) => {
+watch([searchTerm, directory, treeVersion, searchChanges], ([term, currentDirectory], _previous, onCleanup) => {
   const revision = ++searchRevision;
   const query = term.trim().toLocaleLowerCase();
   focusedItem.value = undefined;
   treeVirtualizer.value.scrollToOffset(0);
   searchResults.value = [];
-  searching.value = false;
+  searchAgain = false;
   checkedItems.value = [];
+  searching.value = !!query && !!currentDirectory;
   if (!query || !currentDirectory) return;
   const controller = new AbortController();
   const timer = setTimeout(async () => {
-    searching.value = true;
     const results: FileTreeItem[] = [];
     const pending = [""];
     try {
       // ACT: 搜索按目录逐层读取完整文件名和节点名，不缓存内容；大工作区可改为服务端索引。
       for (let index = 0; index < pending.length; index++) {
         let items: FileTreeItem[];
-        try { items = await readDirectory(currentDirectory, pending[index]!, controller.signal); }
+        try { items = await readDirectory(currentDirectory, pending[index]!, controller.signal, true); }
         catch (error) {
           controller.signal.throwIfAborted();
           if (revision === searchRevision) loadError.value = `跳过无法读取的目录“${pending[index] || "工作区"}”：${error instanceof Error ? error.message : "请检查权限"}`;
@@ -792,26 +854,43 @@ watch([searchTerm, directory, treeVersion], ([term, currentDirectory], _previous
       }
       void nextTick(syncCurrentSelection);
     } catch (error) { if (revision === searchRevision) loadError.value = error instanceof Error ? error.message : "搜索文件失败"; }
-    finally { if (revision === searchRevision) searching.value = false; }
+    finally {
+      if (revision === searchRevision) {
+        searching.value = false;
+        if (searchAgain) searchChanges.value++;
+      }
+    }
   }, 200);
   onCleanup(() => { clearTimeout(timer); controller.abort(); assetNodes.delete(controller.signal); });
 });
+
+function dropBranch(key: string) {
+  for (const item of childrenByKey.get(key) ?? []) if (!item.isLeaf) dropBranch(item.key);
+  childrenByKey.delete(key);
+  pendingLoads.delete(key);
+  staleKeys.delete(key);
+  loadingKeys.delete(key);
+}
 
 function loadChildren(item: FileTreeItem): Promise<void> {
   const currentDirectory = directory.value;
   const version = treeVersion.value;
   const signal = treeController.signal;
   const path = item.path;
-  if (!currentDirectory || item.isLeaf || childrenByKey.has(item.key)) return Promise.resolve();
+  if (!currentDirectory || item.isLeaf || (childrenByKey.has(item.key) && !staleKeys.has(item.key))) return Promise.resolve();
   const pending = pendingLoads.get(item.key);
   if (pending) return pending;
+  staleKeys.delete(item.key);
   loadError.value = "";
   loadingKeys.add(item.key);
-  const task = (async () => {
+  const task = Promise.resolve().then(async () => {
     try {
       let items = await (item.type === "canvas" ? readCanvasItems(currentDirectory, path, signal) : readDirectory(currentDirectory, path, signal));
-      if (version !== treeVersion.value || currentDirectory !== directory.value) return;
+      if (version !== treeVersion.value || currentDirectory !== directory.value || pendingLoads.get(item.key) !== task) return;
+      const previous = childrenByKey.get(item.key);
+      const isAssetDirectory = item.type === "directory" && pathIdentity(path) === pathIdentity("assets");
       if (item.type === "canvas") {
+        for (const node of previous ?? []) if (!node.isLeaf) dropBranch(node.key);
         const byKey = new Map(items.map(node => [node.key, node]));
         for (const node of items) if (!node.isLeaf) childrenByKey.set(node.key, []);
         for (const node of items) if (node.parentKey) childrenByKey.get(node.parentKey)!.push(node);
@@ -822,18 +901,43 @@ function loadChildren(item: FileTreeItem): Promise<void> {
         }
         if (locatingKey && byKey.has(locatingKey)) persistTreeState();
         items = items.filter(node => !node.parentKey);
+      } else {
+        const nextKeys = new Set(items.map(child => child.key));
+        const removed = (previous ?? []).filter(child => !nextKeys.has(child.key));
+        for (const child of removed) if (!child.isLeaf) dropBranch(child.key);
+        if (removed.length && checkedItems.value.length) {
+          checkedItems.value = checkedItems.value.filter(checked => !removed.some(child => checked.key === child.key
+            || child.type === "directory" && checked.path.startsWith(`${child.path}/`)));
+        }
+        // 没有目录结构变化时复用行，切回文档不会让虚拟列表重新计算整棵树。
+        if (!isAssetDirectory && previous?.length === items.length && previous.every((child, index) => child.key === items[index]?.key)) items = previous;
       }
       childrenByKey.set(item.key, items);
       for (const child of items) if (expandedSet.value.has(child.key)) void loadChildren(child);
+      if (isAssetDirectory && props.params?.params.readNodes) {
+        // 目录先可操作，再异步补齐素材归属；只给当前这一版列表打标签。
+        const index = readNodeIndex(currentDirectory, signal);
+        void index.then(nodes => {
+          if (signal.aborted || assetNodes.get(signal) !== index || childrenByKey.get(item.key) !== items) return;
+          const labelled = items.map(child => labelAsset(child, nodes));
+          if (labelled.some((child, i) => child !== items[i])) childrenByKey.set(item.key, sortTreeItems(labelled));
+        }, error => {
+          if (!signal.aborted && childrenByKey.get(item.key) === items) loadError.value = `节点名称读取失败，暂时显示原目录名：${error instanceof Error ? error.message : "请刷新重试"}`;
+        });
+      }
     } catch (error) {
-      if (version === treeVersion.value && currentDirectory === directory.value) {
+      if (version === treeVersion.value && currentDirectory === directory.value && pendingLoads.get(item.key) === task) {
         const message = axios.isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : undefined;
         loadError.value = `读取${path || "工作区"}失败：${message || (error instanceof Error ? error.message : "请重试")}。可重新展开目录或刷新重试。`;
       }
     } finally {
-      if (version === treeVersion.value) { pendingLoads.delete(item.key); loadingKeys.delete(item.key); }
+      if (version === treeVersion.value && pendingLoads.get(item.key) === task) {
+        pendingLoads.delete(item.key);
+        loadingKeys.delete(item.key);
+        if (staleKeys.has(item.key) && (item.key === "root" || expandedSet.value.has(item.key))) void loadChildren(item);
+      }
     }
-  })();
+  });
   pendingLoads.set(item.key, task);
   return task;
 }

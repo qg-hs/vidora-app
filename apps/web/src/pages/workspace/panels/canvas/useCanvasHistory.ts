@@ -6,7 +6,7 @@ import { useNodeEvent } from "@vidora/nodes-scaffold/nodeEvent";
 
 type CanvasSnapshot = { nodes: Node[]; edges: Edge[]; key: string };
 
-export function useCanvasHistory(flow: CanvasFlow, binding: () => string) {
+export function useCanvasHistory(flow: CanvasFlow, binding: () => string, onStructureChange: () => void) {
   const snapshots = shallowRef<CanvasSnapshot[]>([]);
   const cursor = ref(-1);
   const applying = ref(false);
@@ -38,6 +38,7 @@ export function useCanvasHistory(flow: CanvasFlow, binding: () => string) {
     if (!binding() || applying.value || grouping.value) return;
     const snapshot = capture();
     if (snapshot.key === snapshots.value[cursor.value]?.key) return;
+    const hadSnapshot = cursor.value >= 0;
     // ACT: 最多保存 100 步画布结构；节点内部内容、生成结果和外部文件不属于撤销历史。
     snapshots.value = [...snapshots.value.slice(0, cursor.value + 1), snapshot].slice(-101);
     cursor.value = snapshots.value.length - 1;
@@ -45,6 +46,7 @@ export function useCanvasHistory(flow: CanvasFlow, binding: () => string) {
     const edgeIds = new Set(snapshots.value.flatMap(item => item.edges.map(edge => edge.id)));
     for (const id of nodeReferences.keys()) if (!nodeIds.has(id)) nodeReferences.delete(id);
     for (const id of edgeReferences.keys()) if (!edgeIds.has(id)) edgeReferences.delete(id);
+    if (hadSnapshot) onStructureChange();
   }
 
   const record = debounce(commit, 0);

@@ -4,7 +4,7 @@ import { isTypeCompatible, type NodeData, type NodeHandle } from "./connection";
 import { isNodeOutput, type NodeOutputs } from "./values";
 import { useNodeEvent } from "./nodeEvent";
 import { nodeTools } from "./nodeTools";
-import { useNodeFiles } from "./workspaceFiles";
+import { notifyWorkspaceFilesChanged, useNodeFiles } from "./workspaceFiles";
 import { useNodeAi } from "./nodeAi";
 import { useNodeFfmpeg } from "./nodeFfmpeg";
 import { useNodeAsr } from "./nodeAsr";
@@ -36,10 +36,15 @@ export function useNode<T extends NodeOutputs = NodeOutputs>(options: NodeOption
       && (!defaultOutput || defaultOutput.dataType === output.dataType);
   }));
   const outputs = ref({ ...options.outputs, ...savedOutputs }) as Ref<T>;
-  // ACT: 节点输出可能来自后台生成、合成或替换，通知文档文件树刷新工作区文件；自身自动保存不经过 outputs。
-  watch(outputs, () => {
-    if (typeof window !== "undefined") window.dispatchEvent(new Event("vidora:workspace-files-changed"));
-  }, { deep: true, flush: "post" });
+  const getWorkspaceDirectory = inject<() => string>("workspaceDirectory");
+  // 后台任务在服务端落盘；只跟踪媒体路径的增减，不让正文或预览数据变更刷新文件树。
+  watch(() => Object.values(outputs.value).flatMap(output => typeof output?.value === "object" && output.value?.url ? [output.value.url] : []), (current, previous) => {
+    const paths = [...new Set([...current.filter(path => !previous.includes(path)), ...previous.filter(path => !current.includes(path))])];
+    if (!paths.length || !getWorkspaceDirectory) return;
+    let directory: string;
+    try { directory = getWorkspaceDirectory(); } catch { return; }
+    notifyWorkspaceFilesChanged({ directory, paths });
+  }, { flush: "post" });
   const nodeProps = computed(() => ({
     previewReady: previewReady.value,
     label: typeof node.data.label === "string" ? node.data.label : options.label,

@@ -90,7 +90,7 @@ import { showNodeError } from "@vidora/node-shared/showNodeError";
 import { processVideo } from "../videoProcessing";
 import { useMediaPreview } from "@vidora/node-shared/mediaPreview";
 
-const props = defineProps<{ file?: NodeMediaValue; src: string; disabled?: boolean }>();
+const props = defineProps<{ file?: NodeMediaValue; src?: string; disabled?: boolean }>();
 const { node } = useNode();
 const { addNodes, addEdges, removeNodes, findNode, getNodes, nodeTypes, removeSelectedElements, addSelectedNodes, nodesSelectionActive, fitView, setCenter } = useVueFlow();
 const files = useNodeFiles();
@@ -101,7 +101,11 @@ const batchHistory = inject<(action: () => Promise<void>) => Promise<void>>("bat
 const actionLabels = { extractAudio: "提取音轨", separate: "分离音视频", trim: "截取片段" };
 const action = ref<keyof typeof actionLabels>("trim");
 const visible = ref(false);
-const { src: playbackSrc, preparing: preparingPreview, error: previewError, handleError, handleLoaded } = useMediaPreview(() => visible.value && action.value === "trim" ? props.src : "", "video");
+const trimming = computed(() => visible.value && action.value === "trim");
+const trimFileUrl = files.useFileUrl(() => trimming.value && props.src === undefined ? props.file : undefined, error => {
+  ElMessage.error(error instanceof Error ? error.message : "视频读取失败");
+});
+const { src: playbackSrc, preparing: preparingPreview, error: previewError, handleError, handleLoaded } = useMediaPreview(() => trimming.value ? props.src ?? trimFileUrl.value : "", "video");
 const processing = ref(false);
 const creatingAnalysis = ref(false);
 const hasRetakeModel = ref(false);

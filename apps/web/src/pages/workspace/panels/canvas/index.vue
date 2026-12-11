@@ -130,7 +130,7 @@
 
 <script setup lang="ts">
 import { t, translate } from "@vidora/i18n/vue";
-import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, onScopeDispose, provide, ref, shallowReactive, shallowRef, watch, watchEffect } from "vue";
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, onScopeDispose, provide, reactive, ref, shallowReactive, shallowRef, watch, watchEffect } from "vue";
 import axios from "axios";
 import { debounce } from "lodash-es";
 import { ElMessage } from "element-plus";
@@ -145,7 +145,7 @@ import type { CanvasContext } from "@vidora/tool-canvas/runtime";
 import { loadNodeComponent } from "./loadNodeComponent";
 import { useCanvasHistory } from "./useCanvasHistory";
 import { copyNodeToClipboard, copyNodesToClipboard, nodeClipboardCommand, readClipboardNodes } from "./nodeClipboard";
-import { normalizeCanvasNodes, remapNodeReferences, serializeCanvasFile } from "./canvasFiles";
+import { normalizeCanvasNodes, remapNodeReferences, serializeCanvasFile, serializeCanvasGraphPrefix } from "./canvasFiles";
 import { readClipboardFiles, readClipboardImage, readClipboardText, writeClipboardImage } from "@/lib/clipboard";
 import nodeMenu from "./components/nodeMenu.vue";
 import remoteNode from "./components/remoteNode.vue";
@@ -258,8 +258,10 @@ flow.onNodeDragStop(({ nodes }) => {
   if (copy) copy.finish();
   else finishGroupDrag(flow.getNodes.value, nodes as unknown as CanvasNode[]);
 });
-const canvasHistory = useCanvasHistory(flow, () =>
-  project.value?.directory && canvasId.value ? JSON.stringify([project.value.directory, canvasId.value]) : ""
+const canvasHistory = useCanvasHistory(
+  flow,
+  () => project.value?.directory && canvasId.value ? JSON.stringify([project.value.directory, canvasId.value]) : "",
+  scheduleCanvasGraphSave,
 );
 const { canUndo, canRedo } = canvasHistory;
 provide("batchCanvasHistory", canvasHistory.batch);
@@ -731,13 +733,31 @@ let savePaused = false;
 let saveCancelled = false;
 let changedWhilePaused = false;
 let saveRevision = 0;
+let graphSnapshot: { directory: string; fileName: string; prefix: string } | undefined;
+
+function captureCanvasSave(directory: string, fileName: string) {
+  if (!graphSnapshot || graphSnapshot.directory !== directory || graphSnapshot.fileName !== fileName) {
+    const { nodes, edges } = toObject();
+    graphSnapshot = { directory, fileName, prefix: serializeCanvasGraphPrefix(nodes, edges) };
+  }
+  const { x, y, zoom } = viewport.value;
+  return serializeCanvasFile(graphSnapshot.prefix, { x, y, zoom });
+}
+
 const saveCanvas = debounce((directory: string, fileName: string) => {
-  const flow = toObject();
   const revision = saveRevision;
+  let content: string | undefined;
+  let captureError: unknown;
+  try {
+    content = captureCanvasSave(directory, fileName);
+  } catch (error) {
+    captureError = error;
+  }
   // ACT: 同页保存按顺序完成，防止慢请求覆盖后续修改；不处理多个客户端的并发编辑。
   saving = saving.then(async () => {
     try {
-      await useWorkspaceFiles(directory).writeJson(fileName, serializeCanvasFile(flow.nodes, flow.edges, flow.viewport));
+      if (content === undefined) throw captureError;
+      await useWorkspaceFiles(directory).write(fileName, content);
       saveError = undefined;
       canvasSaveError.value = "";
       if (revision === saveRevision) canvasDirty.value = false;
@@ -767,8 +787,13 @@ function scheduleCanvasSave() {
   if (directory && canvasId.value) saveCanvas(directory, canvasId.value);
 }
 
-function scheduleCanvasChange() {
+function scheduleCanvasGraphSave() {
+  graphSnapshot = undefined;
   scheduleCanvasSave();
+}
+
+function scheduleCanvasChange() {
+  scheduleCanvasGraphSave();
   canvasHistory.record();
 }
 
@@ -808,10 +833,15 @@ watch(
         scheduleCanvasChange,
         { deep: true, flush: "post" }
       );
-      const stopData = watch(() => element.data, scheduleCanvasSave, { deep: true, flush: "post" });
+      // Vue Flow 2 的节点对象为 markRaw；监听插件修改的同一个 data 响应式代理。
+      const readData = () => {
+        const data = element.data;
+        return data && typeof data === "object" ? reactive(data) : data;
+      };
+      const stopData = watch(readData, scheduleCanvasGraphSave, { deep: true, flush: "post" });
       const stopName = isNode(element)
         ? watch(
-            () => element.data?.label,
+            () => readData()?.label,
             () => canvasHistory.record(),
             { flush: "post" }
           )
@@ -877,6 +907,7 @@ watch(
       canvasController.abort(new Error("画布已重新加载，本次画布调用已停止"));
       canvasController = new AbortController();
     }
+    graphSnapshot = undefined;
     if (!savePaused) saveCanvas.flush();
   },
   { flush: "sync" }
@@ -918,6 +949,8 @@ async function saveCanvasState(action?: () => Promise<void>) {
         saveCanvas(project.value.directory, canvasId.value);
         changedWhilePaused = false;
       }
+      // 节点 save 钩子可能同步更新运行态对象；有待写内容时，显式 flush 仍以当前图为准。
+      if (canvasDirty.value) graphSnapshot = undefined;
       saveCanvas.flush();
       await saving;
       if (saveError) throw saveError;
@@ -944,6 +977,7 @@ function cancelCanvasSave() {
   saveCancelled = true;
   savePaused = true;
   changedWhilePaused = false;
+  graphSnapshot = undefined;
   saveCanvas.cancel();
 }
 function canUseCanvasClipboard(event: Event) {
@@ -1282,6 +1316,7 @@ onBeforeUnmount(() => {
   workspaceController.abort(new Error("工作区已关闭"));
   canvasController.abort(new Error("画布已关闭"));
   enabledNodesByName.clear();
+  graphSnapshot = undefined;
   saveCanvas.flush();
   loadRequest++;
 });
