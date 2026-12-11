@@ -32,6 +32,18 @@ const plugin: ToolPlugin = {
   validateConfig: config => configSchema.parse(config),
   createTools(context) {
     async function execute(request: z.infer<typeof processSchema>, signal?: AbortSignal) {
+      let hasInput = Boolean(request.options?.source);
+      for (const [index, step] of request.steps.entries()) {
+        if (step.method === "input" || step.method === "addInput" || step.method === "mergeAdd") {
+          const [path] = step.args;
+          if (step.args.length !== 1 || typeof path !== "string" || !path || step.undefinedArgs?.includes(0)) {
+            throw new Error(`steps[${index}].${step.method} 只接受一个工作区文件路径，不要传 -i；-f、-safe 等选项放到该输入之后的 inputOptions。`);
+          }
+          hasInput = true;
+        } else if (!hasInput && ["inputOption", "inputOptions", "addInputOption", "addInputOptions", "withInputOption", "withInputOptions"].includes(step.method)) {
+          throw new Error(`steps[${index}].${step.method} 必须在添加输入后调用，请先调用 input 或通过 options.source 指定输入。`);
+        }
+      }
       let details: unknown;
       let error: Error | undefined;
       let filenames: unknown;
@@ -71,6 +83,7 @@ const plugin: ToolPlugin = {
       promptSnippet: "使用 ffmpeg 处理本地媒体，ffprobe 查询媒体信息；按用户要求选择输出位置。",
       promptGuidelines: [
         '截帧示例：{"steps":[{"method":"input","args":["assets/input.mp4"]},{"method":"seekInput","args":[1]},{"method":"frames","args":[1]},{"method":"output","args":["assets/frame.png"]}]}。',
+        'input 只传一个文件路径，不传 -i。每个输入先用 input 添加，再用 inputOptions 配置。concat 清单的前两步示例：[{"method":"input","args":["assets/edit/concat.txt"]},{"method":"inputOptions","args":["-f","concat"]}]。清单内的相对路径以清单所在目录为基准。',
         'inputOptions/outputOptions 按 fluent 原生语法传参，不额外拆分空格。含空格的元数据使用 args:["-metadata","title=a b"]，不要再嵌套数组。先用 operation={"method":"availableEncoders","args":[]} 等查询实际能力，不猜测本机编码器。',
         "除非用户要求覆盖，否则使用新文件名；所有显式路径及参数、滤镜和媒体清单中引用的文件都应位于当前工作区。",
       ],
