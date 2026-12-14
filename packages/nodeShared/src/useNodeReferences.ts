@@ -127,34 +127,66 @@ export function useNodeReferences(handleId = "in") {
     if (disposed || findNode(id) !== node) throw new Error("节点已变化，请重新操作");
     if (!flow.nodesConnectable.value || node.connectable === false) throw new Error("当前画布不允许连接参考图");
     const type = "remote-imageNode";
-    if (!flow.nodeTypes?.value?.[type]) throw new Error("请先启用图片节点插件");
-    const entries = references.map((reference, index) => {
-      const sourceId = crypto.randomUUID();
-      const edgeId = crypto.randomUUID();
-      const key = encodeURIComponent(JSON.stringify([sourceId, "image"]));
-      const position = { x: node.computedPosition.x - 400, y: node.computedPosition.y + index * 320 };
-      return { reference, sourceId, edgeId, key, position };
+    const byPath = new Map<string, { source: string; sourceHandle: string; edgeId?: string; disabled?: boolean }>();
+    const keyOf = (path: string) => path.replaceAll("\\", "/").split("/").filter(part => part && part !== ".").join("/");
+    for (const item of materialMentions.value) {
+      if (item.dataType !== "IMAGE" || !item.media) continue;
+      const key = keyOf(item.media.url);
+      const existing = byPath.get(key);
+      if (!existing || (!item.disabled && (existing.disabled || findNode(item.source)?.type === "remote-imageGenerationNode"))) {
+        byPath.set(key, item);
+      }
+    }
+    for (const edge of flow.getEdges.value) {
+      if (edge.target !== id || edge.targetHandle !== handleId || !edge.sourceHandle) continue;
+      const output = findNode<NodeData>(edge.source)?.data.outputs?.[edge.sourceHandle];
+      if (output?.dataType === "IMAGE") byPath.set(keyOf(output.value.url), { source: edge.source, sourceHandle: edge.sourceHandle, edgeId: edge.id });
+    }
+    const pending: { sourceId: string; reference: typeof references[number] }[] = [];
+    const edges: { id: string; source: string; sourceHandle: string; target: string; targetHandle: string }[] = [];
+    const results = references.map(reference => {
+      const key = keyOf(reference.path);
+      let entry = byPath.get(key);
+      if (entry?.disabled) throw new Error("现有图片节点暂不可连接，请检查端口或节点状态");
+      if (!entry) {
+        if (!flow.nodeTypes?.value?.[type]) throw new Error("请先启用图片节点插件");
+        entry = { source: crypto.randomUUID(), sourceHandle: "image" };
+        pending.push({ sourceId: entry.source, reference });
+      }
+      const edgeId = entry.edgeId ?? crypto.randomUUID();
+      if (!entry.edgeId) {
+        const { source, sourceHandle } = entry;
+        edges.push({ id: edgeId, source, sourceHandle, target: id, targetHandle: handleId });
+        byPath.set(key, { source, sourceHandle, edgeId });
+      }
+      return { nodeId: entry.source, edgeId, path: reference.path, mimeType: reference.mimeType };
     });
+    if (!edges.length) return results;
+    const previous = node.data.referenceOrder;
+    const order = refList.value.map(referenceKey);
     await batchHistory(async () => {
       try {
-        flow.addNodes(entries.map(({ sourceId, position, reference }) => ({
+        if (pending.length) flow.addNodes(pending.map(({ sourceId, reference }, index) => ({
           id: sourceId,
           type,
-          position,
+          position: { x: node.computedPosition.x - 400, y: node.computedPosition.y + index * 320 },
           data: {
             label: reference.label?.trim() || "参考图",
             outputs: { image: { dataType: "IMAGE", value: { url: reference.path, mimeType: reference.mimeType } } },
           },
         })));
-        flow.addEdges(entries.map(({ sourceId, edgeId }) => ({ id: edgeId, source: sourceId, sourceHandle: "image", target: id, targetHandle: handleId })));
-        node.data.referenceOrder = { ...node.data.referenceOrder, [handleId]: [...(node.data.referenceOrder?.[handleId] ?? []), ...entries.map(entry => entry.key)] };
+        flow.addEdges(edges);
+        node.data.referenceOrder = { ...previous, [handleId]: [...order, ...edges.map(referenceKey)] };
         await nextTick();
+        if (edges.some(edge => !flow.findEdge(edge.id))) throw new Error("图片参考连线未生效，请检查画布");
       } catch (error) {
-        flow.removeNodes(entries.map(entry => entry.sourceId), true, false);
+        node.data.referenceOrder = previous;
+        flow.removeEdges(edges.map(edge => edge.id));
+        if (pending.length) flow.removeNodes(pending.map(entry => entry.sourceId), true, false);
         throw error;
       }
     });
-    return entries.map(({ sourceId, edgeId, reference }) => ({ nodeId: sourceId, edgeId, path: reference.path, mimeType: reference.mimeType }));
+    return results;
   }
 
   async function addImageReference(path: string, mimeType: string, label?: string) {
@@ -165,6 +197,6 @@ export function useNodeReferences(handleId = "in") {
   return { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference, addImageReference, addImageReferences };
 }
 
-function referenceKey(item: { source: string; sourceHandle: string }) {
+export function referenceKey(item: { source: string; sourceHandle: string }) {
   return encodeURIComponent(JSON.stringify([item.source, item.sourceHandle]));
 }

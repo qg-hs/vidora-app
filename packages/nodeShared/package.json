@@ -18,6 +18,7 @@
     "./modelSelect": "./src/components/modelSelect.vue",
     "./showNodeError": "./src/showNodeError.ts",
     "./useNodeReferences": "./src/useNodeReferences.ts",
+    "./useShotBindings": "./src/useShotBindings.ts",
     "./useNodeGeneration": "./src/useNodeGeneration.ts",
     "./useModelForm": "./src/useModelForm.ts",
     "./useAudioTranscription": "./src/useAudioTranscription.ts",

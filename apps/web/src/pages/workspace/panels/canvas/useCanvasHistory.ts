@@ -1,7 +1,7 @@
 import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { debounce } from "lodash-es";
 import { type Node, type Edge } from "@xyflow/vue";
-import { useVueFlow, type CanvasFlow } from "./flowCompat";
+import { toFlowNode, type CanvasFlow } from "./flowCompat";
 import { useNodeEvent } from "@vidora/nodes-scaffold/nodeEvent";
 
 type CanvasSnapshot = { nodes: Node[]; edges: Edge[]; key: string };
@@ -13,7 +13,7 @@ export function useCanvasHistory(flow: CanvasFlow, binding: () => string, onStru
   const grouping = ref(0);
   const nodeReferences = new Map<string, Node>();
   const edgeReferences = new Map<string, Edge>();
-  const nodeRuntimeFields = new Set(["data", "computedPosition", "handleBounds", "selected", "dimensions", "isParent", "resizing", "dragging", "events", "initialized"]);
+  const nodeRuntimeFields = new Set(["data", "internals", "measured", "computedPosition", "handleBounds", "selected", "dimensions", "isParent", "resizing", "dragging", "events", "initialized"]);
   const edgeRuntimeFields = new Set(["data", "selected", "sourceNode", "targetNode", "sourceX", "sourceY", "targetX", "targetY", "events", "initialized"]);
   let revision = 0;
   let dragging = false;
@@ -81,8 +81,9 @@ export function useCanvasHistory(flow: CanvasFlow, binding: () => string, onStru
         throw new Error("画布已发生变化，请重新撤销或重做");
       }
       flow.setNodes(snapshot.nodes.map(saved => {
-        const node = flow.findNode(saved.id);
-        if (node) {
+        const current = flow.findNode(saved.id);
+        if (current) {
+          const node = toFlowNode(current);
           restoreFields(node, saved, nodeRuntimeFields);
           if (Object.hasOwn(saved.data ?? {}, "label")) node.data.label = saved.data!.label;
           else delete node.data.label;

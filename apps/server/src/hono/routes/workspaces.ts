@@ -51,6 +51,16 @@ const fileQuerySchema = z.object({
   path: z.string().max(4096),
 });
 
+workspaces.get("/files/videoPoster", async c => {
+  const parsed = fileQuerySchema.extend({ path: z.string().min(1).max(4096) }).safeParse(c.req.query());
+  if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
+  const { path } = await u.workspaceFile.resolveWorkspaceFile(toHttpRequest(c), parsed.data.directory, parsed.data.path);
+  const poster = await u.mediaPreview.readVideoPoster(path);
+  c.header("Cache-Control", "no-store");
+  if (!poster) return c.body(null, 204);
+  return c.body(new Uint8Array(poster), 200, { "Content-Type": "image/jpeg" });
+});
+
 const writeQuerySchema = fileQuerySchema.extend({
   exclusive: z.enum(["true", "false"]).optional(),
   expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),

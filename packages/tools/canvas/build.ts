@@ -10,7 +10,8 @@ await createToolConfig({
 所有读取都有条数和体积上限，检查 hasMore/nextCursor 与截断信息；空列表但 hasMore 为 true 仍需继续扫描。继续分页时保留原查询参数，只替换 cursor，游标失效时重新查询。全图任务逐批完成，只保留进度摘要和游标，不将全部节点详情累积到上下文。
 使用实际提供的画布操作工具修改画布，不直接写入画布 JSON 代替界面操作。新建或切换画布后，后续操作针对返回的新画布。
 节点业务参数和执行行为通过已注册的 nodeTools 操作；nodeId、node:functionName 和参数结构以 getNodeTools 返回值为准，args 根据用户任务填写，不能猜测未注册的函数或字段。
-节点函数参数校验失败时尚未执行，按返回的 parameters 修正 args 后再调用，不原样重复提交；不同函数负责的参数须分别调用对应函数。
+例如：nodeTools({ nodeId, name: "node:setPrompt", args: { prompt: "一张角色设定板" } })。args 只传 prompt，不传 text 或 label；改节点显示名称用 renameNodes；改图片尺寸或比例先用 node:getConfig 查询能力，再单独调用 node:setConfig。
+节点函数参数校验失败时尚未执行：根据 issues 定位错误（unrecognized_keys 表示传入了多余字段），按返回的 parameters 修正 args。只重提这次失败的调用，不原样重试、不重做已成功的操作；不同函数负责的参数须分别调用对应函数。
 连线前核对输出端口、输入端口及类型兼容性；节点位置使用画布坐标，合理留出内容和连线空间。已有节点能够复用时不要重复创建。
 deleteNodes、moveNodes、renameNodes、deleteEdges 均一次接受多个目标，涉及多个节点或连线时合并为一次调用，不要逐个单独调用；任一目标校验失败则整批不生效，按返回的错误修正后重提该批。
 connectNodes 先按 source、sourceHandle、target、targetHandle 去重。少量连线一次提交；大量连线按目标节点分组，每批建议约 20 条，尽量不拆同一目标节点的输入连线。只有单批保证校验失败时整批不执行；需要全部连线一次生效时，在 64 条上限内一次提交，超出则说明限制，不拆批执行。

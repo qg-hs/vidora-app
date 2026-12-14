@@ -1,6 +1,7 @@
 import axios from "axios";
 import { ElMessage } from "element-plus";
 import { isTauri } from "./apiUrl";
+import { getWorkspaceDownloadBlob } from "./workspaceFiles";
 
 export default async function saveFile(content: Blob | (() => Promise<Blob>), fileName: string): Promise<boolean> {
   if (isTauri()) {
@@ -24,6 +25,18 @@ export default async function saveFile(content: Blob | (() => Promise<Blob>), fi
   return true;
 }
 
+async function saveDownload(url: URL, fileName: string) {
+  if (url.protocol !== "blob:") {
+    return saveFile(() => axios.get<Blob>(url.href, { responseType: "blob" }).then(({ data }) => data), fileName);
+  }
+  // ACT: 复用已加载的工作区原文件，不对 blob: 发送 API 请求。先持有 Blob，避免另存为期间预览回收链接。
+  const blob = getWorkspaceDownloadBlob(url.href) ?? await fetch(url.href).then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.blob();
+  }).catch(cause => { throw new Error("无法读取当前预览，请重新打开素材后再下载", { cause }); });
+  return saveFile(blob, fileName);
+}
+
 export function registerDownloads() {
   const pending = new WeakSet<HTMLAnchorElement>();
   function handleDownload(event: MouseEvent) {
@@ -36,7 +49,7 @@ export function registerDownloads() {
     pending.add(link);
     link.dispatchEvent(new CustomEvent("downloadstate", { detail: true }));
     // ACT: 捕获同源下载以兼容已安装节点。
-    void saveFile(() => axios.get<Blob>(url.href, { responseType: "blob" }).then(({ data }) => data), link.download || "download").catch(error => {
+    void saveDownload(url, link.download || "download").catch(error => {
       ElMessage.error(axios.isAxiosError<{ message?: string }>(error) ? error.response?.data?.message || error.message : error instanceof Error ? error.message : "保存文件失败");
     }).finally(() => {
       pending.delete(link);

@@ -72,7 +72,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { getNodesBounds, type Node, type XYPosition } from "@xyflow/vue";
-import { useVueFlow } from "../flowCompat";
+import { toFlowNode, useVueFlow } from "../flowCompat";
 import type { CanvasNode } from "../flowCompat";
 import { ElButton, ElCard, ElColorPicker, ElMessage, ElPopover } from "element-plus";
 import {
@@ -212,12 +212,12 @@ function groupNodes(selection: CanvasNode[]) {
     data: { label: "分组" },
   };
   const nodes: Node[] = flow.getNodes.value.map(node => rootIds.has(node.id) ? {
-    ...node,
+    ...toFlowNode(node),
     parentId: id,
     position: { x: node.computedPosition.x - position.x, y: node.computedPosition.y - position.y },
     extent: undefined,
     expandParent: false,
-  } : node);
+  } : toFlowNode(node));
   nodes.splice(nodes.findIndex(node => rootIds.has(node.id)), 0, group);
   flow.setNodes(nodes);
   return [id];
@@ -257,22 +257,22 @@ function mergeGroups(selection: CanvasNode[]) {
   const parentId = groups.every(node => node.parentId === first.parentId) ? first.parentId : undefined;
   const parentPosition = flow.findNode(parentId)?.computedPosition ?? { x: 0, y: 0 };
   const style = first.style;
-  const merged: CanvasNode = {
-    ...first,
+  const merged: Node = {
+    ...toFlowNode(first),
     parentId,
     position: { x: bounds.x - parentPosition.x, y: bounds.y - parentPosition.y },
-    dimensions: { width: bounds.width, height: bounds.height },
+    measured: { width: bounds.width, height: bounds.height },
     style: { ...style, width: `${bounds.width}px`, height: `${bounds.height}px` },
   };
   const nodes: Node[] = flow.getNodes.value.flatMap(node => {
     if (groupIds.has(node.id)) return [];
     return node.parentId && groupIds.has(node.parentId) ? [{
-      ...node,
+      ...toFlowNode(node),
       parentId: first.id,
       position: { x: node.computedPosition.x - bounds.x, y: node.computedPosition.y - bounds.y },
       extent: undefined,
       expandParent: false,
-    }] : [node];
+    }] : [toFlowNode(node)];
   });
   const firstChild = nodes.findIndex(node => node.parentId === first.id);
   nodes.splice(firstChild < 0 ? nodes.length : firstChild, 0, merged);

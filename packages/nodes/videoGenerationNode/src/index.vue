@@ -39,11 +39,20 @@
         :initialTime="previewTime"
         label="生成视频"
         @loadedmetadata="resizeVideo" />
-      <button v-else-if="outputFile" type="button" class="videoCover nodrag" :disabled="previewLoading" @click.stop="openPreview">
+      <button
+        v-else-if="outputFile"
+        type="button"
+        class="videoCover nodrag"
+        :class="{ hasPoster: previewPoster }"
+        :disabled="previewLoading"
+        :aria-label="previewLabel"
+        :title="previewLabel"
+        @click.stop="openPreview">
         <img v-if="previewPoster" :src="previewPoster" alt="" draggable="false" />
-        <span class="previewLabel">
-          <icon-player-play :size="18" aria-hidden="true" />
-          {{ previewLoading ? "正在加载视频…" : previewFailed ? "重试视频预览" : "打开视频预览" }}
+        <span class="previewControl" aria-hidden="true">
+          <el-icon v-if="previewLoading" class="is-loading" :size="18"><icon-loader-2 :size="18" /></el-icon>
+          <icon-refresh v-else-if="previewFailed" :size="18" />
+          <icon-player-play-filled v-else :size="18" />
         </span>
       </button>
       <div v-else class="videoEmpty" role="img" aria-label="暂无生成视频">
@@ -70,6 +79,7 @@
         <div v-if="!data.retake && frameMode" class="referenceHint">
           {{ selectedMode === "startFrameOptional" ? "仅一张图片时作为尾帧；两张图片按顺序作为首帧、尾帧" : "图片引用按顺序作为首帧、尾帧" }}
         </div>
+        <div v-else-if="!data.retake && mediaCounts.video" class="referenceHint">参考视频仅发送画面，不包含原音轨。</div>
         <el-input v-if="data.retake" v-model="data.prompt" type="textarea" :rows="2" :disabled="generating || deleting"
           placeholder="描述要重拍的内容，以及希望保留的画面或动作" aria-label="重拍提示词" />
         <promptInput v-else v-model="data.promptModel" v-model:text="data.prompt" :references="referenceMentions" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" expandable />
@@ -133,8 +143,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
-import { ElButton, ElCard, ElOption, ElOptionGroup, ElLoading, ElDropdown, ElDropdownMenu, ElDropdownItem, ElInput } from "element-plus";
-import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerPlay, IconPlayerStop, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
+import { ElButton, ElCard, ElOption, ElOptionGroup, ElLoading, ElDropdown, ElDropdownMenu, ElDropdownItem, ElIcon, ElInput } from "element-plus";
+import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerPlayFilled, IconPlayerStop, IconLoader2, IconRefresh, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
 import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeVideoRequest, type NodeHandle } from "@vidora/nodes-scaffold/runtime";
 import { useCanvasFlow } from "@vidora/nodes-scaffold/flowCompat";
 import { groupNodeModels } from "@vidora/node-shared/groupNodeModels";
@@ -144,6 +154,7 @@ import { showNodeError } from "@vidora/node-shared/showNodeError";
 import { useNodeGeneration } from "@vidora/node-shared/useNodeGeneration";
 import { getModelFormValues, useModelForm } from "@vidora/node-shared/useModelForm";
 import { useNodeReferences } from "@vidora/node-shared/useNodeReferences";
+import { useShotBindings } from "@vidora/node-shared/useShotBindings";
 import { getPromptText } from "@vidora/node-shared/promptText";
 import promptInput from "@vidora/node-shared/promptInput";
 import videoPlayer from "@vidora/node-video/videoPlayer";
@@ -164,7 +175,7 @@ defineOptions({
   ] satisfies NodeHandle[],
 });
 const vLoading = ElLoading.directive;
-const { id, node, nodeProps, nodeEvent, outputs, files, ai, updateNodeInternals } = useNode({
+const { id, node, nodeProps, nodeEvent, outputs, files, ai, previewReady, updateNodeInternals } = useNode({
   label: "视频生成",
   onModelsChanged: () => void refreshProviderModels(),
 });
@@ -248,11 +259,15 @@ const mediaCounts = computed(() => ({
   audio: refList.value.filter((item) => item.dataType === "AUDIO").length,
 }));
 const matchingModes = computed(() => getMatchingModes(selectedModel.value));
+const validateShot = useShotBindings({
+  busy: () => generating.value || pendingRecovery.value || uploading.value || deleting.value || !!data.value.retake,
+  videoModes: image => getMatchingModes(selectedModel.value, { ...mediaCounts.value, image }),
+});
 
-function getMatchingModes(choice?: NodeMediaModel) {
+function getMatchingModes(choice?: NodeMediaModel, counts = mediaCounts.value) {
   return (choice?.mode ?? []).filter((mode) => {
-    const { image, video, audio } = mediaCounts.value;
-    if (Array.isArray(mode)) return image + video + audio > 0 && Object.entries(mediaCounts.value).every(([type, count]) =>
+    const { image, video, audio } = counts;
+    if (Array.isArray(mode)) return image + video + audio > 0 && Object.entries(counts).every(([type, count]) =>
       count <= Number(mode.find((item) => item.startsWith(`${type}Reference:`))?.split(":")[1] ?? 0)
     );
     if (mode === "text") return image + video + audio === 0;
@@ -346,7 +361,7 @@ function getGenerationInput(prompt: string): Omit<NodeVideoRequest, "directory">
     duration: data.value.duration,
     resolution: data.value.resolution || undefined,
     ratio: data.value.ratio,
-    generateAudio: choice.audio === "optional" ? data.value.generateAudio : choice.audio,
+    generateAudio: choice.audio === "optional" ? data.value.generateAudio : choice.audio === true,
     other: Object.keys(data.value.other).length ? { ...data.value.other } : undefined,
     outputDirectory: `assets/${id}`,
     images: frameMode.value ? undefined : images,
@@ -374,6 +389,7 @@ const previewUrl = files.useFileUrl(previewFile, error => {
   showNodeError(error, "视频读取失败");
 });
 const previewLoading = computed(() => !!previewFile.value && !previewUrl.value);
+const previewLabel = computed(() => previewLoading.value ? "正在加载视频…" : previewFailed.value ? "重试视频预览" : "打开视频预览");
 
 function openPreview() {
   previewFailed.value = false;
@@ -398,12 +414,24 @@ watch([previewVisible, previewInUse], ([visible, inUse]) => {
   if (visible === false && !inUse) previewRequested.value = false;
 });
 watch(() => node.selected, selected => { if (!selected) previewRequested.value = false; });
-watch(() => player.value?.poster, poster => { if (poster) previewPoster.value = poster; });
+watch([outputFile, previewReady], async ([file, ready], _previous, onCleanup) => {
+  previewPoster.value = "";
+  if (!file || !ready) return;
+  const controller = new AbortController();
+  let url = "";
+  onCleanup(() => {
+    controller.abort();
+    if (url) URL.revokeObjectURL(url);
+  });
+  try {
+    const poster = await files.getWorkspaceFiles().readVideoPoster?.(file.url, controller.signal);
+    if (poster && !controller.signal.aborted) previewPoster.value = url = URL.createObjectURL(poster);
+  } catch { /* 封面可选；读取失败仍允许打开原视频。 */ }
+}, { immediate: true });
 watch(previewFile, (file, previous) => {
   if (!file && previous === outputFile.value && player.value) previewTime.value = player.value.currentTime;
 });
 watch(outputFile, () => {
-  previewPoster.value = "";
   previewTime.value = 0;
   previewFailed.value = false;
   videoWidth.value = 0;
@@ -479,7 +507,7 @@ function selectModel(value: string) {
   if (value && !data.value.retake) modelMemory.set(value);
 }
 
-async function startGeneration() {
+async function startGeneration(shotId?: string) {
   if (cancelling.value) throw new Error("任务正在取消，请稍后重试");
   if (generating.value) throw new Error("视频正在生成，请等待完成");
   if (uploading.value) throw new Error("视频正在替换，请等待完成");
@@ -507,6 +535,7 @@ async function startGeneration() {
       if (reference?.dataType === "STRING" && !reference.value?.trim()) throw new Error(`参考 ${match[1]} 的文本为空，请补充内容或移除提示词中的引用`);
     }
     if (choice.mode?.length && !matchingModes.value.length) throw new Error("当前模型没有适合这些参考素材的生成模式，请更换模型或调整引用");
+    validateShot(input, shotId);
   }
   const workspace = files.getWorkspaceFiles();
   const controller = new AbortController();
@@ -516,6 +545,7 @@ async function startGeneration() {
     .list()
     .then(({ directory }) => {
       controller.signal.throwIfAborted();
+      if (!input.retake) validateShot(input, shotId);
       return generationState.generate("video", { ...input, directory }, controller.signal);
     })
     .then(([result]) => {
@@ -563,6 +593,7 @@ function getConfig() {
       ratio: data.value.ratio,
       mode: selectedMode.value,
       generateAudio: data.value.generateAudio,
+      shotBinding: node.data.shotBinding,
       other: data.value.other,
     },
     models: models.value,
@@ -642,11 +673,11 @@ nodeTools.register({
 nodeTools.register({
   name: "generateVideo",
   description: "启动此节点的后台视频生成，使用当前提示词、模型、模式、时长、分辨率、比例和参考素材；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
-  parameters: z.strictObject({}),
-  execute(_args, { signal }) {
+  parameters: z.strictObject({ shotId: z.string().trim().min(1).max(128).optional().describe("短剧视频必传 bindShot 使用的镜号，普通生成省略") }),
+  execute({ shotId }, { signal }) {
     signal?.throwIfAborted();
     if (data.value.retake) throw new Error("请在画布确认区间后手动重拍");
-    return startGeneration();
+    return startGeneration(shotId);
   },
 });
 </script>
@@ -684,7 +715,7 @@ nodeTools.register({
     height: var(--nodeMediaHeight, 240px);
     padding: 0;
     border: 0;
-    background: var(--el-fill-color-darker);
+    background: var(--el-fill-color);
     color: var(--el-text-color-primary);
     cursor: pointer;
 
@@ -699,14 +730,23 @@ nodeTools.register({
       object-fit: contain;
     }
 
-    .previewLabel {
+    .previewControl {
       position: relative;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: var(--el-border-radius-base);
-      background: var(--el-bg-color-overlay);
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+
+      @media (prefers-reduced-motion: reduce) {
+        .el-icon { animation: none; }
+      }
+    }
+
+    &.hasPoster .previewControl {
+      color: var(--el-color-white);
+      filter: drop-shadow(0 0 1px var(--el-color-black));
     }
   }
 

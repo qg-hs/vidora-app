@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { prepareWorkspaceFfmpeg } from "@/utils/ffmpeg";
 
+export { readVideoPoster } from "./videoPoster";
+
 export type PreviewKind = "video" | "image" | "audio";
 
 let runningPreviews = 0;

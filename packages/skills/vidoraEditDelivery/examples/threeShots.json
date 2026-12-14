@@ -1,0 +1,50 @@
+{
+  "episodeId": "E01",
+  "scriptVersion": "v1",
+  "cutVersion": "C01",
+  "fps": 24,
+  "targetMs": 12000,
+  "storyCards": [
+    {
+      "eventId": "A01",
+      "shotId": "S01",
+      "text": "11 月 11 日 · 傍晚",
+      "timelineInMs": 0,
+      "timelineOutMs": 2000,
+      "requiredFor": ["A03"],
+      "state": "planned"
+    }
+  ],
+  "clips": [
+    {
+      "shotId": "S01",
+      "eventIds": ["A01"],
+      "dialogueIds": ["D01"],
+      "takeId": "T01",
+      "sourceInMs": 250,
+      "sourceOutMs": 4250,
+      "timelineInMs": 0,
+      "timelineOutMs": 4000
+    },
+    {
+      "shotId": "S02",
+      "eventIds": ["A02"],
+      "dialogueIds": ["D02"],
+      "takeId": "T02",
+      "sourceInMs": 500,
+      "sourceOutMs": 4500,
+      "timelineInMs": 4000,
+      "timelineOutMs": 8000
+    },
+    {
+      "shotId": "S03",
+      "eventIds": ["A03"],
+      "dependsOn": ["A01", "A02"],
+      "takeId": "T03",
+      "sourceInMs": 750,
+      "sourceOutMs": 4750,
+      "timelineInMs": 8000,
+      "timelineOutMs": 12000
+    }
+  ]
+}

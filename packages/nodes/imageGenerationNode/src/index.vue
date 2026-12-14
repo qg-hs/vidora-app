@@ -107,7 +107,7 @@
   <imageLighting v-if="lightingVisible" ref="lighting" :src="imagePreviewUrl" :source="outputFile" :target="lightingTarget" :disabled="generating || deleting || uploading || gridSplit?.splitting" @close="lightingVisible = false" />
   <imageMultiAngle v-if="multiAngleVisible" ref="multiAngle" :src="imagePreviewUrl" :source="outputFile" :target="multiAngleTarget" :disabled="generating || deleting || uploading || gridSplit?.splitting" @close="multiAngleVisible = false" />
   <imagePanorama ref="panorama" :src="imagePreviewUrl" :source="outputFile" :disabled="generating || deleting || uploading || editor?.busy || lighting?.generating || multiAngle?.generating || gridSplit?.splitting" @open="openPanorama" />
-  <imageGridSplit ref="gridSplit" :src="imagePreviewUrl" :disabled="generating || deleting || uploading || lighting?.generating || multiAngle?.generating || panorama?.busy" :active="!!node.selected" />
+  <imageGridSplit ref="gridSplit" :src="imagePreviewUrl" :original="!editor?.previewSrc" :disabled="generating || deleting || uploading || lighting?.generating || multiAngle?.generating || panorama?.busy" :active="!!node.selected" />
   <el-image-viewer v-if="inpaintPreviewVisible && inpaintGuideUrl" :urlList="[inpaintGuideUrl]" teleported @close="inpaintPreviewVisible = false" />
   <el-image-viewer
     v-if="previewVisible && previewUrl"
@@ -129,6 +129,7 @@ import modelSelect from "@vidora/node-shared/modelSelect";
 import { showNodeError } from "@vidora/node-shared/showNodeError";
 import { useNodeGeneration } from "@vidora/node-shared/useNodeGeneration";
 import { useNodeReferences } from "@vidora/node-shared/useNodeReferences";
+import { useShotBindings } from "@vidora/node-shared/useShotBindings";
 import { getModelFormValues, useImageModelForm } from "@vidora/node-shared/useModelForm";
 import promptInput from "@vidora/node-shared/promptInput";
 import referenceItem from "@vidora/node-shared/referenceItem";
@@ -201,6 +202,10 @@ let generation: Promise<void> | undefined;
 let modelsRequest: Promise<void> | undefined;
 watch(generating, value => { if (!value && !disposed && !deleting.value && !models.value.length) void loadModels().catch(error => showNodeError(error, "模型读取失败")); });
 const selectedModel = useNodeModelSelection(models, computed({ get: () => data.value.model, set: value => { data.value.model = value; } }));
+const validateShot = useShotBindings({
+  busy: () => !selectedModel.value || generating.value || pendingRecovery.value || uploading.value || deleting.value || !!data.value.inpaint || !!gridSplit.value?.splitting,
+  imageModes: () => selectedModel.value?.mode,
+});
 const modelMemory = useNodeModelMemory("image");
 const getPersistence = useNodePersistence();
 const { sizeOptions, ratioOptions } = useImageModelForm(data, selectedModel);
@@ -337,7 +342,7 @@ async function confirmInpaint() {
   await inpaintEditor.createInpaint({ prompt, images }, new AbortController().signal);
 }
 
-async function startGeneration() {
+async function startGeneration(shotId?: string) {
   if (cancelling.value) throw new Error("任务正在取消，请稍后重试");
   if (generating.value) throw new Error("图片正在生成，请等待完成");
   if (panorama.value?.visible) throw new Error("请先关闭全景图，再启动图片生成");
@@ -370,6 +375,7 @@ async function startGeneration() {
       ? `请先选择图片模型，可选：${choices.slice(0, 12).join("、")}${choices.length > 12 ? " 等" : ""}。请在节点模型选择器中选择后再试。`
       : "没有可用的图片模型，请先在设置中配置图片模型");
   }
+  validateShot(input, shotId);
   const workspace = files.getWorkspaceFiles();
   const controller = new AbortController();
   const inpaintData = data.value.inpaint;
@@ -378,6 +384,7 @@ async function startGeneration() {
   generation = generationState.run(() => workspace.list()
     .then(({ directory }) => {
       controller.signal.throwIfAborted();
+      validateShot(input, shotId);
       return inpaintData
         ? generateInpaint({ ...input, directory }, inpaintData, controller.signal)
         : generationState.generate("image", { ...input, directory }, controller.signal);
@@ -451,6 +458,7 @@ function getConfig() {
       modelId: selectedModel.value?.modelId ?? "",
       size: data.value.size,
       ratio: data.value.ratio,
+      shotBinding: node.data.shotBinding,
       other: { ...data.value.other },
     },
     models: models.value,
@@ -538,7 +546,7 @@ nodeTools.register({
 
 nodeTools.register({
   name: "setReference",
-  description: "将工作区内已有的图片文件加入此图片生成节点的参考图列表，path 使用工作区相对路径；仅在画布没有可复用源节点时使用，已有节点输出请用 connectNodes 直接连接；会自动创建并连接一个图片素材节点，返回 nodeId、edgeId 和参考文件；不启动生成",
+  description: "按工作区相对路径引用图片，优先复用画布同路径输出和已有连线，缺少时才建图片节点；返回 nodeId、edgeId 和参考文件，不启动生成",
   parameters: z.strictObject({
     path: z.string().min(1).max(4096),
     mimeType: z.string().regex(/^image\/[a-zA-Z0-9.+-]+$/),
@@ -556,7 +564,7 @@ nodeTools.register({
 
 nodeTools.register({
   name: "setReferences",
-  description: "将工作区内已有的多张图片一次性加入此图片生成节点的参考图列表，path 使用工作区相对路径；仅在画布没有可复用源节点时使用，已有节点输出请用 connectNodes 直接连接；会批量创建并连接图片素材节点，按数组顺序写入参考顺序；不启动生成",
+  description: "按工作区相对路径批量引用图片，复用已有节点及连线，按数组顺序追加缺项，同一文件只连接一次，不启动生成",
   parameters: z.strictObject({
     references: z.array(z.strictObject({
       path: z.string().min(1).max(4096),
@@ -579,10 +587,10 @@ nodeTools.register({
 nodeTools.register({
   name: "generateImage",
   description: "启动此节点的后台普通图片生成，使用普通生成提示词、模型、分辨率、比例和参考图片；局部重绘模式下须先退出；未配置模型时先调用 getConfig 读取 models，让用户选择后再用 setConfig 设置，不要假设默认模型；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
-  parameters: z.strictObject({}),
-  execute(_args, { signal }) {
+  parameters: z.strictObject({ shotId: z.string().trim().min(1).max(128).optional().describe("短剧分镜生图必传 bindShot 使用的镜号，普通生图省略") }),
+  execute({ shotId }, { signal }) {
     signal?.throwIfAborted();
-    return startGeneration();
+    return startGeneration(shotId);
   },
 });
 </script>

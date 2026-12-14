@@ -2,7 +2,7 @@
 name: canvas-operations
 description: 通过 Vidora 画布工具读取和管理画布、编辑节点与连线、整理布局、调整视口和调用节点函数。用于直接操作画布，或落实已选制作流程的当前任务，不用于决定创作、资产设计、分镜或视频提示词方案。
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   displayName: 画布操作指南
   author: qg-hs
   defaultPrompt: |-
@@ -124,7 +124,7 @@ metadata:
 
 ### 导入已有图片作为参考
 
-优先连接可复用的素材节点。没有可复用节点时，确认图片在工作区内且可读取，再查询目标实际支持的函数：单张用 `node:setReference({ path, mimeType, label? })`，1–20 张用 `node:setReferences({ references: [{ path, mimeType, label? }] })`。两者会新建并连接素材节点，批量按数组顺序加入，不启动生成。只需展示图片或明确设置节点输出时，使用实际提供的 `node:setImage`。导入后按媒体参考规则回读顺序。
+普通连线优先复用源节点。只有路径时，单张用 `node:setReference({ path, mimeType, label? })`，1–20 张用 `node:setReferences({ references: [{ path, mimeType, label? }] })`。同路径复用现有输出和边，只追加缺项，不启动生成。短剧分镜及视频按主流程用 `node:bindShot`，规则宫格按需调用 `node:splitStoryboard`。只需展示图片或明确设置节点输出时，使用实际提供的 `node:setImage`。操作后按媒体参考规则回读顺序。
 
 ### 批量整理节点
 

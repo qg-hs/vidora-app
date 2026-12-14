@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "projectId": "fixtureLastTrain",
+  "episodeId": "E01",
+  "scriptVersion": "v1",
+  "shot": {
+    "shotId": "S02",
+    "eventIds": ["A02"],
+    "dependsOn": ["A01"],
+    "timelineInMs": 4000,
+    "timelineOutMs": 8000,
+    "assetRefs": [
+      "R01@1",
+      "R02@1",
+      "L01Reverse@1",
+      "P01@1"
+    ],
+    "dialogueIds": [
+      "D02"
+    ],
+    "reviewOnlyFrames": []
+  },
+  "segment": {
+    "segmentId": "G02",
+    "shotIds": [
+      "S02"
+    ],
+    "model": {
+      "providerId": "fixtureProvider",
+      "modelId": "fixtureModel"
+    },
+    "mode": "startEndRequired",
+    "requestedMs": 5000,
+    "orderedRefs": [
+      {
+        "frameId": "S02-F01",
+        "role": "start",
+        "fileRef": null
+      },
+      {
+        "frameId": "S02-F02",
+        "role": "end",
+        "fileRef": null
+      }
+    ],
+    "specRevision": 1,
+    "state": "awaitingInputs"
+  },
+  "authorization": {
+    "allowSubmit": false,
+    "maxAttempts": 0,
+    "maxCost": null
+  },
+  "attempts": [],
+  "blockers": [
+    "missingAdoptedFrames",
+    "unverifiedBinding",
+    "noGenerationApproval"
+  ]
+}

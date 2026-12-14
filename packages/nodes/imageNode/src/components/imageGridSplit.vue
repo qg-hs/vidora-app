@@ -61,11 +61,13 @@ import { type Node } from "@xyflow/vue";
 import { useVueFlow } from "@vidora/nodes-scaffold/runtime";
 import { useFlowNode as useNode } from "@vidora/nodes-scaffold/runtime";
 import { ElButton, ElInputNumber, ElMessage, ElPopover } from "element-plus";
-import { uploadNodeFile, useNodeFiles } from "@vidora/nodes-scaffold/runtime";
+import { nodeTools, uploadNodeFile, useNodeFiles, z } from "@vidora/nodes-scaffold/runtime";
+import type { NodeData } from "@vidora/nodes-scaffold/connection";
 import { showNodeError } from "@vidora/node-shared/showNodeError";
+import type { BoardTile } from "@vidora/node-shared/useShotBindings";
 
-const props = defineProps<{ src: string; disabled?: boolean; active: boolean }>();
-const { node } = useNode();
+const props = defineProps<{ src: string; original?: boolean; disabled?: boolean; active: boolean }>();
+const { node } = useNode<NodeData>();
 const { addNodes, findNode, getNodes, getSelectedNodes, nodeTypes, onNodeDragStart, onSelectionStart, onMoveStart } = useVueFlow();
 const files = useNodeFiles();
 const getCanvas = inject<(() => { id: string } | undefined) | undefined>("canvas", undefined);
@@ -81,11 +83,17 @@ const imageSize = ref({ width: 0, height: 0 });
 const validGrid = computed(() => [rows.value, columns.value].every(value => Number.isInteger(value) && value >= 1 && value <= 10));
 const canSplit = computed(() => validGrid.value && rows.value * columns.value > 1 && imageSize.value.width >= columns.value && imageSize.value.height >= rows.value);
 let splitController: AbortController | undefined;
+let splittingOutput = false;
+const outputFile = computed(() => {
+  const image = node.data.outputs?.image;
+  return image?.dataType === "IMAGE" ? image.value : undefined;
+});
 
 watch(() => props.src, () => {
-  splitController?.abort();
+  if (!splittingOutput) splitController?.abort();
   imageSize.value = { width: 0, height: 0 };
 }, { flush: "sync" });
+watch(() => outputFile.value?.url, () => splitController?.abort(), { flush: "sync" });
 watch(() => props.disabled, disabled => {
   if (disabled) { splitController?.abort(); visible.value = false; }
 }, { flush: "sync" });
@@ -112,13 +120,55 @@ function readSize(event: Event) {
 
 async function splitImage() {
   if (splitting.value || props.disabled || !canSplit.value) return;
-  if (!nodeTypes?.value?.["remote-imageNode"]) return void ElMessage.error("请先启用图片节点插件");
+  try {
+    const tiles = await splitTiles(rows.value, columns.value);
+    visible.value = false;
+    ElMessage.success(`已切分为 ${tiles.length} 个图片节点`);
+  } catch (error) {
+    if ((error as Error).name !== "AbortError") showNodeError(error, "宫格切分失败");
+  }
+}
+
+nodeTools.register({
+  name: "splitStoryboard",
+  description: "从本节点实际图片输出本地等分剧情板，cells 为从 1 开始的行优先格号，按指定顺序返回单幅图片节点和路径；重复调用复用同版格位。确认行列和边界后使用，不调用生成模型；将返回的 nodeId 交给视频节点 bindShot 的 frames。",
+  parameters: z.strictObject({
+    rows: z.number().int().min(1).max(10),
+    columns: z.number().int().min(1).max(10),
+    cells: z.array(z.number().int().min(1).max(100)).min(1).max(100),
+  }),
+  execute({ rows, columns, cells }, { signal }) {
+    if (rows * columns < 2 || new Set(cells).size !== cells.length || cells.some(cell => cell > rows * columns)) {
+      throw new Error("分镜板至少两格，所选格号不能重复或越界");
+    }
+    return splitTiles(rows, columns, cells, signal);
+  },
+});
+
+async function splitTiles(rowCount: number, columnCount: number, cells?: number[], signal?: AbortSignal) {
+  if (splitting.value || props.disabled) throw new Error("图片处理中，请稍后重试");
+  if (!nodeTypes?.value?.["remote-imageNode"]) throw new Error("请先启用图片节点插件");
+  const sourcePath = cells || props.original ? outputFile.value?.url : undefined;
+  if (cells && !sourcePath) throw new Error("分镜板尚无可用图片输出");
+  const selected = cells ?? Array.from({ length: rowCount * columnCount }, (_, index) => index + 1);
+  const tiles = new Map<number, { cell: number; nodeId: string; path: string }>();
+  if (sourcePath) {
+    for (const other of getNodes.value) {
+      const { boardTile: tile, outputs } = other.data as NodeData & { boardTile?: BoardTile };
+      if (tile?.source === node.id && tile.sourcePath === sourcePath && tile.rows === rowCount && tile.columns === columnCount
+        && outputs?.image?.dataType === "IMAGE" && outputs.image.value.url === tile.path) {
+        tiles.set(tile.cell, { cell: tile.cell, nodeId: other.id, path: tile.path });
+      }
+    }
+    if (selected.every(cell => tiles.has(cell))) return selected.map(cell => tiles.get(cell)!);
+  }
   splitting.value = true;
+  splittingOutput = !!cells;
   completed.value = 0;
-  const controller = splitController = new AbortController();
-  const rowCount = rows.value;
-  const columnCount = columns.value;
+  splitController = new AbortController();
+  const active = signal ? AbortSignal.any([signal, splitController.signal]) : splitController.signal;
   const source = new Image();
+  let url: string | undefined;
   const canvas = document.createElement("canvas");
   const pendingIds: string[] = [];
   const nodes: Node[] = [];
@@ -126,16 +176,21 @@ async function splitImage() {
   let committed = false;
   try {
     workspace = files.getWorkspaceFiles();
-    source.src = props.src;
+    // 画布外的节点可能尚未加载预览。工具只读当前采用文件，不裁编辑器预览。
+    if (cells) url = URL.createObjectURL(new Blob([await workspace.read(sourcePath!)], { type: outputFile.value?.mimeType }));
+    active.throwIfAborted();
+    source.src = url ?? props.src;
     await source.decode();
-    controller.signal.throwIfAborted();
+    active.throwIfAborted();
     const { naturalWidth: width, naturalHeight: height } = source;
     if (width < columnCount || height < rowCount) throw new Error("图片尺寸小于切分行列数");
     const context = canvas.getContext("2d");
     if (!context) throw new Error("无法创建图片画布");
     for (let row = 0; row < rowCount; row++) {
       for (let column = 0; column < columnCount; column++) {
-        controller.signal.throwIfAborted();
+        const cell = row * columnCount + column + 1;
+        if (!selected.includes(cell) || tiles.has(cell)) continue;
+        active.throwIfAborted();
         // 使用相邻整数边界，不能整除的尺寸也不会丢失或重复边缘像素。
         const left = Math.floor(column * width / columnCount);
         const top = Math.floor(row * height / rowCount);
@@ -143,16 +198,21 @@ async function splitImage() {
         canvas.height = Math.floor((row + 1) * height / rowCount) - top;
         context.drawImage(source, left, top, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
         const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("图片切分失败")), "image/png"));
-        controller.signal.throwIfAborted();
+        active.throwIfAborted();
         const id = crypto.randomUUID();
         pendingIds.push(id);
         const path = await uploadNodeFile(workspace, id, new File([blob], "tile.png", { type: "image/png" }));
-        controller.signal.throwIfAborted();
+        active.throwIfAborted();
+        tiles.set(cell, { cell, nodeId: id, path });
         nodes.push({
           id,
           type: "remote-imageNode",
           position: { x: 0, y: 0 },
-          data: { label: `${node.data.label || "图片"} · ${row + 1}-${column + 1}`, outputs: { image: { dataType: "IMAGE", value: { url: path, mimeType: "image/png" } } } },
+          data: {
+            label: `${node.data.label || "图片"} · ${row + 1}-${column + 1}`,
+            outputs: { image: { dataType: "IMAGE", value: { url: path, mimeType: "image/png" } } },
+            ...(sourcePath && { boardTile: { source: node.id, sourcePath, rows: rowCount, columns: columnCount, cell, path } }),
+          },
         });
         completed.value++;
       }
@@ -173,16 +233,14 @@ async function splitImage() {
       item.position = { x: x + index % columnCount * (tileWidth + 40), y: y + Math.floor(index / columnCount) * 320 };
     });
     await batchHistory(async () => {
-      controller.signal.throwIfAborted();
+      active.throwIfAborted();
       addNodes(nodes);
       committed = true;
     });
-    visible.value = false;
-    ElMessage.success(`已切分为 ${nodes.length} 个图片节点`);
-  } catch (error) {
-    if (!controller.signal.aborted) showNodeError(error, "宫格切分失败");
+    return selected.map(cell => tiles.get(cell)!);
   } finally {
     source.removeAttribute("src");
+    if (url) URL.revokeObjectURL(url);
     canvas.width = canvas.height = 0;
     if (!committed && workspace) {
       const results = await Promise.allSettled(pendingIds.map(id => workspace!.remove(`assets/${id}`, true)));
@@ -191,6 +249,7 @@ async function splitImage() {
       }
     }
     splitting.value = false;
+    splittingOutput = false;
     splitController = undefined;
   }
 }

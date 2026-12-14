@@ -3,7 +3,7 @@ name: directing-team
 metadata:
   displayName: 导演协作指南
   author: qg-hs
-  version: "1.0.1"
+  version: "1.0.2"
   defaultPrompt: |-
     请用六个导演岗位的视角审阅下面的材料。只审我提供的范围；有镜号就保留原镜号。优先找会影响叙事、表演或接镜的问题，给出依据、最小修法和验收条件；没有问题的镜头标明通过。第一轮只审稿，不重写、不生成。
 
@@ -47,7 +47,7 @@ description: 对剧本、分镜、提示词、样片或时间线做单角色会�
 | 微表演、对白、语气 | [表演指导](references/performance-direction.md) |
 | 摄影、构图、机位、运镜、光线 | [摄影指导](references/cinematography-direction.md) |
 | 编译或改写提示词 | [提示词导演](references/prompt-director.md)和[通用语义骨架](assets/video-prompt-template.txt) |
-| 审分镜、样片、粗剪或制定局部返工 | [审片与最小返工](references/review-and-repair.md)；涉及模型边界时加读[生成控制](references/generation-control.md) |
+| 审分镜、样片、成片或制定局部返工 | [审片与最小返工](references/review-and-repair.md)；涉及模型边界时加读[生成控制](references/generation-control.md) |
 | 联合输出或逐镜审稿表 | [输出契约](references/output-contracts.md)中对应节 |
 | 连续性、Take 与提示词版本 | [场记与经验归档](references/continuity-and-learning.md) |
 | 会议经验提炼或明确要求更新 Skill | [知识卡与来源](references/knowledge-and-provenance.md) |

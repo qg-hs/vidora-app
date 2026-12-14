@@ -17,6 +17,12 @@ client.interceptors.request.use(config => {
 });
 registerApiLanguage(client);
 const fileUrls = new Map<string, { directory: string; path: string; url: Promise<string>; users: number }>();
+const fileBlobs = new Map<string, Blob>();
+let videoPosterQueue = Promise.resolve();
+
+export function getWorkspaceDownloadBlob(url: string) {
+  return fileBlobs.get(url);
+}
 
 function cachePath(path: string) {
   return path.replaceAll("\\", "/").split("/").filter(part => part && part !== ".").join("/").toLowerCase();
@@ -50,6 +56,20 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     return data;
   }
 
+  function readVideoPoster(path: string, signal?: AbortSignal) {
+    const directory = getDirectory();
+    // ACT: 大画布首次显示时，最多用一个请求槽取封面，不挤占播放和保存请求。
+    const request = videoPosterQueue.then(async () => {
+      signal?.throwIfAborted();
+      const { data, status } = await client.get<Blob>("/videoPoster", {
+        params: { directory, path }, responseType: "blob", signal, timeout: 25_000,
+      });
+      return status === 200 && data.type === "image/jpeg" ? data : undefined;
+    });
+    videoPosterQueue = request.then(() => {}, () => {});
+    return request;
+  }
+
   async function importImage(url: string) {
     const directory = getDirectory();
     const { data } = await client.post<{ data: { path: string; mimeType: string } }>("/importImage", { directory, url });
@@ -73,7 +93,12 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     let entry = fileUrls.get(key);
     if (!entry) {
       const url = client.get<Blob>("/read", { params: { directory, path }, responseType: "blob" })
-        .then(({ data }) => URL.createObjectURL(mimeType ? new Blob([data], { type: mimeType }) : data));
+        .then(({ data }) => {
+          const blob = mimeType ? new Blob([data], { type: mimeType }) : data;
+          const link = URL.createObjectURL(blob);
+          fileBlobs.set(link, blob);
+          return link;
+        });
       entry = { directory, path, url, users: 0 };
       fileUrls.set(key, entry);
       const current = entry;
@@ -90,7 +115,10 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
         if (--current.users) return;
         if (fileUrls.get(key) === current) fileUrls.delete(key);
         // 等待中的读取也要在最后一个使用者离开后释放，不撤销其他节点仍使用的 URL。
-        void current.url.then(url => URL.revokeObjectURL(url), () => {});
+        void current.url.then(url => {
+          fileBlobs.delete(url);
+          URL.revokeObjectURL(url);
+        }, () => {});
       },
     };
   }
@@ -184,5 +212,5 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
   }
 
   // ACT: 当前目录逐次读取；跨 await 或防抖的操作传入目录字符串，固定本次目标。
-  return { list, read, importImage, cloneProject, exportZip, acquireUrl, readText, readJson, readTextSnapshot, writeTextSnapshot, write, writeJson, rename, copy, reveal, remove, mkdir };
+  return { list, read, readVideoPoster, importImage, cloneProject, exportZip, acquireUrl, readText, readJson, readTextSnapshot, writeTextSnapshot, write, writeJson, rename, copy, reveal, remove, mkdir };
 }

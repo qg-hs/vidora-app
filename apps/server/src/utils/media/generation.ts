@@ -5,11 +5,13 @@ import { createHash } from "node:crypto";
 import type { Provider, ProviderTaskData } from "@vidora/providers";
 import type { GeneratedMedia, MediaGenerationRequest, MediaModel, MediaReference } from "@vidora/tools-scaffold/runtime";
 import conf from "@/utils/conf";
+import { prepareWorkspaceFfmpeg } from "@/utils/ffmpeg";
 import { getMediaProvider, listMediaProviders, loadMediaProviderSource } from "@/utils/media/provider";
 import { lockWorkspaceFiles, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
 import { beginGeneration, getProviderPrice } from "@/utils/media/billing";
 import { detectMimeType, readPriceReference } from "@/utils/media/priceReference";
 import { inspectRetake, readRetakeClip } from "@/utils/media/retake";
+import { readSilentVideoReference } from "@/utils/media/videoReference";
 
 const maxMediaSize = 100 * 1024 * 1024;
 export type MediaGenerationCheckpoint = {
@@ -201,6 +203,13 @@ async function configuredProvider(request: MediaGenerationRequest, mediaType: "i
     invalid("当前模型未配置或不支持片段重拍");
   }
   if (!resume && !request.retake && model?.retake?.only) invalid("当前模型仅支持片段重拍");
+  if (!resume && mediaType === "video" && !request.retake && model?.audio !== "optional") {
+    const generateAudio = model?.audio === true;
+    if (request.generateAudio !== undefined && request.generateAudio !== generateAudio) {
+      invalid("所选视频模型不支持当前声音设置，请重新确认模型能力");
+    }
+    request = { ...request, generateAudio };
+  }
   const provider = await loadMediaProviderSource(info.source, config, signal, undefined, directory, saveTaskData);
   return { provider, request, retake: model?.retake };
 }
@@ -247,9 +256,9 @@ async function preparePriceRequest(directory: string | undefined, mediaType: "im
 
 export async function getMediaPrice(directory: string | undefined, mediaType: "image" | "video" | "audio", request: MediaGenerationRequest, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  const { provider, retake } = await configuredProvider(request, mediaType, signal, directory);
+  const { provider, request: upstreamRequest, retake } = await configuredProvider(request, mediaType, signal, directory);
   if (!provider.getPrice) return null;
-  const prepared = await preparePriceRequest(directory, mediaType, request, retake, signal);
+  const prepared = await preparePriceRequest(directory, mediaType, upstreamRequest, retake, signal);
   signal?.throwIfAborted();
   return getProviderPrice(provider, prepared);
 }
@@ -321,7 +330,13 @@ export async function generateMedia(
           retake: { video, startMs: clip ? 0 : startMs, endMs: clip ? endMs - startMs : endMs },
         });
       } else {
-        const { type, ...parameters } = await prepareRequest(directory, mediaType, upstreamRequest, readReference, signal);
+        // 输出声音不是输入授权。普通视频参考只取画面，显式音频引用、重拍和多模态审片各走原路径。
+        let ffmpeg: string | undefined;
+        const { type, ...parameters } = await prepareRequest(directory, mediaType, upstreamRequest, async (cwd, reference, kind) => {
+          if (kind !== "video") return readReference(cwd, reference, kind, signal);
+          ffmpeg ??= (await prepareWorkspaceFfmpeg(signal)).ffmpeg;
+          return readSilentVideoReference(cwd, reference, ffmpeg, maxMediaSize, signal);
+        }, signal);
         signal?.throwIfAborted();
         finish = beginGeneration(provider);
         assets = type === "audio" ? await provider.generateAudio!(parameters as AudioRequest)
