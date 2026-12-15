@@ -1,4 +1,4 @@
-# 07 节点插件 packages/nodes
+# 07 节点插件 packages/plugins/nodes
 
 > 本文覆盖除 `trumanMap` 外的全部内置节点。`trumanMap` 单独见《08 白模预演 TrumanMap》与四个素材目录。
 >
@@ -20,7 +20,7 @@
 
 ## 2. 文本节点 `textNode`
 
-> 路径：`packages/nodes/textNode/`
+> 路径：`packages/plugins/nodes/textNode/`
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
@@ -33,7 +33,7 @@
 
 ## 3. 图片节点 `imageNode`
 
-> 路径：`packages/nodes/imageNode/`
+> 路径：`packages/plugins/nodes/imageNode/`
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
@@ -58,7 +58,7 @@
 
 ## 4. 视频节点 `videoNode`
 
-> 路径：`packages/nodes/videoNode/`
+> 路径：`packages/plugins/nodes/videoNode/`
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
@@ -70,7 +70,7 @@
 
 ## 5. 音频节点 `audioNode`
 
-> 路径：`packages/nodes/audioNode/`
+> 路径：`packages/plugins/nodes/audioNode/`
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
@@ -111,7 +111,7 @@
 
 ## 9. 逐帧拉片 `frameAnalysisNode`
 
-> 路径：`packages/nodes/frameAnalysisNode/`
+> 路径：`packages/plugins/nodes/frameAnalysisNode/`
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
@@ -125,7 +125,7 @@
 
 ## 10. 3D 导演台 `director3dNode`
 
-> 路径：`packages/nodes/director3dNode/`
+> 路径：`packages/plugins/nodes/director3dNode/`
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |

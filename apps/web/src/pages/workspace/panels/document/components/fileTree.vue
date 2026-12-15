@@ -26,7 +26,7 @@
       <el-button text size="small" :disabled="busy" @click="runChecked('delete')">删除</el-button>
     </div>
     <el-alert v-if="loadError" class="loadError" :title="loadError" type="error" :closable="false" showIcon />
-    <div ref="treeContent" v-loading="searching" class="treeContent" :class="{ dropTarget: dropTargetKey === 'root' }" role="tree" aria-label="工作区文件树" :aria-multiselectable="multiple" :aria-busy="searching || loadingKeys.size > 0" :aria-activedescendant="activeRowId" tabindex="0" @contextmenu.prevent="openBackgroundMenu" @keydown="onTreeKeydown" @pointerdown="locatingKey = undefined" @wheel.passive="locatingKey = undefined" @touchstart.passive="locatingKey = undefined"
+    <div ref="treeContent" v-loading="searching" class="treeContent" :class="{ dropTarget: dropTargetKey === 'root' }" role="tree" aria-label="工作区文件树" :aria-multiselectable="multiple" :aria-busy="searching || loadingKeys.size > 0" :aria-activedescendant="activeRowId" tabindex="0" @contextmenu.prevent="openBackgroundMenu" @keydown="onTreeKeydown" @pointerdown="locatingKey = undefined" @wheel.passive="locatingKey = undefined" @touchstart.passive="locatingKey = undefined" @scroll.passive="rememberTreeScroll"
       @dragover.stop="dragOver($event, rootItem)" @dragleave="dragLeave" @drop.stop="dropFiles($event, rootItem)">
       <div v-if="directory && !treeRows.length && !loadingKeys.size && !searching" class="emptyTree">{{ searchTerm.trim() ? '没有匹配的文件或节点' : '暂无文件' }}</div>
       <div class="treeRows" :style="{ height: `${treeVirtualizer.getTotalSize()}px` }">
@@ -80,12 +80,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, useId, watch, type ShallowRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, useId, watch, type Ref, type ShallowRef } from "vue";
 import axios from "axios";
 import type { IDockviewPanelProps } from "dockview-vue";
 import type { DropdownInstance } from "element-plus";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/vue-virtual";
+import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/vue-virtual";
 import { IconBox, IconChevronRight, IconFile, IconFilePlus, IconFileSearch, IconFocus2, IconFolder, IconFolderOpen, IconFolderPlus, IconVector, IconListCheck, IconLoader2, IconRefresh, IconSearch } from "@tabler/icons-vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { settingsStorage } from "@/stores/settings";
@@ -123,6 +123,9 @@ const props = defineProps<{
     revision?: number;
     changes?: FileTreeChanges;
     selection: ShallowRef<TreeSelection | undefined>;
+    fileToLocate?: ShallowRef<FileTreeItem | undefined>;
+    active?: Readonly<Ref<boolean>>;
+    viewportRevision?: Readonly<Ref<number>>;
     open: (selection: TreeSelection, preview?: boolean) => void;
     quickOpen?: () => void;
     search?: () => void;
@@ -135,6 +138,14 @@ const emit = defineEmits<{ selectNode: [selection: TreeSelection]; open: [select
 const directory = computed(() => props.directory ?? props.params?.params.directory);
 const activeSelection = computed(() => props.activeSelection ?? props.params?.params.selection.value);
 const treeContent = ref<HTMLDivElement>();
+let treeScrollTop = 0;
+let restoreTreeScroll = false;
+watch(() => props.params?.params.active?.value, active => { if (active === false) restoreTreeScroll = true; }, { flush: "sync" });
+function rememberTreeScroll() {
+  if (!restoreTreeScroll && treeContent.value?.clientHeight && props.params?.params.active?.value !== false) {
+    treeScrollTop = treeContent.value.scrollTop;
+  }
+}
 const treeId = useId();
 const treeVersion = ref(0);
 const loadError = ref("");
@@ -163,6 +174,7 @@ const searchChanges = ref(0);
 let searchAgain = false;
 let searchRevision = 0;
 let locatingKey: string | undefined;
+let locatedFileKey: string | undefined;
 const assetNodes = new Map<AbortSignal, Promise<Map<string, DocumentNode[]>>>();
 let treeController = new AbortController();
 const busy = ref(false);
@@ -191,6 +203,22 @@ const treeVirtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>(computed(
     getItemKey: (index: number) => treeRows.value[index]!.item.key,
     estimateSize: () => 28,
     overscan: 6,
+    observeElementRect(instance, onChange) {
+      const stopObserver = observeElementRect(instance, rect => {
+        if (rect.width && rect.height) onChange(rect);
+      });
+      // KeepAlive 移出 DOM 时保留最后一次非零尺寸，外层完成恢复布局后直接测量，不等滚动。
+      const stopLayout = watch(() => props.params?.params.viewportRevision?.value, () => {
+        const element = instance.scrollElement;
+        if (!element?.offsetWidth || !element.offsetHeight) return;
+        onChange({ width: element.offsetWidth, height: element.offsetHeight });
+        if (restoreTreeScroll) {
+          restoreTreeScroll = false;
+          if (element.scrollTop !== treeScrollTop) instance.scrollToOffset(treeScrollTop);
+        }
+      }, { flush: "post" });
+      return () => { stopObserver?.(); stopLayout(); };
+    },
     rangeExtractor: range => {
       const indexes = defaultRangeExtractor(range);
       // 保留拖拽源行，避免滚出视口时 DOM 被回收而取消原生拖拽。
@@ -265,6 +293,7 @@ function currentItem() {
   return index === undefined ? rootItem.value : treeRows.value[index]!.item;
 }
 function focusRow(item: FileTreeItem, scroll = false) {
+  if (locatedFileKey !== item.key) locatedFileKey = undefined;
   focusedItem.value = item;
   currentKey.value = item.key;
   treeContent.value?.focus({ preventScroll: true });
@@ -583,7 +612,7 @@ function selectNode(item: FileTreeItem, preview = false) {
 
 function syncCurrentSelection() {
   const selection = activeSelection.value;
-  const key = locatingKey ?? (!selection ? undefined : "nodeId" in selection
+  const key = locatingKey ?? locatedFileKey ?? (!selection ? undefined : "nodeId" in selection
     ? JSON.stringify(["node", selection.canvasPath, selection.nodeId])
     : JSON.stringify(["file", selection.filePath]));
   currentKey.value = key;
@@ -597,7 +626,7 @@ function syncCurrentSelection() {
   }
 }
 watch([activeSelection, treeRows, () => loadingKeys.size], syncCurrentSelection, { immediate: true, flush: "post" });
-watch(activeSelection, () => { focusedItem.value = undefined; });
+watch(activeSelection, () => { locatedFileKey = undefined; focusedItem.value = undefined; });
 
 function refreshTree(reset = false) {
   treeController.abort();
@@ -632,7 +661,14 @@ function refreshBranches({ paths = [], canvasPaths = [], root, assets }: FileTre
     return parent;
   }
   if (root) add(rootItem.value);
-  for (const path of paths) add(findParent(path));
+  for (const path of paths) {
+    const parent = findParent(path);
+    add(parent);
+    // 磁盘写入也可能改了已展开的画布 JSON；先刷新父目录，再由父项确认画布仍存在。
+    if (!/\.json$/i.test(path)) continue;
+    const canvas = childrenByKey.get(parent.key)?.find(item => item.type === "canvas" && pathIdentity(item.path) === pathIdentity(path));
+    if (canvas) staleKeys.add(canvas.key);
+  }
   for (const path of canvasPaths) {
     const parent = findParent(path);
     add(childrenByKey.get(parent.key)?.find(item => item.type === "canvas" && pathIdentity(item.path) === pathIdentity(path)) ?? parent);
@@ -647,8 +683,14 @@ function refreshBranches({ paths = [], canvasPaths = [], root, assets }: FileTre
     if (assetDirectory) addAssetBranch(assetDirectory);
     else add(rootItem.value);
   }
-  if (canvasPaths.length || paths.some(path => /\.json$/i.test(path) && !pathIdentity(path).startsWith("assets/"))) {
-    assetNodes.delete(treeController.signal);
+  const canvasFilesChanged = paths.some(path => /\.json$/i.test(path) && !pathIdentity(path).startsWith("assets/"));
+  if (canvasPaths.length || canvasFilesChanged) {
+    const signal = treeController.signal;
+    const currentDirectory = directory.value;
+    if (!canvasFilesChanged && assetDirectory && expandedSet.value.has(assetDirectory.key) && currentDirectory && assetNodes.has(signal)) {
+      // 实时节点变动的画布已知，只更新对应归属；不要为每次节点事件扫描整个项目。
+      void readNodeIndex(currentDirectory, signal, canvasPaths).catch(() => {});
+    } else assetNodes.delete(signal);
     if (assetDirectory) add(assetDirectory);
   }
   for (const item of branches.values()) {
@@ -661,16 +703,21 @@ function refreshBranches({ paths = [], canvasPaths = [], root, assets }: FileTre
   }
 }
 
-function locateItem(item: FileTreeItem) {
+function locateItem(item: FileTreeItem, fromLink = false) {
+  restoreTreeScroll = false;
   const parts = item.path.split("/");
   const keys = parts.slice(0, -1).map((_part, index) => JSON.stringify(["directory", parts.slice(0, index + 1).join("/")]));
   if (item.type === "node") keys.push(JSON.stringify(["canvas", item.path]));
-  if (item.type === "directory" || item.type === "canvas" || item.nodeType === "canvasGroup") keys.push(item.key);
+  if (item.type === "directory" || (!fromLink && item.type === "canvas") || item.nodeType === "canvasGroup") keys.push(item.key);
   expandedKeys.value = [...new Set([...expandedKeys.value, ...keys])];
   locatingKey = item.key;
   searchTerm.value = "";
   persistTreeState();
-  refreshTree();
+  if (fromLink) {
+    locatedFileKey = item.key;
+    refreshBranches({ paths: [item.path] });
+    syncCurrentSelection();
+  } else refreshTree();
 }
 function locateCurrent() {
   const selection = activeSelection.value;
@@ -716,7 +763,8 @@ async function createEntry(folder: boolean, item = currentItem()) {
   }
 }
 
-watch(directory, () => { clipboard.value = undefined; focusedItem.value = undefined; locatingKey = undefined; menu.value?.handleClose(); loadTreeState(); refreshTree(true); }, { flush: "sync", immediate: true });
+watch(directory, () => { clipboard.value = undefined; focusedItem.value = undefined; locatingKey = undefined; locatedFileKey = undefined; menu.value?.handleClose(); loadTreeState(); refreshTree(true); }, { flush: "sync", immediate: true });
+watch(() => props.params?.params.fileToLocate?.value, item => { if (item) locateItem(item, true); }, { flush: "post", immediate: true });
 watch(() => props.params?.params.revision, () => {
   const changes = props.params?.params.changes;
   if (changes) refreshBranches(changes);
@@ -735,14 +783,22 @@ async function readCanvasItems(currentDirectory: string, path: string, signal: A
   return canvasItems(canvas, path);
 }
 
-function readNodeIndex(currentDirectory: string, signal: AbortSignal) {
+function readNodeIndex(currentDirectory: string, signal: AbortSignal, canvasPaths: string[] = []) {
   signal.throwIfAborted();
   const cached = assetNodes.get(signal);
-  if (cached) return cached;
-  // ACT: 素材归属才扫描全部画布；搜索与树各自持有可取消的缓存，失败不缓存。
-  const pending = (props.params?.params.readNodes(currentDirectory, { signal, onError: (path, error) => {
+  if (cached && !canvasPaths.length) return cached;
+  const readNodes = props.params?.params.readNodes;
+  const onError: NonNullable<DocumentNodeOptions["onError"]> = (path, error) => {
     if (!signal.aborted && currentDirectory === directory.value) loadError.value = `无法读取“${path}”的节点，其余文件仍可使用：${error instanceof Error ? error.message : "请检查文件"}`;
-  } }) ?? Promise.resolve([])).then(nodes => {
+  };
+  // ACT: 首次读素材归属、手动刷新才重新建立完整索引；实时事件复用其余画布的数据。
+  const source = cached && readNodes ? cached.then(async index => {
+    signal.throwIfAborted();
+    const changed = new Set(canvasPaths.map(pathIdentity));
+    const updated = await Promise.all(canvasPaths.map(canvasPath => readNodes(currentDirectory, { canvasPath, signal, onError })));
+    return [...index.values()].flat().filter(node => !changed.has(pathIdentity(node.canvasPath))).concat(updated.flat());
+  }) : readNodes?.(currentDirectory, { signal, onError }) ?? Promise.resolve([]);
+  const pending = source.then(nodes => {
     const index = new Map<string, DocumentNode[]>();
     for (const node of nodes) {
       const key = pathIdentity(node.nodeId);

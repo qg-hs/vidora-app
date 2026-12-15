@@ -20,13 +20,13 @@ await initializeServer({
   toolsRoot: resolve(appDirectory, "build/tools"),
   pluginMetadataRoot: resolve(appDirectory, "build/pluginMetadata"),
   agentsRoot: resolve(appDirectory, "build/agents"),
-  skillsRoot: resolve(appDirectory, fromSource ? "packages/skills" : "build/skills"),
+  skillsRoot: resolve(appDirectory, fromSource ? "packages/plugins/skills" : "build/skills"),
 });
 
 const host = process.env.VIDORA_SERVER_HOST ?? "127.0.0.1";
 if (host !== "127.0.0.1" && host !== "0.0.0.0") throw new Error("VIDORA_SERVER_HOST 仅支持 127.0.0.1 或 0.0.0.0");
 
-const { app: honoApp } = await import("./hono/app");
+const { app: honoApp } = await import("./http/app");
 const server = Bun.serve({
   port: requestedPort,
   hostname: host,
@@ -36,7 +36,7 @@ const server = Bun.serve({
 const realPort = server.port;
 
 const { initializeMcpRuntime } = await import("./utils/mcp/runtime");
-await initializeMcpRuntime(`http://127.0.0.1:${realPort}`, resolve(appDirectory, fromSource ? "packages/mcp/src/stdio.ts" : "build/mcp/stdio.js"));
+await initializeMcpRuntime(`http://127.0.0.1:${realPort}`, resolve(appDirectory, fromSource ? "packages/core/mcp/src/stdio.ts" : "build/mcp/stdio.js"));
 
 if (process.env.VIDORA_DESKTOP === "1") {
   // stdout 只输出握手行；其他日志走 stderr，避免 Tauri 解析失败。

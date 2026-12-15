@@ -140,10 +140,15 @@ function setDocumentPanel(value: Element | ComponentPublicInstance | null) {
 provide("canvas", () => canvasPanelRef.value?.getCanvasContext());
 provide("mentionCanvas", () => canvasPanelRef.value?.mentionSource);
 provide("activateCanvasPanel", () => switchPanel("canvas"));
+provide("openWorkspaceFile", openWorkspaceFile);
 provide("performWorkspaceFileAction", (directory: string, action: "copy" | "rename" | "move" | "delete", path: string, target?: string, entryType: "canvas" | "directory" = "canvas") =>
   documentPanelRef.value ? documentPanelRef.value.performFileAction(directory, action, path, target, entryType) : performFileAction(directory, action, path, target));
 
 const controlLifetime = new AbortController();
+let fileNavigation: AbortController | undefined;
+watch([() => workspaceStore.project?.directory, activePanel], ([directory, panel], [previousDirectory]) => {
+  if (directory !== previousDirectory || panel !== "document") fileNavigation?.abort();
+}, { flush: "sync" });
 const canvasReadNames = new Set(["getCanvas", "findCanvasNodes", "getCanvasNodes", "getCanvasEdges", "getNodeTools"]);
 onScopeDispose(() => {
   controlLifetime.abort(new Error("工作区已关闭"));
@@ -246,6 +251,28 @@ async function switchPanel(value: string | number | boolean) {
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : "文本保存失败");
     return false;
+  }
+}
+
+async function openWorkspaceFile(directory: string, href: string) {
+  if (directory !== workspaceStore.project?.directory) {
+    ElMessage.warning(translate("工作目录已切换，请重新打开文件"));
+    return;
+  }
+  fileNavigation?.abort();
+  const navigation = fileNavigation = new AbortController();
+  const signal = AbortSignal.any([navigation.signal, controlLifetime.signal]);
+  try {
+    if (activePanel.value !== "document" && !(await switchPanel("document"))) return;
+    const panel = await waitForControlValue(() => documentPanelRef.value?.ready ? documentPanelRef.value : undefined,
+      AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
+    signal.throwIfAborted();
+    await panel.locateWorkspaceFile(href, signal);
+  } catch (error) {
+    if (!signal.aborted) ElMessage.error(axios.isAxiosError(error) ? error.response?.data?.message || error.message
+      : error instanceof Error ? error.message : translate("无法定位工作区文件"));
+  } finally {
+    if (fileNavigation === navigation) fileNavigation = undefined;
   }
 }
 

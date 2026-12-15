@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./packages/assets/logo.svg" width="104" height="104" alt="Vidora（维景）标志" />
+  <img src="./packages/shared/assets/logo.svg" width="104" height="104" alt="Vidora（维景）标志" />
 </p>
 
 <h1 align="center">Vidora（维景）</h1>

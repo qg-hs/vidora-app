@@ -8,11 +8,13 @@
   "packageManager": "bun@1.4.5",
   "workspaces": [
     "apps/*",
-    "packages/*",
-    "packages/nodes/*",
-    "packages/tools/*",
-    "packages/teams/*",
-    "packages/ext/*"
+    "packages/core/*",
+    "packages/shared/*",
+    "packages/scaffolds/*",
+    "packages/plugins/nodes/*",
+    "packages/plugins/tools/*",
+    "packages/plugins/teams/*",
+    "packages/plugins/ext/*"
   ],
   "scripts": {
     "dev": "bun run --filter '@vidora/web' --filter '@vidora/server' dev",
@@ -24,7 +26,7 @@
     "build:server": "bun apps/server/scripts/buildStandalone.ts",
     "build": "bun run build:server",
     "build:nodes": "bun apps/server/scripts/buildStandalone.ts nodes",
-    "create:ext": "bun packages/extScaffold/create.ts",
+    "create:ext": "bun packages/scaffolds/extScaffold/create.ts",
     "build:ext": "bun apps/server/scripts/buildStandalone.ts ext",
     "build:desktop": "bun run --cwd apps/desktop build",
     "build:mcp": "bun run --filter '@vidora/mcp' build",

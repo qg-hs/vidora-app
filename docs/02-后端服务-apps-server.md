@@ -27,7 +27,7 @@
    - 设置语言回退，同步内置工具/技能/团队并登记内置节点与扩展元数据；
    - 由 Hono 提供全部 `/api` 业务接口、MCP/A2A 传输和静态资源。
 4. Hono 监听成功后初始化 MCP 运行时（固定回环地址 + 独立端口）。
-5. MCP stdio 入口在源码模式使用 `packages/mcp/src/stdio.ts`，构建后使用 `build/mcp/stdio.js`。
+5. MCP stdio 入口在源码模式使用 `packages/core/mcp/src/stdio.ts`，构建后使用 `build/mcp/stdio.js`。
 
 ## 2. 入口与基础文件
 
@@ -35,8 +35,8 @@
 | --- | ---: | --- | --- |
 | `src/index.ts` | 39 | 顶层启动逻辑 | 独立服务入口：解析端口/主机、确定目录、`initializeServer`、监听、初始化 MCP。校验端口 0–65535、主机仅回环或 `0.0.0.0`。 |
 | `src/app.ts` | 90 | `initializeServer(options)` | 初始化数据目录、插件/技能、网络、语言回退和内置插件注册表。 |
-| `src/hono/app.ts` | 90 | `app` | Hono 公共入口：CORS、桌面 token、`/api` 路由汇总、统一错误处理，未知 API 返回 404。 |
-| `src/hono/routes/*.ts` | — | 各业务域 Hono 子应用 | settings、workspaces、nodes、tools、ext、plugins、providers、ai、assets、skills、agents、ffmpeg、singleAgent、media、mcp、agent、browser 等业务路由。 |
+| `src/http/app.ts` | 90 | `app` | Hono 公共入口：CORS、桌面 token、`/api` 路由汇总、统一错误处理，未知 API 返回 404。 |
+| `src/routes/*.ts` | — | 各业务域 Hono 子应用 | settings、workspaces、nodes、tools、ext、plugins、providers、ai、assets、skills、agents、ffmpeg、singleAgent、media、mcp、agent、browser 等业务路由。 |
 | `src/utils.ts` | 79 | 默认导出聚合对象 | 把 `utils/*`、`agent/*` 等模块聚合成 `u`，路由通过 `import u from "@/utils"` 使用，避免到处深引用。 |
 
 ### 2.1 `initializeServer` 的参数
@@ -513,9 +513,9 @@ graph TD
 
 ## 8. 修改服务端的检查清单
 
-- 新增路由：在 `src/hono/routes/` 对应业务域文件注册 → 在本文路由表补一行。
+- 新增路由：在 `src/routes/` 对应业务域文件注册 → 在本文路由表补一行。
 - 新增工作区文件操作：必须走 `utils/workspace/files.ts`，不要直接使用 `node:fs`。
 - 新增媒体能力：先扩展 `MediaGenerationRequest`/提供方契约，再补路由与任务持久化。
 - 修改 Agent 事件：同步 `agent/runtime/types.ts`、前端 `components/agent/types.ts`、`replyStream.ts` 和《12 数据格式》。
-- 修改设置结构：同步 `src/hono/routes/settings.ts` 的 Zod、Web `stores/settings.ts`、桌面端读取逻辑。
+- 修改设置结构：同步 `src/routes/settings.ts` 的 Zod、Web `stores/settings.ts`、桌面端读取逻辑。
 - 提交前执行：`bun run typecheck`；只改服务端时可 `cd apps/server && bun run typecheck`。

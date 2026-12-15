@@ -1,6 +1,6 @@
 # 器物与生活素材目录
 
-> 所属项目：vidora（维景）· 模块：`packages/nodes/trumanMap/src/masterObjects/`
+> 所属项目：vidora（维景）· 模块：`packages/plugins/nodes/trumanMap/src/masterObjects/`
 > 本文是逐文件清单，覆盖该目录下全部 171 个 TypeScript 文件。
 
 ## 目录职责

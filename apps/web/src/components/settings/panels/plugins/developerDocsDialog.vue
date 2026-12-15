@@ -41,10 +41,10 @@ const visible = defineModel<boolean>({ required: true });
 const current = ref<DeveloperDoc>(developerDocs[0]!);
 const contentScrollbar = ref<{ setScrollTop(value: number): void }>();
 const docAliases: Record<string, string> = {
-  "packages/nodes": "docs/07-节点插件-packages-nodes.md",
-  "packages/tools": "docs/10-工具插件-packages-tools.md",
-  "packages/skills": "docs/11-技能与团队.md",
-  "packages/providers/types.d.ts": "docs/05-核心基础包-packages.md",
+  "packages/plugins/nodes": "docs/07-节点插件-packages-nodes.md",
+  "packages/plugins/tools": "docs/10-工具插件-packages-tools.md",
+  "packages/plugins/skills": "docs/11-技能与团队.md",
+  "packages/core/providers/types.d.ts": "docs/05-核心基础包-packages.md",
   ".github/workflows/desktop-release.yml": "docs/development.md",
   "apps/desktop/scripts/releaseNotes.md": "docs/development.md",
 };

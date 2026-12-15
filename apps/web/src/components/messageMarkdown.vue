@@ -3,7 +3,7 @@
     <markdown
       v-for="(chunk, index) in chunks"
       :key="index + '-' + !!definitions"
-      v-memo="[chunk, streaming && index === chunks.length - 1, codeOptions, directory, markdownLocale]"
+      v-memo="[chunk, streaming && index === chunks.length - 1, codeOptions, directory, openWorkspaceFile, markdownLocale]"
       class="markdownChunk"
       :content="chunk"
       :mode="streaming && index === chunks.length - 1 ? 'streaming' : 'static'"
@@ -31,7 +31,10 @@ import markdownOverlays from "./markdownOverlays";
 import markdownImage from "./markdownImage.vue";
 import { markdownLocale } from "@/lib/i18n";
 
-const { content, streaming = false, codeOptions, directory } = defineProps<{ content: string; streaming?: boolean; codeOptions?: CodeOptions; directory?: string }>();
+const { content, streaming = false, codeOptions, directory, openWorkspaceFile } = defineProps<{
+  content: string; streaming?: boolean; codeOptions?: CodeOptions; directory?: string;
+  openWorkspaceFile?: (directory: string, href: string) => void;
+}>();
 const renderImage = (image: ImageNodeRendererProps) => h(markdownImage, { image: { ...image }, directory: directory! });
 const nodeRenderers = computed(() => ({ link: renderLink, ...(directory ? { image: renderImage } : {}) }));
 const shikiOptions: ShikiOptions = { theme: ["github-light", "github-dark"] };
@@ -49,11 +52,21 @@ function renderLink(link: LinkNodeRendererProps) {
   const href = link.node.url.replace(/^(https?:\/\/[^/?#（）]+:\d+)（[^（）]*）$/i, "$1");
   const allowed = transformHardenUrl(href) !== null;
   const loading = streaming && link.markdownParser.hasLoadingNode([link.node]);
+  const children = h(NodeList, { ...link, parentNode: link.node, nodes: link.node.children, deep: link.deep + 1 });
+  const relativeHref = href.trim();
+  // 工作区相对路径不作为浏览器 href，尤其是库不接受的 assets/… 形式；由工作区入口校验。
+  if (directory && openWorkspaceFile && relativeHref && !/^(?:[a-z][a-z\d+.-]*:|[\\/#?])/i.test(relativeHref)) {
+    return h("button", {
+      type: "button", class: "messageLink workspaceLink", disabled: loading, title: link.node.title,
+      "data-stream-markdown": "link", "data-stream-markdown-loading": loading,
+      onClick: () => openWorkspaceFile(directory, relativeHref),
+    }, children);
+  }
   // ACT: 只复用协议过滤，保留相对链接地址；正常链接仍直接交给浏览器打开。
   const renderedLink = h("a", {
     class: "messageLink", href: loading || !allowed ? undefined : href, title: link.node.title,
     target: "_blank", rel: "noreferrer", "data-stream-markdown": "link", "data-stream-markdown-loading": loading,
-  }, h(NodeList, { ...link, parentNode: link.node, nodes: link.node.children, deep: link.deep + 1 }));
+  }, children);
   if (!directory || !allowed) return renderedLink;
   let url: URL;
   try { url = new URL(href.startsWith("//") ? `https:${href}` : href); }
@@ -135,6 +148,15 @@ const chunks = computed(() => {
       color: var(--el-color-primary);
       text-decoration: underline;
       overflow-wrap: anywhere;
+
+      &.workspaceLink {
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
 
       &[data-stream-markdown-loading="true"] {
         text-decoration: none;

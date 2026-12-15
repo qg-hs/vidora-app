@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="../packages/assets/logo.svg" width="72" height="72" alt="Vidora（维景）标志" />
+  <img src="../packages/shared/assets/logo.svg" width="72" height="72" alt="Vidora（维景）标志" />
 </p>
 
 <h1 align="center">Vidora（维景）开发文档</h1>
@@ -11,7 +11,7 @@
 | 指南 | 内容 |
 | --- | --- |
 | [开发与扩展指南](./development.md) | 本地运行、Tauri 打包与发布更新。 |
-| [插件开发指南](./pluginDevelopment.md) | 开发和安装节点、工具、技能与文件扩展；也是桌面应用内的插件指南。 |
+| [插件开发指南](./pluginDevelopment.md) | 开发和安装工具、技能与 Agent 团队；也是桌面应用内的插件指南。 |
 | [视频片段重拍](./videoRetake.md) | 功能使用和供应商接入。 |
 
 ## 社区协作
@@ -38,13 +38,17 @@
 ### 核心包
 
 - [05 核心基础包](./05-核心基础包-packages.md)
-  - `@vidora/file`、`@vidora/i18n`、`@vidora/ffmpeg`、`@vidora/asr`、`@vidora/mcp`、`@vidora/plugin-server`、`@vidora/model-icons`、`@vidora/providers`、`@vidora/provider-web`、`@vidora/assets`，以及内置文件扩展 `packages/ext/*`。
+  - `@vidora/file`、`@vidora/i18n`、`@vidora/ffmpeg`、`@vidora/asr`、`@vidora/mcp`、`@vidora/plugin-server`、`@vidora/model-icons`、`@vidora/providers`、`@vidora/provider-web`、`@vidora/assets`，以及内置文件扩展 `packages/plugins/ext/*`。
 - [06 脚手架与共享包](./06-脚手架与共享包.md)
   - `@vidora/nodes-scaffold`、`@vidora/node-shared`、`@vidora/tools-scaffold`、`@vidora/ext-scaffold`、`@vidora/teams-scaffold` 的构建入口、运行时 API 与逐文件方法。
+- [packages/core/readme.md](../packages/core/readme.md) — 核心基础包目录与各包职责。
+- [packages/shared/readme.md](../packages/shared/readme.md) — 跨端共享组件、图标与资源目录。
+- [packages/scaffolds/readme.md](../packages/scaffolds/readme.md) — 节点、工具、扩展和团队脚手架目录。
 
 ### 插件与内容
 
-- [07 节点插件 packages/nodes](./07-节点插件-packages-nodes.md)
+- [packages/plugins/readme.md](../packages/plugins/readme.md) — 内置节点、工具、扩展、技能与团队目录。
+- [07 节点插件 packages/plugins/nodes](./07-节点插件-packages-nodes.md)
   - 文本、图片、视频、音频、图片生成、视频生成、音频生成、帧分析、3D 导演台节点的逐文件说明。
 - [08 白模预演 TrumanMap](./08-白模预演TrumanMap.md)
   - 场景文档、视口、相机与分镜、地形与画笔、演绎时间轴、光照天气、导出、内置 Agent、工具桥接，以及 125 个核心文件说明。
@@ -53,10 +57,10 @@
 - [09c 器物与生活素材目录](./09c-TrumanMap器物素材.md)
 - [09d 交通与载具素材目录](./09d-TrumanMap交通素材.md)
   - 四个目录逐文件列出 TrumanMap 的 1070 个素材文件、约 8600 条中文素材条目。
-- [10 工具插件 packages/tools](./10-工具插件-packages-tools.md)
-  - askUser、assetOperator、browser、canvas、ffmpeg、pluginDeveloper、sandbox、skillOperator、trumanMap、webFetch、webSearch、workspace 的逐文件方法。
+- [10 工具插件 packages/plugins/tools](./10-工具插件-packages-tools.md)
+  - 内置工具包实现参考：askUser、assetOperator、browser、canvas、ffmpeg、pluginDeveloper、sandbox、skillOperator、trumanMap、webFetch、webSearch、workspace 的逐文件方法；插件制作请看《[插件开发指南](./pluginDevelopment.md)》。
 - [11 技能与团队](./11-技能与团队.md)
-  - `packages/skills` 下的 8 套技能、`packages/teams/storyboardTeam` 团队包、团队脚手架与 A2A 协议。
+  - `packages/plugins/skills` 下的 21 套技能、`packages/plugins/teams/storyboardTeam` 团队包、团队脚手架与 A2A 协议。
 
 ### 规范与运维
 

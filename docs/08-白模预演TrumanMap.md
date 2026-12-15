@@ -1,7 +1,7 @@
 # 08 白模预演 TrumanMap
 
-> 节点包：`packages/nodes/trumanMap/`（`@vidora/node-truman-map` 0.16.47）
-> 工具包：`packages/tools/trumanMap/`（Kiln 程序化建模工具）
+> 节点包：`packages/plugins/nodes/trumanMap/`（`@vidora/node-truman-map` 0.16.47）
+> 工具包：`packages/plugins/tools/trumanMap/`（Kiln 程序化建模工具）
 > 入口：`src/index.vue`；场景编辑器：`src/sceneStudio.vue`
 > 数据：工作区 `assets/<节点ID>/scene.json` 与同目录模型文件
 > 素材目录：见 [09a 建筑](./09a-TrumanMap建筑素材.md)、[09b 自然](./09b-TrumanMap自然素材.md)、[09c 器物](./09c-TrumanMap器物素材.md)、[09d 交通](./09d-TrumanMap交通素材.md)
@@ -456,4 +456,4 @@ graph TD
 - 修改演绎时同步 `lifeDocument.ts`、`performanceDocument.ts`、`performanceClips.ts`、`worldLife*.ts`、`performanceTimeline.vue`。
 - 修改导出时同步 `exportRender.ts`、`exportBundle.ts`、`previsVideo.ts`、`shotList.ts` 和 `index.vue` 的画布节点创建。
 - 修改 AI 工具时同步 `holodeckAgent.ts`、`aiScene.ts`、`aiPlacement.ts`、`aiTerrain.ts`、`editorEvents.ts`、`singleAgent.ts`。
-- 运行 `bun run --cwd packages/nodes/trumanMap typecheck` 与 `bun run dev:plugins` 验证。
+- 运行 `bun run --cwd packages/plugins/nodes/trumanMap typecheck` 与 `bun run dev:plugins` 验证。

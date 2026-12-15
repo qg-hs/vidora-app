@@ -62,6 +62,7 @@ export type AgentEvent =
   | { type: "retry"; blockPrefix: string; replyTo?: string }
   | { type: "compaction"; active: boolean }
   | { type: "tool"; blockId: string; tool: AgentToolCall }
+  | { type: "workspaceFilesChanged"; paths: string[] }
   | ({ type: "canvasCall"; callId: string } & CanvasToolCall)
   | ({ type: "question"; callId: string; toolCallId: string } & QuestionRequest)
   | { type: "error"; message: string }

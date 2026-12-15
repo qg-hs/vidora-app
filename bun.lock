@@ -137,15 +137,78 @@
         "vue-tsc": "^3.3.11",
       },
     },
-    "packages/asr": {
+    "packages/core/asr": {
       "name": "@vidora/asr",
       "version": "0.0.0",
     },
-    "packages/assets": {
-      "name": "@vidora/assets",
+    "packages/core/ffmpeg": {
+      "name": "@vidora/ffmpeg",
       "version": "0.0.0",
+      "dependencies": {
+        "@renmu/fluent-ffmpeg": "2.3.3",
+        "@vidora/file": "workspace:*",
+        "@vidora/i18n": "workspace:*",
+        "eventsource-parser": "3.1.1",
+      },
     },
-    "packages/ext/canvasNode": {
+    "packages/core/file": {
+      "name": "@vidora/file",
+      "version": "0.0.0",
+      "dependencies": {
+        "async-mutex": "0.5.0",
+        "stubborn-fs": "2.0.0",
+      },
+    },
+    "packages/core/i18n": {
+      "name": "@vidora/i18n",
+      "version": "0.0.0",
+      "dependencies": {
+        "intl-messageformat": "^10.7.16",
+      },
+      "devDependencies": {
+        "@babel/parser": "^7.29.8",
+        "@babel/types": "^7.29.8",
+        "@vidora/file": "workspace:*",
+        "@vue/compiler-dom": "^3.5.42",
+        "@vue/compiler-sfc": "^3.5.42",
+        "magic-string": "^0.30.21",
+        "typescript": "~6.0.3",
+        "vite": "^8.2.2",
+      },
+      "peerDependencies": {
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/core/mcp": {
+      "name": "@vidora/mcp",
+      "version": "0.0.0",
+      "bin": {
+        "vidora-mcp": "./src/stdio.ts",
+      },
+      "dependencies": {
+        "@modelcontextprotocol/client": "^2.0.0",
+        "@modelcontextprotocol/core": "^2.0.0",
+        "@modelcontextprotocol/server": "^2.0.0",
+        "@vidora/file": "workspace:*",
+        "@vidora/i18n": "workspace:*",
+        "zod": "^4.6.2",
+      },
+    },
+    "packages/core/pluginServer": {
+      "name": "@vidora/plugin-server",
+      "version": "0.0.0",
+      "peerDependencies": {
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/core/providers": {
+      "name": "@vidora/providers",
+      "version": "2.0.0",
+      "dependencies": {
+        "@vidora/ffmpeg": "workspace:*",
+      },
+    },
+    "packages/plugins/ext/canvasNode": {
       "name": "@vidora/ext-canvas-node",
       "version": "1.0.1",
       "dependencies": {
@@ -160,7 +223,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/ext/image": {
+    "packages/plugins/ext/image": {
       "name": "@vidora/ext-image",
       "version": "1.0.1",
       "dependencies": {
@@ -177,7 +240,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/ext/md": {
+    "packages/plugins/ext/md": {
       "name": "@vidora/ext-md",
       "version": "1.0.1",
       "dependencies": {
@@ -211,7 +274,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/ext/media": {
+    "packages/plugins/ext/media": {
       "name": "@vidora/ext-media",
       "version": "1.0.1",
       "dependencies": {
@@ -228,7 +291,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/ext/txt": {
+    "packages/plugins/ext/txt": {
       "name": "@vidora/ext-txt",
       "version": "1.0.1",
       "dependencies": {
@@ -244,141 +307,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/extScaffold": {
-      "name": "@vidora/ext-scaffold",
-      "version": "0.0.0",
-      "dependencies": {
-        "@vidora/file": "workspace:*",
-        "@vidora/nodes-scaffold": "workspace:*",
-        "@vidora/plugin-server": "workspace:*",
-        "@vitejs/plugin-vue": "^6.0.8",
-        "vite": "^8.2.2",
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@form-create/element-ui": "^3",
-        "typescript": "~6.0.3",
-        "vue-tsc": "^3.3.11",
-      },
-      "peerDependencies": {
-        "vue": "^3.5.42",
-      },
-    },
-    "packages/ffmpeg": {
-      "name": "@vidora/ffmpeg",
-      "version": "0.0.0",
-      "dependencies": {
-        "@renmu/fluent-ffmpeg": "2.3.3",
-        "@vidora/file": "workspace:*",
-        "@vidora/i18n": "workspace:*",
-        "eventsource-parser": "3.1.1",
-      },
-    },
-    "packages/file": {
-      "name": "@vidora/file",
-      "version": "0.0.0",
-      "dependencies": {
-        "async-mutex": "0.5.0",
-        "stubborn-fs": "2.0.0",
-      },
-    },
-    "packages/i18n": {
-      "name": "@vidora/i18n",
-      "version": "0.0.0",
-      "dependencies": {
-        "intl-messageformat": "^10.7.16",
-      },
-      "devDependencies": {
-        "@babel/parser": "^7.29.8",
-        "@babel/types": "^7.29.8",
-        "@vidora/file": "workspace:*",
-        "@vue/compiler-dom": "^3.5.42",
-        "@vue/compiler-sfc": "^3.5.42",
-        "magic-string": "^0.30.21",
-        "typescript": "~6.0.3",
-        "vite": "^8.2.2",
-      },
-      "peerDependencies": {
-        "vue": "^3.5.42",
-      },
-    },
-    "packages/mcp": {
-      "name": "@vidora/mcp",
-      "version": "0.0.0",
-      "bin": {
-        "vidora-mcp": "./src/stdio.ts",
-      },
-      "dependencies": {
-        "@modelcontextprotocol/client": "^2.0.0",
-        "@modelcontextprotocol/core": "^2.0.0",
-        "@modelcontextprotocol/server": "^2.0.0",
-        "@vidora/file": "workspace:*",
-        "@vidora/i18n": "workspace:*",
-        "zod": "^4.6.2",
-      },
-    },
-    "packages/modelIcons": {
-      "name": "@vidora/model-icons",
-      "version": "0.0.0",
-      "dependencies": {
-        "@lobehub/icons-static-svg": "^1.95.0",
-      },
-      "peerDependencies": {
-        "vue": "^3.5.42",
-      },
-    },
-    "packages/nodeScaffold": {
-      "name": "@vidora/nodes-scaffold",
-      "version": "0.0.0",
-      "dependencies": {
-        "@earendil-works/pi-agent-core": "1.7.0",
-        "@earendil-works/pi-ai": "1.7.0",
-        "@tabler/icons-vue": "^3.46.0",
-        "@vidora/asr": "workspace:*",
-        "@vidora/ffmpeg": "workspace:*",
-        "@vidora/file": "workspace:*",
-        "@vidora/plugin-server": "workspace:*",
-        "@vitejs/plugin-vue": "^6.0.8",
-        "eventsource-parser": "3.1.1",
-        "vite": "^8.2.2",
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@form-create/element-ui": "^3",
-        "@module-federation/vite": "1.25.1",
-        "@vidora/tools-scaffold": "workspace:*",
-        "typescript": "~6.0.3",
-        "vue-tsc": "^3.3.11",
-      },
-      "peerDependencies": {
-        "@xyflow/vue": "^2.0.3",
-        "element-plus": "^2.14.5",
-        "vue": "^3.5.42",
-      },
-    },
-    "packages/nodeShared": {
-      "name": "@vidora/node-shared",
-      "version": "0.0.0",
-      "dependencies": {
-        "@form-create/element-ui": "^3",
-        "@tabler/icons-vue": "^3.46.0",
-        "@vidora/model-icons": "workspace:*",
-        "vue-draggable-plus": "^0.6.1",
-        "x-sender": "1.4.6",
-      },
-      "devDependencies": {
-        "@vidora/nodes-scaffold": "workspace:*",
-        "typescript": "~6.0.3",
-        "vite": "^8.2.2",
-        "vue-tsc": "^3.3.11",
-      },
-      "peerDependencies": {
-        "@xyflow/vue": "^2.0.3",
-        "element-plus": "^2.14.5",
-        "vue": "^3.5.42",
-      },
-    },
-    "packages/nodes/audioGenerationNode": {
+    "packages/plugins/nodes/audioGenerationNode": {
       "name": "@vidora/node-audio-generation",
       "version": "1.0.1",
       "dependencies": {
@@ -398,7 +327,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/nodes/audioNode": {
+    "packages/plugins/nodes/audioNode": {
       "name": "@vidora/node-audio",
       "version": "1.0.1",
       "dependencies": {
@@ -418,7 +347,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/nodes/director3dNode": {
+    "packages/plugins/nodes/director3dNode": {
       "name": "@vidora/node-director3d",
       "version": "1.0.1",
       "dependencies": {
@@ -443,7 +372,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/nodes/frameAnalysisNode": {
+    "packages/plugins/nodes/frameAnalysisNode": {
       "name": "@vidora/node-frame-analysis",
       "version": "1.0.1",
       "dependencies": {
@@ -464,7 +393,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/nodes/imageGenerationNode": {
+    "packages/plugins/nodes/imageGenerationNode": {
       "name": "@vidora/node-image-generation",
       "version": "1.0.1",
       "dependencies": {
@@ -484,7 +413,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/nodes/imageNode": {
+    "packages/plugins/nodes/imageNode": {
       "name": "@vidora/node-image",
       "version": "1.0.1",
       "dependencies": {
@@ -505,7 +434,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/nodes/textNode": {
+    "packages/plugins/nodes/textNode": {
       "name": "@vidora/node-text",
       "version": "1.0.1",
       "dependencies": {
@@ -539,7 +468,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/nodes/trumanMap": {
+    "packages/plugins/nodes/trumanMap": {
       "name": "@vidora/node-truman-map",
       "version": "1.0.1",
       "dependencies": {
@@ -578,7 +507,7 @@
         "vue": "3.5.42",
       },
     },
-    "packages/nodes/videoGenerationNode": {
+    "packages/plugins/nodes/videoGenerationNode": {
       "name": "@vidora/node-video-generation",
       "version": "1.0.1",
       "dependencies": {
@@ -598,7 +527,7 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/nodes/videoNode": {
+    "packages/plugins/nodes/videoNode": {
       "name": "@vidora/node-video",
       "version": "1.0.1",
       "dependencies": {
@@ -618,38 +547,227 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/pluginServer": {
-      "name": "@vidora/plugin-server",
-      "version": "0.0.0",
-      "peerDependencies": {
-        "vue": "^3.5.42",
+    "packages/plugins/teams/storyboardTeam": {
+      "name": "@vidora/team-storyboard",
+      "version": "1.0.1",
+      "devDependencies": {
+        "@vidora/teams-scaffold": "workspace:*",
       },
     },
-    "packages/providerWeb": {
-      "name": "@vidora/provider-web",
-      "version": "0.0.0",
+    "packages/plugins/tools/askUser": {
+      "name": "@vidora/tool-ask-user",
+      "version": "1.0.1",
       "dependencies": {
-        "@vidora/i18n": "workspace:*",
+        "@tabler/icons-vue": "^3.46.0",
+        "zod": "^4.6.2",
       },
       "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
         "typescript": "~6.0.3",
         "vue-tsc": "^3.3.11",
       },
       "peerDependencies": {
         "@form-create/element-ui": "^3",
-        "@tabler/icons-vue": "^3.46.0",
+        "axios": "^1.20.0",
         "element-plus": "^2.14.5",
         "vue": "^3.5.42",
       },
     },
-    "packages/providers": {
-      "name": "@vidora/providers",
-      "version": "2.0.0",
+    "packages/plugins/tools/assetOperator": {
+      "name": "@vidora/tool-asset-operator",
+      "version": "1.0.1",
       "dependencies": {
-        "@vidora/ffmpeg": "workspace:*",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
       },
     },
-    "packages/teamScaffold": {
+    "packages/plugins/tools/browser": {
+      "name": "@vidora/tool-browser",
+      "version": "1.0.1",
+      "dependencies": {
+        "@tabler/icons-vue": "^3.46.0",
+        "@vidora/file": "workspace:*",
+        "puppeteer-core": "25.12.0",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
+        "typescript": "~6.0.3",
+        "vue-tsc": "^3.3.11",
+      },
+      "peerDependencies": {
+        "element-plus": "^2.14.5",
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/plugins/tools/canvas": {
+      "name": "@vidora/tool-canvas",
+      "version": "1.0.1",
+      "dependencies": {
+        "@tabler/icons-vue": "^3.46.0",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
+        "typescript": "~6.0.3",
+        "vue-tsc": "^3.3.11",
+      },
+      "peerDependencies": {
+        "element-plus": "^2.14.5",
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/plugins/tools/ffmpeg": {
+      "name": "@vidora/tool-ffmpeg",
+      "version": "1.0.1",
+      "dependencies": {
+        "@vidora/ffmpeg": "workspace:*",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
+      },
+    },
+    "packages/plugins/tools/pluginDeveloper": {
+      "name": "@vidora/tool-plugin-developer",
+      "version": "1.0.1",
+      "dependencies": {
+        "@vidora/file": "workspace:*",
+        "fflate": "0.8.3",
+        "zod": "4.6.2",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.2",
+        "@types/postcss-pxtorem": "6.1.0",
+        "@vidora/node-shared": "workspace:*",
+        "@vidora/tools-scaffold": "workspace:*",
+        "postcss-pxtorem": "6.1.0",
+        "sass": "1.104.0",
+        "typescript": "6.0.3",
+        "vite": "8.2.2",
+        "vue": "3.5.42",
+      },
+    },
+    "packages/plugins/tools/sandbox": {
+      "name": "@vidora/tool-sandbox",
+      "version": "1.0.1",
+      "dependencies": {
+        "just-bash": "3.6.0",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
+      },
+    },
+    "packages/plugins/tools/skillOperator": {
+      "name": "@vidora/tool-skill-operator",
+      "version": "1.0.2",
+      "dependencies": {
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
+      },
+    },
+    "packages/plugins/tools/trumanMap": {
+      "name": "@vidora/tool-truman-map",
+      "version": "1.0.1",
+      "dependencies": {
+        "@vidora/file": "workspace:*",
+        "acorn": "8.15.0",
+        "zod": "4.6.2",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "@vidora/tools-scaffold": "workspace:*",
+        "typescript": "6.0.3",
+      },
+    },
+    "packages/plugins/tools/webFetch": {
+      "name": "@vidora/tool-web-fetch",
+      "version": "1.0.1",
+      "dependencies": {
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
+      },
+    },
+    "packages/plugins/tools/webSearch": {
+      "name": "@vidora/tool-web-search",
+      "version": "1.0.1",
+      "dependencies": {
+        "@deepseek-ai/dsh-web-search-deepseek": "0.1.5-rc.2",
+        "duck-duck-scrape": "^2.2.7",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
+      },
+    },
+    "packages/plugins/tools/workspace": {
+      "name": "@vidora/tool-workspace",
+      "version": "1.0.1",
+      "dependencies": {
+        "re2js": "2.8.6",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@vidora/tools-scaffold": "workspace:*",
+      },
+    },
+    "packages/scaffolds/extScaffold": {
+      "name": "@vidora/ext-scaffold",
+      "version": "0.0.0",
+      "dependencies": {
+        "@vidora/file": "workspace:*",
+        "@vidora/nodes-scaffold": "workspace:*",
+        "@vidora/plugin-server": "workspace:*",
+        "@vitejs/plugin-vue": "^6.0.8",
+        "vite": "^8.2.2",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@form-create/element-ui": "^3",
+        "typescript": "~6.0.3",
+        "vue-tsc": "^3.3.11",
+      },
+      "peerDependencies": {
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/scaffolds/nodeScaffold": {
+      "name": "@vidora/nodes-scaffold",
+      "version": "0.0.0",
+      "dependencies": {
+        "@earendil-works/pi-agent-core": "1.7.0",
+        "@earendil-works/pi-ai": "1.7.0",
+        "@tabler/icons-vue": "^3.46.0",
+        "@vidora/asr": "workspace:*",
+        "@vidora/ffmpeg": "workspace:*",
+        "@vidora/file": "workspace:*",
+        "@vidora/plugin-server": "workspace:*",
+        "@vitejs/plugin-vue": "^6.0.8",
+        "eventsource-parser": "3.1.1",
+        "vite": "^8.2.2",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@form-create/element-ui": "^3",
+        "@module-federation/vite": "1.25.1",
+        "@vidora/tools-scaffold": "workspace:*",
+        "typescript": "~6.0.3",
+        "vue-tsc": "^3.3.11",
+      },
+      "peerDependencies": {
+        "@xyflow/vue": "^2.0.3",
+        "element-plus": "^2.14.5",
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/scaffolds/teamScaffold": {
       "name": "@vidora/teams-scaffold",
       "version": "0.0.0",
       "dependencies": {
@@ -659,14 +777,7 @@
         "zod": "^4.6.2",
       },
     },
-    "packages/teams/storyboardTeam": {
-      "name": "@vidora/team-storyboard",
-      "version": "1.0.1",
-      "devDependencies": {
-        "@vidora/teams-scaffold": "workspace:*",
-      },
-    },
-    "packages/toolScaffold": {
+    "packages/scaffolds/toolScaffold": {
       "name": "@vidora/tools-scaffold",
       "version": "0.0.0",
       "dependencies": {
@@ -687,168 +798,57 @@
         "vue": "^3.5.42",
       },
     },
-    "packages/tools/askUser": {
-      "name": "@vidora/tool-ask-user",
-      "version": "1.0.1",
+    "packages/shared/assets": {
+      "name": "@vidora/assets",
+      "version": "0.0.0",
+    },
+    "packages/shared/modelIcons": {
+      "name": "@vidora/model-icons",
+      "version": "0.0.0",
       "dependencies": {
+        "@lobehub/icons-static-svg": "^1.95.0",
+      },
+      "peerDependencies": {
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/shared/nodeShared": {
+      "name": "@vidora/node-shared",
+      "version": "0.0.0",
+      "dependencies": {
+        "@form-create/element-ui": "^3",
         "@tabler/icons-vue": "^3.46.0",
-        "zod": "^4.6.2",
+        "@vidora/model-icons": "workspace:*",
+        "vue-draggable-plus": "^0.6.1",
+        "x-sender": "1.4.6",
       },
       "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
+        "@vidora/nodes-scaffold": "workspace:*",
+        "typescript": "~6.0.3",
+        "vite": "^8.2.2",
+        "vue-tsc": "^3.3.11",
+      },
+      "peerDependencies": {
+        "@xyflow/vue": "^2.0.3",
+        "element-plus": "^2.14.5",
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/shared/providerWeb": {
+      "name": "@vidora/provider-web",
+      "version": "0.0.0",
+      "dependencies": {
+        "@vidora/i18n": "workspace:*",
+      },
+      "devDependencies": {
         "typescript": "~6.0.3",
         "vue-tsc": "^3.3.11",
       },
       "peerDependencies": {
         "@form-create/element-ui": "^3",
-        "axios": "^1.20.0",
-        "element-plus": "^2.14.5",
-        "vue": "^3.5.42",
-      },
-    },
-    "packages/tools/assetOperator": {
-      "name": "@vidora/tool-asset-operator",
-      "version": "1.0.1",
-      "dependencies": {
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
-      },
-    },
-    "packages/tools/browser": {
-      "name": "@vidora/tool-browser",
-      "version": "1.0.1",
-      "dependencies": {
         "@tabler/icons-vue": "^3.46.0",
-        "@vidora/file": "workspace:*",
-        "puppeteer-core": "25.12.0",
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
-        "typescript": "~6.0.3",
-        "vue-tsc": "^3.3.11",
-      },
-      "peerDependencies": {
         "element-plus": "^2.14.5",
         "vue": "^3.5.42",
-      },
-    },
-    "packages/tools/canvas": {
-      "name": "@vidora/tool-canvas",
-      "version": "1.0.1",
-      "dependencies": {
-        "@tabler/icons-vue": "^3.46.0",
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
-        "typescript": "~6.0.3",
-        "vue-tsc": "^3.3.11",
-      },
-      "peerDependencies": {
-        "element-plus": "^2.14.5",
-        "vue": "^3.5.42",
-      },
-    },
-    "packages/tools/ffmpeg": {
-      "name": "@vidora/tool-ffmpeg",
-      "version": "1.0.1",
-      "dependencies": {
-        "@vidora/ffmpeg": "workspace:*",
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
-      },
-    },
-    "packages/tools/pluginDeveloper": {
-      "name": "@vidora/tool-plugin-developer",
-      "version": "1.0.1",
-      "dependencies": {
-        "@vidora/file": "workspace:*",
-        "fflate": "0.8.3",
-        "zod": "4.6.2",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.2",
-        "@types/postcss-pxtorem": "6.1.0",
-        "@vidora/node-shared": "workspace:*",
-        "@vidora/tools-scaffold": "workspace:*",
-        "postcss-pxtorem": "6.1.0",
-        "sass": "1.104.0",
-        "typescript": "6.0.3",
-        "vite": "8.2.2",
-        "vue": "3.5.42",
-      },
-    },
-    "packages/tools/sandbox": {
-      "name": "@vidora/tool-sandbox",
-      "version": "1.0.1",
-      "dependencies": {
-        "just-bash": "3.6.0",
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
-      },
-    },
-    "packages/tools/skillOperator": {
-      "name": "@vidora/tool-skill-operator",
-      "version": "1.0.2",
-      "dependencies": {
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
-      },
-    },
-    "packages/tools/trumanMap": {
-      "name": "@vidora/tool-truman-map",
-      "version": "1.0.1",
-      "dependencies": {
-        "@vidora/file": "workspace:*",
-        "acorn": "8.15.0",
-        "zod": "4.6.2",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "@vidora/tools-scaffold": "workspace:*",
-        "typescript": "6.0.3",
-      },
-    },
-    "packages/tools/webFetch": {
-      "name": "@vidora/tool-web-fetch",
-      "version": "1.0.1",
-      "dependencies": {
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
-      },
-    },
-    "packages/tools/webSearch": {
-      "name": "@vidora/tool-web-search",
-      "version": "1.0.1",
-      "dependencies": {
-        "@deepseek-ai/dsh-web-search-deepseek": "0.1.5-rc.2",
-        "duck-duck-scrape": "^2.2.7",
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
-      },
-    },
-    "packages/tools/workspace": {
-      "name": "@vidora/tool-workspace",
-      "version": "1.0.1",
-      "dependencies": {
-        "re2js": "2.8.6",
-        "zod": "^4.6.2",
-      },
-      "devDependencies": {
-        "@vidora/tools-scaffold": "workspace:*",
       },
     },
   },
@@ -1561,95 +1561,95 @@
 
     "@upsetjs/venn.js": ["@upsetjs/venn.js@2.0.0", "https://registry.npmmirror.com/@upsetjs/venn.js/-/venn.js-2.0.0.tgz", { "optionalDependencies": { "d3-selection": "^3.0.0", "d3-transition": "^3.0.1" } }, "sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw=="],
 
-    "@vidora/asr": ["@vidora/asr@workspace:packages/asr"],
+    "@vidora/asr": ["@vidora/asr@workspace:packages/core/asr"],
 
-    "@vidora/assets": ["@vidora/assets@workspace:packages/assets"],
+    "@vidora/assets": ["@vidora/assets@workspace:packages/shared/assets"],
 
     "@vidora/desktop": ["@vidora/desktop@workspace:apps/desktop"],
 
-    "@vidora/ext-canvas-node": ["@vidora/ext-canvas-node@workspace:packages/ext/canvasNode"],
+    "@vidora/ext-canvas-node": ["@vidora/ext-canvas-node@workspace:packages/plugins/ext/canvasNode"],
 
-    "@vidora/ext-image": ["@vidora/ext-image@workspace:packages/ext/image"],
+    "@vidora/ext-image": ["@vidora/ext-image@workspace:packages/plugins/ext/image"],
 
-    "@vidora/ext-md": ["@vidora/ext-md@workspace:packages/ext/md"],
+    "@vidora/ext-md": ["@vidora/ext-md@workspace:packages/plugins/ext/md"],
 
-    "@vidora/ext-media": ["@vidora/ext-media@workspace:packages/ext/media"],
+    "@vidora/ext-media": ["@vidora/ext-media@workspace:packages/plugins/ext/media"],
 
-    "@vidora/ext-scaffold": ["@vidora/ext-scaffold@workspace:packages/extScaffold"],
+    "@vidora/ext-scaffold": ["@vidora/ext-scaffold@workspace:packages/scaffolds/extScaffold"],
 
-    "@vidora/ext-txt": ["@vidora/ext-txt@workspace:packages/ext/txt"],
+    "@vidora/ext-txt": ["@vidora/ext-txt@workspace:packages/plugins/ext/txt"],
 
-    "@vidora/ffmpeg": ["@vidora/ffmpeg@workspace:packages/ffmpeg"],
+    "@vidora/ffmpeg": ["@vidora/ffmpeg@workspace:packages/core/ffmpeg"],
 
-    "@vidora/file": ["@vidora/file@workspace:packages/file"],
+    "@vidora/file": ["@vidora/file@workspace:packages/core/file"],
 
-    "@vidora/i18n": ["@vidora/i18n@workspace:packages/i18n"],
+    "@vidora/i18n": ["@vidora/i18n@workspace:packages/core/i18n"],
 
-    "@vidora/mcp": ["@vidora/mcp@workspace:packages/mcp"],
+    "@vidora/mcp": ["@vidora/mcp@workspace:packages/core/mcp"],
 
-    "@vidora/model-icons": ["@vidora/model-icons@workspace:packages/modelIcons"],
+    "@vidora/model-icons": ["@vidora/model-icons@workspace:packages/shared/modelIcons"],
 
-    "@vidora/node-audio": ["@vidora/node-audio@workspace:packages/nodes/audioNode"],
+    "@vidora/node-audio": ["@vidora/node-audio@workspace:packages/plugins/nodes/audioNode"],
 
-    "@vidora/node-audio-generation": ["@vidora/node-audio-generation@workspace:packages/nodes/audioGenerationNode"],
+    "@vidora/node-audio-generation": ["@vidora/node-audio-generation@workspace:packages/plugins/nodes/audioGenerationNode"],
 
-    "@vidora/node-director3d": ["@vidora/node-director3d@workspace:packages/nodes/director3dNode"],
+    "@vidora/node-director3d": ["@vidora/node-director3d@workspace:packages/plugins/nodes/director3dNode"],
 
-    "@vidora/node-frame-analysis": ["@vidora/node-frame-analysis@workspace:packages/nodes/frameAnalysisNode"],
+    "@vidora/node-frame-analysis": ["@vidora/node-frame-analysis@workspace:packages/plugins/nodes/frameAnalysisNode"],
 
-    "@vidora/node-image": ["@vidora/node-image@workspace:packages/nodes/imageNode"],
+    "@vidora/node-image": ["@vidora/node-image@workspace:packages/plugins/nodes/imageNode"],
 
-    "@vidora/node-image-generation": ["@vidora/node-image-generation@workspace:packages/nodes/imageGenerationNode"],
+    "@vidora/node-image-generation": ["@vidora/node-image-generation@workspace:packages/plugins/nodes/imageGenerationNode"],
 
-    "@vidora/node-shared": ["@vidora/node-shared@workspace:packages/nodeShared"],
+    "@vidora/node-shared": ["@vidora/node-shared@workspace:packages/shared/nodeShared"],
 
-    "@vidora/node-text": ["@vidora/node-text@workspace:packages/nodes/textNode"],
+    "@vidora/node-text": ["@vidora/node-text@workspace:packages/plugins/nodes/textNode"],
 
-    "@vidora/node-truman-map": ["@vidora/node-truman-map@workspace:packages/nodes/trumanMap"],
+    "@vidora/node-truman-map": ["@vidora/node-truman-map@workspace:packages/plugins/nodes/trumanMap"],
 
-    "@vidora/node-video": ["@vidora/node-video@workspace:packages/nodes/videoNode"],
+    "@vidora/node-video": ["@vidora/node-video@workspace:packages/plugins/nodes/videoNode"],
 
-    "@vidora/node-video-generation": ["@vidora/node-video-generation@workspace:packages/nodes/videoGenerationNode"],
+    "@vidora/node-video-generation": ["@vidora/node-video-generation@workspace:packages/plugins/nodes/videoGenerationNode"],
 
-    "@vidora/nodes-scaffold": ["@vidora/nodes-scaffold@workspace:packages/nodeScaffold"],
+    "@vidora/nodes-scaffold": ["@vidora/nodes-scaffold@workspace:packages/scaffolds/nodeScaffold"],
 
-    "@vidora/plugin-server": ["@vidora/plugin-server@workspace:packages/pluginServer"],
+    "@vidora/plugin-server": ["@vidora/plugin-server@workspace:packages/core/pluginServer"],
 
-    "@vidora/provider-web": ["@vidora/provider-web@workspace:packages/providerWeb"],
+    "@vidora/provider-web": ["@vidora/provider-web@workspace:packages/shared/providerWeb"],
 
-    "@vidora/providers": ["@vidora/providers@workspace:packages/providers"],
+    "@vidora/providers": ["@vidora/providers@workspace:packages/core/providers"],
 
     "@vidora/server": ["@vidora/server@workspace:apps/server"],
 
-    "@vidora/team-storyboard": ["@vidora/team-storyboard@workspace:packages/teams/storyboardTeam"],
+    "@vidora/team-storyboard": ["@vidora/team-storyboard@workspace:packages/plugins/teams/storyboardTeam"],
 
-    "@vidora/teams-scaffold": ["@vidora/teams-scaffold@workspace:packages/teamScaffold"],
+    "@vidora/teams-scaffold": ["@vidora/teams-scaffold@workspace:packages/scaffolds/teamScaffold"],
 
-    "@vidora/tool-ask-user": ["@vidora/tool-ask-user@workspace:packages/tools/askUser"],
+    "@vidora/tool-ask-user": ["@vidora/tool-ask-user@workspace:packages/plugins/tools/askUser"],
 
-    "@vidora/tool-asset-operator": ["@vidora/tool-asset-operator@workspace:packages/tools/assetOperator"],
+    "@vidora/tool-asset-operator": ["@vidora/tool-asset-operator@workspace:packages/plugins/tools/assetOperator"],
 
-    "@vidora/tool-browser": ["@vidora/tool-browser@workspace:packages/tools/browser"],
+    "@vidora/tool-browser": ["@vidora/tool-browser@workspace:packages/plugins/tools/browser"],
 
-    "@vidora/tool-canvas": ["@vidora/tool-canvas@workspace:packages/tools/canvas"],
+    "@vidora/tool-canvas": ["@vidora/tool-canvas@workspace:packages/plugins/tools/canvas"],
 
-    "@vidora/tool-ffmpeg": ["@vidora/tool-ffmpeg@workspace:packages/tools/ffmpeg"],
+    "@vidora/tool-ffmpeg": ["@vidora/tool-ffmpeg@workspace:packages/plugins/tools/ffmpeg"],
 
-    "@vidora/tool-plugin-developer": ["@vidora/tool-plugin-developer@workspace:packages/tools/pluginDeveloper"],
+    "@vidora/tool-plugin-developer": ["@vidora/tool-plugin-developer@workspace:packages/plugins/tools/pluginDeveloper"],
 
-    "@vidora/tool-sandbox": ["@vidora/tool-sandbox@workspace:packages/tools/sandbox"],
+    "@vidora/tool-sandbox": ["@vidora/tool-sandbox@workspace:packages/plugins/tools/sandbox"],
 
-    "@vidora/tool-skill-operator": ["@vidora/tool-skill-operator@workspace:packages/tools/skillOperator"],
+    "@vidora/tool-skill-operator": ["@vidora/tool-skill-operator@workspace:packages/plugins/tools/skillOperator"],
 
-    "@vidora/tool-truman-map": ["@vidora/tool-truman-map@workspace:packages/tools/trumanMap"],
+    "@vidora/tool-truman-map": ["@vidora/tool-truman-map@workspace:packages/plugins/tools/trumanMap"],
 
-    "@vidora/tool-web-fetch": ["@vidora/tool-web-fetch@workspace:packages/tools/webFetch"],
+    "@vidora/tool-web-fetch": ["@vidora/tool-web-fetch@workspace:packages/plugins/tools/webFetch"],
 
-    "@vidora/tool-web-search": ["@vidora/tool-web-search@workspace:packages/tools/webSearch"],
+    "@vidora/tool-web-search": ["@vidora/tool-web-search@workspace:packages/plugins/tools/webSearch"],
 
-    "@vidora/tool-workspace": ["@vidora/tool-workspace@workspace:packages/tools/workspace"],
+    "@vidora/tool-workspace": ["@vidora/tool-workspace@workspace:packages/plugins/tools/workspace"],
 
-    "@vidora/tools-scaffold": ["@vidora/tools-scaffold@workspace:packages/toolScaffold"],
+    "@vidora/tools-scaffold": ["@vidora/tools-scaffold@workspace:packages/scaffolds/toolScaffold"],
 
     "@vidora/web": ["@vidora/web@workspace:apps/web"],
 

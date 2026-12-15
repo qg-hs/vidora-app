@@ -23,7 +23,7 @@
     "build": "bun scripts/build.ts",
     "start": "bun ../../build/server/index.js",
     "typecheck": "tsc",
-    "dev:hono": "bun --watch src/hono/index.ts"
+    "dev:hono": "bun --watch src/http/index.ts"
   },
   "dependencies": {
     "@babel/parser": "^7.29.8",

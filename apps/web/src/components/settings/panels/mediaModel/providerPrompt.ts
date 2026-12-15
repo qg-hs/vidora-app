@@ -119,7 +119,7 @@ ComfyUI 接入分支（仅在我的资料或回答涉及 ComfyUI 时使用）
 - 对照模型声明映射公共请求字段。参考素材可能是 URL、Base64 或二进制，由适配器按厂商协议转换；需要上传素材时，也应在适配器内完成。明确校验无法支持的字段，不要悄悄丢掉参考图、首尾帧、参考视频或音频。request.other 只用于厂商专属参数，不允许覆盖鉴权信息或绕过公共字段校验。
 - 没有明确要求时，不添加检查更新、自动升级或其他与模型生成无关的行为。
 
-以下嵌入 packages/providers/types.d.ts 的当前内容；FfmpegFactory 直接使用 @renmu/fluent-ffmpeg 的原生类型。这是 Vidora 的接口类型约定，请以此为准，不需要用户阅读、修改或额外提供：
+以下嵌入 packages/core/providers/types.d.ts 的当前内容；FfmpegFactory 直接使用 @renmu/fluent-ffmpeg 的原生类型。这是 Vidora 的接口类型约定，请以此为准，不需要用户阅读、修改或额外提供：
 
 ${providerTypes}
 

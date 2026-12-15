@@ -31,12 +31,12 @@
 
 - 插件（包括 Node、Tool）不需要多语言，插件名称、自身界面、提示词、预设和业务文案保持原值，不接入多语言运行时，也不参与宿主文案抽取与翻译；宿主中的插件管理、安装操作和配置校验提示仍需多语言。
 - 插件专属的组件、交互、提示词、预设和业务逻辑放在所属插件中；打光、图片编辑、视频播放器等功能通过所属插件的公开导出复用。
-- 跨插件共享组件与业务逻辑统一放在 `packages/nodeShared`，作为独立包 `@vidora/node-shared`，按公开子路径导入。
-- `packages/nodeScaffold` 仅提供通用的节点基础能力、构建配置与宿主接口；插件专属功能和上述共享业务不能混入脚手架。
+- 跨插件共享组件与业务逻辑统一放在 `packages/shared/nodeShared`，作为独立包 `@vidora/node-shared`，按公开子路径导入。
+- `packages/scaffolds/nodeScaffold` 仅提供通用的节点基础能力、构建配置与宿主接口；插件专属功能和上述共享业务不能混入脚手架。
 
 ## 统一文件操作入口
 
-- 自有代码的磁盘操作统一使用 `@vidora/file`；Bun 文件对象与写入使用 `@vidora/file/bun`。直接调用原生 `fs`、`fs/promises`、`Bun.file`、`Bun.write` 仅限 `packages/file` 的实现，不在各模块重复封装底层操作。CI 尚未安装依赖的准备步骤、没有源码和依赖的发布步骤保留运行器原语；已安装工作区依赖的 CI 脚本仍使用统一入口。
+- 自有代码的磁盘操作统一使用 `@vidora/file`；Bun 文件对象与写入使用 `@vidora/file/bun`。直接调用原生 `fs`、`fs/promises`、`Bun.file`、`Bun.write` 仅限 `packages/core/file` 的实现，不在各模块重复封装底层操作。CI 尚未安装依赖的准备步骤、没有源码和依赖的发布步骤保留运行器原语；已安装工作区依赖的 CI 脚本仍使用统一入口。
 - `file` 子包只负责文件原语、原子写入和按路径协调队列。全局文件与工作区文件的统一入口放在各自业务模块，路径授权、工作区边界校验和业务冲突锁继续由模块负责。
 - 覆盖保存 JSON、画布、配置记录等完整快照时显式使用 `writeAtomic`；必须同步保存时使用 `writeAtomicSync`。仅新建使用 `exclusive` 或保留原有 `flag: "wx"`，不能用先检查存在再覆盖代替。
 - HTTP 传输适配、SDK 持久化、安装备份与回滚等事务留在所属模块，不放进 `file` 子包，也不全局修改原生 `fs` 或重写第三方 SDK 的磁盘协议。
@@ -106,7 +106,7 @@ async function renameJsonFile(path: string, target: string) {
 
 - 使用 Bun、TypeScript、ES Modules 和 Hono，沿用现有依赖与工具，不另建服务框架。
 - `src/index.ts` 是独立 server 的启动入口，单进程监听端口。
-- `src/app.ts` 的 `initializeServer({ webRoot, dataDirectory?, ... })` 负责在动态加载路由前初始化数据目录、网络、插件/技能/团队、语言回退和内置插件注册表；Hono 应用在 `src/hono/app.ts` 中装配中间件、静态资源、路由和统一错误处理。不要在这里启动监听或创建 worker。
+- `src/app.ts` 的 `initializeServer({ webRoot, dataDirectory?, ... })` 负责在动态加载路由前初始化数据目录、网络、插件/技能/团队、语言回退和内置插件注册表；Hono 应用在 `src/http/app.ts` 中装配中间件、静态资源、路由和统一错误处理。不要在这里启动监听或创建 worker。
 - 桌面端通过 `@vidora/server/app` 复用应用，不导入独立 server 的启动入口，不额外启动 cluster。
 
 ### 目录结构
@@ -118,9 +118,11 @@ apps/server/
   src/
     index.ts                 # 独立服务启动
     app.ts                   # 服务初始化（数据、插件、技能、网络）
-    hono/                     # Hono 公共入口与业务路由
+    http/                     # Hono 应用装配与请求适配
       app.ts                  # Hono 应用、CORS、token 与错误处理
-      routes/                 # 按业务域拆分的 Hono 路由
+      request.ts              # Hono 上下文到 HttpRequest 适配
+      index.ts                # 独立开发入口
+    routes/                   # 按业务域拆分的 Hono 路由模块
     utils.ts                 # 通用工具统一出口，默认导出对象
     utils/
       conf/index.ts          # conf 实例与配置
@@ -130,19 +132,19 @@ apps/server/
 ```
 
 - 文件、目录、变量和函数统一小驼峰命名。业务按文件夹分层，层级已有语义时，文件名不重复堆叠业务名称。
-- **一个业务域一个 Hono 路由模块。** 路由模块位于 `src/hono/routes/`，按 settings、workspaces、agents 等业务域组织，在同一文件内注册该域的 HTTP 方法与路径。
+- **一个业务域一个 Hono 路由模块。** 路由模块位于 `src/routes/`，按 settings、workspaces、agents 等业务域组织，在同一文件内注册该域的 HTTP 方法与路径。
 - 工具实现按业务模块放到 `utils/*/`，例如 `utils/mcp/control.ts`；文件名不重复模块前缀，通过 `utils.ts` 暴露。HTTP 中间件及响应格式放 `lib/`。不为简单接口额外搭建 controller、service、repository 等层。
 
 ### 路由与路径规则
 
-- 业务 API 全部由 Hono 提供，统一挂载在 `/api` 下；`src/hono/app.ts` 负责 CORS、桌面 token、错误处理和服务端路由汇总。
+- 业务 API 全部由 Hono 提供，统一挂载在 `/api` 下；`src/http/app.ts` 负责 CORS、桌面 token、错误处理和服务端路由汇总。
 - URL 使用 `/` 分隔，路径大小写与业务域一致。同一业务域的新增接口直接加到对应 Hono 路由模块。
 - 当前设置接口映射如下：
 
 | 注册位置 | HTTP 方法 | 请求路径 |
 | --- | --- | --- |
-| `src/hono/routes/settings.ts` | `GET` | `/api/settings/get` |
-| `src/hono/routes/settings.ts` | `PUT` | `/api/settings/save` |
+| `src/routes/settings.ts` | `GET` | `/api/settings/get` |
+| `src/routes/settings.ts` | `PUT` | `/api/settings/save` |
 
 - 改动路径或 HTTP 方法前搜索所有调用方，同步更新调用；文件归档不应意外改变配置文件、静态资源等磁盘路径。
 - 业务 API、MCP、A2A 和静态资源全部由 Hono 提供服务，不再依赖 Express。
@@ -161,7 +163,7 @@ apps/server/
 
 - 外部输入使用 Zod 校验，字段规则放在所属 Hono 路由中；`body`、`query` 分别从 `c.req.json()`、`c.req.query()` 读取并显式解析。
 - JSON 响应复用 `success`、`error`，保持 `{ code, data, message }` 结构。需要错误状态码时显式返回 `c.json(error(...), status)`，不要在单个接口另造响应格式。
-- 普通异常交由 `src/hono/app.ts` 的统一 `onError` 处理，禁止吞掉写入失败后返回成功。流式接口已发送响应头后，应沿用流内错误处理、取消监听和资源清理方式。
+- 普通异常交由 `src/http/app.ts` 的统一 `onError` 处理，禁止吞掉写入失败后返回成功。流式接口已发送响应头后，应沿用流内错误处理、取消监听和资源清理方式。
 
 ### 配置与持久化
 

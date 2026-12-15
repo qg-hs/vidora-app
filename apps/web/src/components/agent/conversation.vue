@@ -66,6 +66,7 @@ import { IconListDetails, IconLoader2 } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
 import { getReadableFileExtension, getReadableFileMimeType } from "@vidora/server/documentFormats";
 import { useNodeModelSelection } from "@vidora/nodes-scaffold/nodeAi";
+import { notifyWorkspaceFilesChanged } from "@vidora/nodes-scaffold/workspaceFiles";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { onAgentStopped, stopAgent } from "@/lib/agentControl";
 import { writeClipboardText } from "@/lib/clipboard";
@@ -535,7 +536,7 @@ async function sendMessage(source?: AgentMessage) {
     });
     connected = response.ok;
     for await (const event of readAgentEvents(response, requestController.signal)) {
-      if (isSuperseded() && !["subAgent", "subAgentEvent", "report", "agentMessage"].includes(event.type)) {
+      if (isSuperseded() && !["subAgent", "subAgentEvent", "report", "agentMessage", "workspaceFilesChanged"].includes(event.type)) {
         if (event.type === "userMessage") {
           const existing = messages.value.find(message => message.role === "user" && message.entryId === event.id);
           const message: AgentMessage = existing ?? (!accepted ? userMessage : { id: event.id, role: "user", content: event.content ?? "" });
@@ -556,6 +557,10 @@ async function sendMessage(source?: AgentMessage) {
         canvasRunIds.push(toolEvent.runId);
         scope += `${toolEvent.file}/`;
         toolEvent = toolEvent.event;
+      }
+      if (toolEvent.type === "workspaceFilesChanged") {
+        if (directory === workspaceStore.project?.directory) notifyWorkspaceFilesChanged({ directory, paths: toolEvent.paths });
+        continue;
       }
       if (toolEvent.type === "question") {
         pendingQuestions.set(`${scope}${toolEvent.toolCallId}`, toolEvent.callId);

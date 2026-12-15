@@ -1,16 +1,16 @@
 # 05 核心基础包 packages
 
 > 本文覆盖 `packages/` 下与业务无关、被 Web/Server/Desktop/插件共同使用的基础包：
-> `file`、`i18n`、`ffmpeg`、`asr`、`mcp`、`pluginServer`、`startup`、`modelIcons`、`providers`、`providerWeb`、`assets`，以及内置文件扩展 `packages/ext/*`。
+> 本文覆盖基础包：`packages/core/` 下的 `file`、`i18n`、`ffmpeg`、`asr`、`mcp`、`pluginServer`、`providers`；`packages/shared/` 下的 `modelIcons`、`providerWeb`、`assets`；以及内置文件扩展 `packages/plugins/ext/*`。
 
 ## 1. `@vidora/file` —— 统一文件原语
 
-> 路径：`packages/file/`
+> 路径：`packages/core/file/`
 > 导出：`.` → `src/index.ts`；`./bun` → `src/bun.ts`
 
 ### 1.1 设计目标
 
-- 所有自有代码的磁盘操作统一入口，禁止在业务模块直接调用原生 `fs` 或 `Bun.file`/`Bun.write`（`packages/file` 内部除外）。
+- 所有自有代码的磁盘操作统一入口，禁止在业务模块直接调用原生 `fs` 或 `Bun.file`/`Bun.write`（`packages/core/file` 内部除外）。
 - 在原生 API 之上增加**按路径的读写协调队列**：同一文件的异步读写不会交错截断。
 - 提供**原子写入**与**排他改名**，用于配置、画布、JSON 快照。
 - 保留 Node `fs` 的重载与错误语义，尽量做到可直接替换。
@@ -42,7 +42,7 @@ const bunFile = file("video.mp4"); // 需要 Bun.file 能力时
 
 ## 2. `@vidora/i18n` —— 多语言
 
-> 路径：`packages/i18n/`
+> 路径：`packages/core/i18n/`
 > 导出：`.`、`./vue`、`./vite`、`./transform`、`./errors`、`./elementPlus`
 
 ### 2.1 文件与方法
@@ -51,9 +51,9 @@ const bunFile = file("video.mp4"); // 需要 Bun.file 能力时
 | --- | --- | --- |
 | `src/index.ts` | `Locale`、`MessageDescriptor`、`supportedLocales`、`normalizeLocale`、`detectLocale`、`isRtlLocale`、`getLocale`、`setLocale`、`subscribeLocale`、`msg`、`translate`、`t`、`escapeMessageText` | 运行时：22 种语言；`normalizeLocale` 处理 `zh-Hans/Hant`、`tl→fil`、`in→id`，并校验文字体系；`msg` 把模板字符串转为 `{ id, values }`；`translate` 用 `IntlMessageFormat` 格式化并回退中文；`subscribeLocale` 通知订阅者。 |
 | `src/vue.ts` | `locale`、`setLocale`、`translate`、`t` | Vue 适配：`locale` 是 `shallowRef`，语言变化触发组件更新。 |
-| `src/vite.ts` | `i18nPlugin()` | Vite 插件：仅转换 `apps/web/src` 与 `packages/providerWeb`，在 `pre` 阶段调用 `transformSource`。 |
+| `src/vite.ts` | `i18nPlugin()` | Vite 插件：仅转换 `apps/web/src` 与 `packages/shared/providerWeb`，在 `pre` 阶段调用 `transformSource`。 |
 | `src/transform.ts` | `transformSource`、`collectMessages` | 编译期转换：解析 Vue SFC 模板/脚本，只把**明确展示**的中文字符串、属性、对象属性转为 `vidoraTranslate` 调用；比较、键名、用户数据保持原样。 |
-| `src/extract.ts` | 顶层脚本 | 抽取中文文案到 `locales/zhCn.json` 与 `messageSources.json`；扫描 Web/Server/Desktop/MCP/FFmpeg/providerWeb，排除提示词、源码、插件自身文案。运行：`bun run --cwd packages/i18n extract`。 |
+| `src/extract.ts` | 顶层脚本 | 抽取中文文案到 `locales/zhCn.json` 与 `messageSources.json`；扫描 Web/Server/Desktop/MCP/FFmpeg/providerWeb，排除提示词、源码、插件自身文案。运行：`bun run --cwd packages/core/i18n extract`。 |
 | `src/elementPlus.ts` | `elementLocales` | Element Plus 语言包映射。 |
 | `src/errors.ts` | `messageError(message, options?)` | 创建带 `i18nMessage` 的错误，服务端 `translateError` 可读取。 |
 | `src/messageText.ts` | `escapeMessageText` | 转义 `{`/`}` 等消息格式字符。 |
@@ -70,7 +70,7 @@ const bunFile = file("video.mp4"); // 需要 Bun.file 能力时
 
 ## 3. `@vidora/ffmpeg` —— FFmpeg 封装
 
-> 路径：`packages/ffmpeg/`
+> 路径：`packages/core/ffmpeg/`
 > 导出：`.`、`./types`、`./browser`、`./remote`、`./runtime`、`./worker`
 
 | 文件 | 主要导出/方法 | 说明 |
@@ -145,7 +145,7 @@ const bunFile = file("video.mp4"); // 需要 Bun.file 能力时
 
 品牌资源目录：`logo.svg`、`logo.ico`、`logo.iconset/*`（macOS 图标）。Tauri 桌面图标位于 `apps/desktop/src-tauri/icons/`。无运行时代码。
 
-## 12. 内置文件扩展 `packages/ext/*`
+## 12. 内置文件扩展 `packages/plugins/ext/*`
 
 文件扩展是文档面板的编辑器插件，构建为 MF2 ESM，由宿主共享 Vue、Element Plus 等依赖。
 

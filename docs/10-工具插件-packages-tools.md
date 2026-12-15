@@ -1,5 +1,7 @@
-# 10 工具插件 packages/tools
+# 10 工具插件 packages/plugins/tools
 
+> 本文是仓库内 `packages/plugins/tools/` 内置工具包的逐文件实现参考。面向独立插件作者的 Tool、Skill 与 Agent 团队开发、打包和安装教程请参阅《[插件开发指南](./pluginDevelopment.md)》。
+>
 > 工具是 Agent 可调用的能力插件，构建为单个 `*.tool.js`，元数据写在首行 `/*! vidoraTool:... */`。
 > 每个工具必须导出默认 `ToolPlugin`：`validateConfig(config)` 与 `createTools(context)`。
 > 运行时契约见《06 脚手架与共享包》的 `@vidora/tools-scaffold`。
@@ -138,10 +140,10 @@
 bun run dev:plugins
 
 # 仅构建某个工具
-bun run --cwd packages/tools/workspace build
+bun run --cwd packages/plugins/tools/workspace build
 
 # 类型检查
-bun run --cwd packages/tools/workspace typecheck
+bun run --cwd packages/plugins/tools/workspace typecheck
 ```
 
 约定：

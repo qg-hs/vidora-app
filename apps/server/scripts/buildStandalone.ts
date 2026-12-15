@@ -13,7 +13,7 @@ const development = requestedGroup === "plugins";
 const env = { ...process.env, NODE_ENV: development ? "dev" : "production" };
 const groups = requestedGroup === "teams" ? ["teams"] : !requestedGroup || development ? ["tools", "nodes", "ext"] : [requestedGroup];
 for (const group of groups) {
-  const groupDirectory = resolve(projectDir, "packages", group);
+  const groupDirectory = resolve(projectDir, "packages/plugins", group);
   if (group === "teams") {
     await rm(resolve(projectDir, "build/agents"), { recursive: true, force: true });
   } else if (group === "tools") {

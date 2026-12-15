@@ -6,22 +6,23 @@
 
 ## 🧩 插件与模型扩展
 
-通过“设置 → 插件管理”安装和管理本地节点、工具与技能，同时可配置 MCP 与 FFmpeg。
+通过“设置 → 插件管理”安装和管理本地节点、工具、技能与 Agent 团队，同时可配置 MCP 与 FFmpeg。
 
-首次开发 Tool、Node 或 Skill，从[插件开发教程](./pluginDevelopment.md)开始，包含最小示例、构建与本地调试步骤。
+首次开发 Tool、Skill 或 Agent 团队，从[插件开发指南](./pluginDevelopment.md)开始，包含最小示例、打包、安装与本地调试步骤。
 
 | 扩展类型 | 用途 | 开发入口 |
 | --- | --- | --- |
-| 节点 | 为画布增加交互组件、输入输出端口与节点操作。 | [节点脚手架](../packages/nodeScaffold/readme.md) · [内置节点](../packages/nodes/) |
-| 工具 | 为 Agent 增加工作区操作、搜索、媒体生成等能力，可附带交互 UI。 | [工具脚手架](../packages/toolScaffold/readme.md) · [内置工具](../packages/tools/) |
-| 技能 | 用 `SKILL.md` 和附属资料描述创作流程、方法与操作约定。 | [内置技能](../packages/skills/) |
-| 提供方 | 在设置中手动配置或导入；子包提供模型、请求参数和媒体返回结果的类型契约。 | [提供方类型](../packages/providers/types.d.ts) |
+| 节点 | 为画布增加交互组件、输入输出端口与节点操作。 | [节点脚手架](../packages/scaffolds/nodeScaffold/readme.md) · [内置节点](../packages/plugins/nodes/) |
+| 工具 | 为 Agent 增加工作区操作、搜索、媒体生成等能力，可附带交互 UI。 | [工具脚手架](../packages/scaffolds/toolScaffold/readme.md) · [内置工具](../packages/plugins/tools/) |
+| 技能 | 用 `SKILL.md` 和附属资料描述创作流程、方法与操作约定。 | [内置技能](../packages/plugins/skills/) |
+| Agent 团队 | 将多个成员、私有技能、知识和可选私有工具组织成可委派的团队包（`.agent.zip`）。 | [插件开发指南](./pluginDevelopment.md) · [团队脚手架](../packages/scaffolds/teamScaffold/readme.md) · [内置团队](../packages/plugins/teams/) |
+| 提供方 | 在设置中手动配置或导入；子包提供模型、请求参数和媒体返回结果的类型契约。 | [提供方类型](../packages/core/providers/types.d.ts) |
 
 节点与工具的配置表单统一使用 `@form-create/element-ui` 的规则；有必填项未填写时，配置按钮会显示红点。工具只接收自身配置，宿主不向工具直接传递完整应用设置。
 
 媒体接口包含图片、视频和音频的扩展类型，实际能力由各提供方实现。技能既可以全局安装，也可以放在当前工作区的 `skill/` 目录，同名时优先使用工作区版本。
 
-需要从外部 Coding 工具操作 vidora 时，在“设置 → MCP”开启服务并复制客户端配置，支持 HTTP 与 stdio 连接。画布和节点等界面操作需要保持 vidora 窗口或网页打开，详见 [MCP 接入说明](../packages/mcp/README.md)。
+需要从外部 Coding 工具操作 vidora 时，在“设置 → MCP”开启服务并复制客户端配置，支持 HTTP 与 stdio 连接。画布和节点等界面操作需要保持 vidora 窗口或网页打开，详见 [MCP 接入说明](../packages/core/mcp/README.md)。
 
 <details>
 <summary><strong>通过网页唤起桌面安装插件</strong></summary>
@@ -101,9 +102,9 @@ bun run dev
 | `bun run start:server` | 运行 `build/server/` 中已构建的服务。 |
 | `bun run build:desktop` / `bun run package:desktop` | 执行 Tauri 构建并生成当前平台的安装包和随包资源。 |
 | `bun run typecheck` | 单独执行各工作区的类型检查。 |
-| `bun run --cwd packages/i18n extract` | 手动抽取中文源文案和来源索引，不生成其他语言的译文。 |
+| `bun run --cwd packages/core/i18n extract` | 手动抽取中文源文案和来源索引，不生成其他语言的译文。 |
 
-构建与类型检查分别执行。新增业务接口时直接修改 `apps/server/src/hono/routes/` 下对应的业务域文件。
+构建与类型检查分别执行。新增业务接口时直接修改 `apps/server/src/routes/` 下对应的业务域文件。
 
 桌面启动和 sidecar 日志位于数据目录的 `logs/desktop.log`。桌面模式优先使用 `VIDORA_DATA_DIR` 指定的目录；开发默认使用仓库根目录的 `vidoraData/`，正式版使用系统应用数据目录下的 `vidoraData/`：
 
@@ -115,7 +116,7 @@ bun run dev
 
 桌面窗口未出现或提示服务未就绪时，先查看该日志中 sidecar 的启动、握手和退出记录。
 
-插件开发工具位于 `packages/tools/pluginDeveloper`，作为工作区子包随默认工具构建和内置，产物为 `build/tools/pluginDeveloper.tool.js`，开发构建同步到 `vidoraData/tools/`。SDK 下载、缓存和插件构建由工具负责，主程序只提供本机权限校验及安装、刷新桥接。工具私有资源在卸载时一并清理。
+插件开发工具位于 `packages/plugins/tools/pluginDeveloper`，作为工作区子包随默认工具构建和内置，产物为 `build/tools/pluginDeveloper.tool.js`，开发构建同步到 `vidoraData/tools/`。SDK 下载、缓存和插件构建由工具负责，主程序只提供本机权限校验及安装、刷新桥接。工具私有资源在卸载时一并清理。
 
 ### 供应商预设与部署边界
 
@@ -125,9 +126,9 @@ bun run dev
 
 ### 多语言维护
 
-语言字典与翻译运行时集中在 [`packages/i18n`](../packages/i18n/readme.md)。Web 的明确展示位置由 Vite 插件在编译时转换，业务源码可继续使用中文；动态文案使用 `t` / `msg` 标签模板。服务端使用请求语言上下文，避免并发请求之间串语言。
+语言字典与翻译运行时集中在 [`packages/core/i18n`](../packages/core/i18n/readme.md)。Web 的明确展示位置由 Vite 插件在编译时转换，业务源码可继续使用中文；动态文案使用 `t` / `msg` 标签模板。服务端使用请求语言上下文，避免并发请求之间串语言。
 
-修改中文文案后，手动执行上面的 `extract` 命令，再补齐 `packages/i18n/src/locales/` 中各语言的同名键，保留占位符。开发启动和构建不会自动抽取，也不会自动生成译文。翻译仅用于显示，不改变用户数据、模型正文或业务判断值；供应商、tools、nodes、节点脚手架子包及安装器不在翻译范围内。具体用法、语言回退规则和验证记录见[多语言维护说明](../packages/i18n/readme.md)。
+修改中文文案后，手动执行上面的 `extract` 命令，再补齐 `packages/core/i18n/src/locales/` 中各语言的同名键，保留占位符。开发启动和构建不会自动抽取，也不会自动生成译文。翻译仅用于显示，不改变用户数据、模型正文或业务判断值；供应商、tools、nodes、节点脚手架子包及安装器不在翻译范围内。具体用法、语言回退规则和验证记录见[多语言维护说明](../packages/core/i18n/readme.md)。
 
 <details>
 <summary><strong>在本机运行构建后的 Web 与 Server</strong></summary>
@@ -185,16 +186,10 @@ apps/
   server/              Hono API 与 Agent 运行时，桌面 sidecar 复用此服务
   desktop/             Tauri 宿主、sidecar 构建和发布脚本
 packages/
-  assets/              共享图片与图标
-  i18n/                多语言字典、运行时与文案抽取
-  nodes/               内置画布节点
-  nodeScaffold/        节点开发脚手架与运行时
-  tools/               Agent 工具插件
-  toolScaffold/        工具开发脚手架与运行时
-  providers/           文本与媒体模型提供方
-  skills/              Markdown 技能及附属资料
-  mcp/                 MCP 服务与协议适配
-  ffmpeg/              FFmpeg 能力
+  core/                基础运行时库：file、i18n、ffmpeg、asr、mcp、pluginServer、providers
+  shared/              跨端共享资源与组件：assets、modelIcons、nodeShared、providerWeb
+  scaffolds/           插件 SDK 与脚手架：extScaffold、nodeScaffold、teamScaffold、toolScaffold
+  plugins/             内置插件与内容：nodes、tools、ext、skills、teams
 docs/                  项目介绍译版、开发文档与图片
 build/                 构建产物
 vidoraData/            开发和独立 Server 默认数据目录，不提交到仓库

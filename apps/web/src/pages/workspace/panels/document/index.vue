@@ -46,6 +46,8 @@ const workspace = useWorkspaceStore();
 const directory = workspace.project?.directory;
 const editorApi = shallowRef<DockviewApi>();
 const activeSelection = shallowRef<TreeSelection>();
+const fileToLocate = shallowRef<FileTreeItem>();
+const treeViewportRevision = ref(0);
 const sessions = new Map<string, DocumentSession>();
 const views = new Map<string, EditorView>();
 const sessionWatchers = new Map<DocumentSession, () => void>();
@@ -67,6 +69,9 @@ const active = ref(true);
 const ready = ref(false);
 let updateFileTree: ((changes?: FileTreeChanges) => void) | undefined;
 function refreshFileTree(changes?: FileTreeChanges) { updateFileTree?.(changes); }
+let resizeDocumentLayout: (() => void) | undefined;
+let layoutNeedsRestore = false;
+let layoutFrame = 0;
 let restoring = false;
 let rebuilding = false;
 let treeWidth = 260;
@@ -169,7 +174,7 @@ function selectionOf(resource: ExtResource): TreeSelection {
 function onLayoutReady({ api }: DockviewReadyEvent) {
   if (!directory) return;
   const tree = api.addPanel({ id: "files", component: "fileTree", initialWidth: treeWidth, minimumWidth: 180,
-    params: { directory, selection: activeSelection, executeFileAction, readNodes: props.readNodes, focusNode: props.focusNode,
+    params: { directory, selection: activeSelection, fileToLocate, active, viewportRevision: treeViewportRevision, executeFileAction, readNodes: props.readNodes, focusNode: props.focusNode,
       open: (selection: TreeSelection, preview = false) => { void openSelection(selection, lifetime.signal, false, undefined, preview).catch(reportError); },
       quickOpen: () => quickOpenRef.value?.open(), search: () => searchRef.value?.open() },
   });
@@ -183,28 +188,42 @@ function onLayoutReady({ api }: DockviewReadyEvent) {
   center.locked = "no-drop-target";
   api.addPanel({ id: "editors", component: "editorHost", position: { referenceGroup: center }, params: { ready: onEditorReady } });
   tree.group.api.setSize({ width: treeWidth });
-  disposables.push(tree.group.api.onDidDimensionsChange(() => { treeWidth = tree.group.api.width; scheduleLayoutSave(); }));
-  const observer = new ResizeObserver(([entry]) => {
-    if (!entry || entry.contentRect.width <= 0) return;
-    const width = tree.group.api.width || 260;
-    api.layout(entry.contentRect.width, entry.contentRect.height);
-    tree.group.api.setSize({ width });
-  });
-  observer.observe(panelElement.value!.querySelector(".documentLayout")!);
+  const element = panelElement.value!.querySelector<HTMLElement>(".documentLayout")!;
+  let layingOut = false;
+  let lastWidth = 0;
+  let lastHeight = 0;
+  disposables.push(tree.group.api.onDidDimensionsChange(() => {
+    const width = tree.group.api.width;
+    if (layingOut || !active.value || width <= 0 || width === treeWidth) return;
+    treeWidth = width;
+    scheduleLayoutSave();
+  }));
+  resizeDocumentLayout = () => {
+    const { clientWidth: width, clientHeight: height } = element;
+    const force = layoutNeedsRestore;
+    if (!active.value || !width || !height || (!force && width === lastWidth && height === lastHeight)) return;
+    lastWidth = width;
+    lastHeight = height;
+    layingOut = true;
+    try {
+      api.layout(width, height, force);
+      if (tree.group.api.width !== treeWidth) tree.group.api.setSize({ width: treeWidth });
+    } finally { layingOut = false; }
+    if (force) {
+      layoutNeedsRestore = false;
+      treeViewportRevision.value++;
+    }
+  };
+  const observer = new ResizeObserver(() => resizeDocumentLayout?.());
+  observer.observe(element);
   disposables.push({ dispose: () => observer.disconnect() });
-}
-
-function resizeDocumentLayout() {
-  const element = panelElement.value?.querySelector(".documentLayout");
-  if (!(element instanceof HTMLElement) || !editorApi.value) return;
-  const { width, height } = element.getBoundingClientRect();
-  if (width > 0 && height > 0) editorApi.value.layout(width, height);
 }
 
 let fileTreeRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 const pendingTreePaths = new Set<string>();
 const pendingCanvasPaths = new Set<string>();
 let assetsChanged = false;
+let rootChanged = false;
 
 function scheduleFileTreeRefresh(event?: Event) {
   if (lifetime.signal.aborted) return;
@@ -220,7 +239,7 @@ function scheduleFileTreeRefresh(event?: Event) {
       }
     }
   }
-  if (!active.value || !updateFileTree || fileTreeRefreshTimer !== undefined || !(assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
+  if (!active.value || !updateFileTree || fileTreeRefreshTimer !== undefined || !(rootChanged || assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
   // 短窗口合并同批完成的资源，不让持续生成反复重置计时器。
   fileTreeRefreshTimer = setTimeout(() => {
     fileTreeRefreshTimer = undefined;
@@ -228,14 +247,15 @@ function scheduleFileTreeRefresh(event?: Event) {
   }, 100);
 }
 
-function flushFileTreeChanges(root = false) {
-  if (!active.value || lifetime.signal.aborted || !updateFileTree || !(root || assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
+function flushFileTreeChanges() {
+  if (!active.value || lifetime.signal.aborted || !updateFileTree || !(rootChanged || assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
   clearTimeout(fileTreeRefreshTimer);
   fileTreeRefreshTimer = undefined;
-  const changes = { root, assets: assetsChanged, paths: [...pendingTreePaths], canvasPaths: [...pendingCanvasPaths] };
+  const changes = { root: rootChanged, assets: assetsChanged, paths: [...pendingTreePaths], canvasPaths: [...pendingCanvasPaths] };
   pendingTreePaths.clear();
   pendingCanvasPaths.clear();
   assetsChanged = false;
+  rootChanged = false;
   refreshFileTree(changes);
 }
 
@@ -487,6 +507,30 @@ async function openDocument(args: Record<string, unknown>, signal: AbortSignal) 
   if (currentSession() !== session) throw new Error("文档已切换，请重新读取");
 }
 
+async function locateWorkspaceFile(href: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (!directory || workspace.project?.directory !== directory) throw new Error(t`工作目录已切换`);
+  let decoded: string;
+  try { decoded = decodeURIComponent(href.split(/[?#]/, 1)[0]!); }
+  catch { throw new Error(t`工作区文件链接格式无效`); }
+  const path = relativePath(decoded);
+  const parent = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+  const files = useWorkspaceFiles(directory);
+  const { entries } = await files.list(parent, signal);
+  signal.throwIfAborted();
+  const identity = pathIdentity(path);
+  const file = entries.find(entry => entry.type === "file" && pathIdentity(entry.path) === identity);
+  if (!file) throw new Error(t`工作区文件不存在：${path}`);
+  const canvas = /\.json$/i.test(file.path) && await isCanvasFile(files, file.path, signal);
+  signal.throwIfAborted();
+  const type = canvas ? "canvas" : "file";
+  fileToLocate.value = { ...file, type, key: JSON.stringify([type, file.path]), isLeaf: !canvas };
+  if (canvas) return;
+  const options = await extensionCandidates({ kind: "file", directory, path: file.path, label: file.name });
+  signal.throwIfAborted();
+  if (options.length) await openSelection({ filePath: file.path, label: file.name }, signal);
+}
+
 async function writeDocument(args: Record<string, unknown>, signal: AbortSignal) {
   signal.throwIfAborted();
   const session = currentSession();
@@ -671,7 +715,7 @@ function refreshDocuments(force = false) {
   visibleSessions = visible;
   drainRefreshQueue();
 }
-function onWindowFocus() { refreshDocuments(true); flushFileTreeChanges(true); }
+function onWindowFocus() { refreshDocuments(true); rootChanged = true; scheduleFileTreeRefresh(); }
 function onDocumentKeydown(event: KeyboardEvent) {
   if (!active.value || event.altKey || !(event.ctrlKey || event.metaKey)) return;
   const target = event.target instanceof Element ? event.target : undefined;
@@ -697,19 +741,18 @@ function onDocumentKeydown(event: KeyboardEvent) {
 window.addEventListener("beforeunload", beforeUnload);
 window.addEventListener("focus", onWindowFocus);
 window.addEventListener("keydown", onDocumentKeydown, true);
-let documentActivated = false;
 onActivated(() => {
   active.value = true;
   for (const session of uniqueSessions()) session.context.active = true;
   refreshDocuments(true);
-  if (documentActivated) flushFileTreeChanges(true);
-  else scheduleFileTreeRefresh();
-  documentActivated = true;
-  // ACT: KeepAlive 恢复时 dockview 可能仍按隐藏前尺寸布局，空白需滚动才出现；下一帧显式按当前尺寸重排。
-  requestAnimationFrame(resizeDocumentLayout);
+  // ACT: 先展示缓存并重排承载文件树的外层 Dockview，再合并处理后台积累的变更。
+  layoutNeedsRestore = true;
+  layoutFrame = requestAnimationFrame(() => resizeDocumentLayout?.());
+  scheduleFileTreeRefresh();
 });
 onDeactivated(() => {
   active.value = false;
+  cancelAnimationFrame(layoutFrame);
   clearTimeout(fileTreeRefreshTimer);
   fileTreeRefreshTimer = undefined;
   refreshQueue.clear();
@@ -717,6 +760,7 @@ onDeactivated(() => {
   for (const session of uniqueSessions()) session.context.active = false;
 });
 onBeforeUnmount(() => {
+  cancelAnimationFrame(layoutFrame);
   window.removeEventListener("vidora:ext-updated", refreshExtensions);
   window.removeEventListener(workspaceFilesChanged, scheduleFileTreeRefresh);
   window.removeEventListener("beforeunload", beforeUnload);
@@ -731,7 +775,7 @@ onBeforeUnmount(() => {
   sessionWatchers.forEach(stop => stop());
   disposables.forEach(disposable => disposable.dispose());
 });
-defineExpose({ ready, flushSave, cancelSave, getDocument, openDocument, writeDocument, performFileAction });
+defineExpose({ ready, flushSave, cancelSave, getDocument, openDocument, locateWorkspaceFile, writeDocument, performFileAction });
 </script>
 
 <style lang="scss">

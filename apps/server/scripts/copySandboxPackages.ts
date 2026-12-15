@@ -20,7 +20,7 @@ export default async function copySandboxPackages(nodeModulesDirectory: string) 
   }
 
   // ACT: 清单对应 just-bash 3.6.0 的 ESM 外部依赖；升级时同步其入口及 Worker 相对目录。
-  const sandboxDirectory = resolve(import.meta.dir, "../../../packages/tools/sandbox");
+  const sandboxDirectory = resolve(import.meta.dir, "../../../packages/plugins/tools/sandbox");
   const bashDirectory = await copyPackage("just-bash", sandboxDirectory, [
     "dist/bundle/index.js",
     "dist/bundle/chunks",

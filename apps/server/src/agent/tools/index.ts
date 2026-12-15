@@ -22,7 +22,10 @@ import { createAssetContext } from "@/agent/assets";
 import { readDocument } from "@/utils/documents";
 import { createMcpAgentTools } from "@/utils/mcp/servers";
 
-export function createAgentToolContext(cwd: string, config: Record<string, unknown> = {}, canvas?: CanvasContext, question?: QuestionContext, workspaceAvailable = true): ToolContext {
+type WorkspaceChangeListener = (paths: string[]) => void;
+
+export function createAgentToolContext(cwd: string, config: Record<string, unknown> = {}, canvas?: CanvasContext, question?: QuestionContext,
+  workspaceAvailable = true, onWorkspaceChange?: WorkspaceChangeListener): ToolContext {
   const sourceCanvas = canvas;
   if (sourceCanvas) {
     canvas = {
@@ -43,10 +46,21 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
   }
   const skillsDirectory = join(dirname(conf.path), "skills");
   const requireWorkspace = () => { if (!workspaceAvailable) throw new Error("此对话未提供工作目录，无法使用文件或媒体操作"); };
+  function notifyPaths(paths: string[]) {
+    if (!onWorkspaceChange) return;
+    const relativePaths = [...new Set(paths.filter(path => isWithin(cwd, path)).map(path => relative(cwd, path).replaceAll("\\", "/")).filter(Boolean))];
+    if (!relativePaths.length) return;
+    // 通知失败不能被误报为已落盘的操作失败，也不能触发重试写入。
+    try { onWorkspaceChange(relativePaths); }
+    catch (error) { console.warn("Agent 工作区变更通知失败", error); }
+  }
   async function generate(mediaType: "image" | "video" | "audio", request: MediaGenerationRequest, signal?: AbortSignal) {
     requireWorkspace();
     signal?.throwIfAborted();
-    return generateMedia(cwd, mediaType, request, signal);
+    // 生成服务成功返回才代表整批文件已提交，失败回滚的中间产物不通知。
+    const result = await generateMedia(cwd, mediaType, request, signal);
+    notifyPaths(result.map(file => resolve(cwd, file.path)));
+    return result;
   }
   const resolvePath = async (path: string, readOnly = false) => {
     requireWorkspace();
@@ -54,14 +68,20 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     const root = readOnly && isWithin(skillsDirectory, absolute) ? skillsDirectory : cwd;
     return (await resolveWorkspacePath(root, relative(root, absolute), true)).path;
   };
-  const withWritePaths = async (paths: string[], operation: (targets: string[]) => Promise<void>) => {
+  const withWritePaths = async (paths: string[], operation: (targets: string[]) => Promise<void>, firstChanged = 0) => {
     const targets = await Promise.all(paths.map(path => resolvePath(path)));
     const release = await lockWorkspaceFiles(targets);
     try { await operation(targets); }
     finally { release(); }
+    notifyPaths(targets.slice(firstChanged));
   };
   const files: ToolFiles = {
-    importImage: url => { requireWorkspace(); return importImage(cwd, url); },
+    importImage: async url => {
+      requireWorkspace();
+      const result = await importImage(cwd, url);
+      notifyPaths([resolve(cwd, result.path)]);
+      return result;
+    },
     readFile: async (path, readOnly = false, options) => {
       options?.signal?.throwIfAborted();
       const target = await resolvePath(path, readOnly);
@@ -98,6 +118,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
       const release = await lockWorkspaceFiles([target]);
       try { await mkdir(target, { recursive }); }
       finally { release(); }
+      notifyPaths([target]);
     },
     rename: (path, target) => withWritePaths([path, target], async ([source, destination]) => {
       protectWorkspaceRoot(cwd, source);
@@ -110,7 +131,7 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
     }),
     copyFile: (path, target, exclusive = false) => withWritePaths([path, target], async ([source, destination]) => {
       await copyFile(source, destination, exclusive ? constants.COPYFILE_EXCL : 0);
-    }),
+    }, 1),
   };
   return {
     cwd, config, files, resolvePath, writeFile: files.writeFile, canvas, question,
@@ -157,10 +178,11 @@ export function createAgentToolContext(cwd: string, config: Record<string, unkno
   };
 }
 
-export async function createAgentTools(cwd: string, canvas?: CanvasContext, question?: QuestionContext, includeMcp = true): Promise<ToolDefinition[]> {
+export async function createAgentTools(cwd: string, canvas?: CanvasContext, question?: QuestionContext,
+  includeMcp = true, onWorkspaceChange?: WorkspaceChangeListener): Promise<ToolDefinition[]> {
   const tools: ToolDefinition[] = [];
   const names = new Set<string>();
-  const context = createAgentToolContext(cwd, {}, canvas, question);
+  const context = createAgentToolContext(cwd, {}, canvas, question, true, onWorkspaceChange);
   function appendTools(definitions: ToolDefinition[], prompt: string, label: string) {
     for (const tool of definitions) {
       if (!tool.name || typeof tool.execute !== "function") throw new Error(t`${label} 返回了无效的工具`);
