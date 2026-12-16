@@ -27,6 +27,6 @@
     "@form-create/element-ui": "^3"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.7.0"
+    "@earendil-works/pi-coding-agent": "1.10.0"
   }
 }

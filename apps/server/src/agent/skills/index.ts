@@ -25,7 +25,7 @@ export function loadAgentSkills(cwd: string, scope?: SkillScope) {
 
 export function createSkillContext(cwd: string): SkillContext {
   const skillScope = (filePath: string): SkillScope => isWithin(join(cwd, "skill"), filePath) ? "workspace" : "global";
-  // ACT: 兼容先 read 再 update 的旧调用；只记当前上下文最近读取的版本，不把文件内容留在内存里。
+  // 只缓存当前上下文最近读取的 revision，用于写入校验。
   const readRevisions = new Map<string, string>();
 
   async function locate(request: SkillLocation, create = false) {

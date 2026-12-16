@@ -5,7 +5,7 @@
       <el-scrollbar maxHeight="min(320px, 50dvh)">
         <div :id="listId" class="skillList" role="listbox" aria-label="技能指令" :aria-busy="loading">
           <div v-if="loading || loadError || !filteredSkills.length" class="skillStatus" role="status">{{ loading ? "正在加载技能…" : loadError || (skills.length ? "没有匹配的技能" : "暂无可用技能") }}</div>
-          <button v-for="(skill, index) in filteredSkills" v-else :id="`${listId}-${index}`" :key="skill.name" class="skillItem" :class="{ active: index === activeIndex }" type="button" role="option" :aria-selected="index === activeIndex" @mouseenter="activeIndex = index" @mousedown.prevent @click="selectSkill(skill)">
+          <button v-for="(skill, index) in filteredSkills" v-else :id="`${listId}-${index}`" :key="skill.name" class="skillItem" :class="{ active: index === activeIndex }" type="button" role="option" :aria-selected="index === activeIndex" @mouseenter="activeIndex = index" @click="selectSkill(skill)">
             <icon-book class="skillIcon" :size="18" aria-hidden="true" />
             <span class="skillContent">
               <span class="skillHeader">
@@ -50,9 +50,8 @@ function closeMenu() {
 }
 
 function selectSkill(skill: AgentSkill) {
-  if (loading.value || skillsDirectory.value !== props.directory) return;
+  if (!visible.value || loading.value || skillsDirectory.value !== props.directory) return;
   emit("select", skill);
-  closeMenu();
 }
 
 function getDisplayName(name: string) {
@@ -70,6 +69,8 @@ function handleKeydown(event: KeyboardEvent) {
   if (loading.value || loadError.value || !filteredSkills.value.length) return;
   if (event.key === "ArrowUp" || event.key === "ArrowDown") {
     activeIndex.value = (activeIndex.value + (event.key === "ArrowDown" ? 1 : -1) + filteredSkills.value.length) % filteredSkills.value.length;
+    // 只随键盘导航滚动；鼠标悬停不能移动指针下的选项。
+    document.getElementById(`${listId}-${activeIndex.value}`)?.scrollIntoView({ block: "nearest" });
   } else selectSkill(filteredSkills.value[activeIndex.value]!);
 }
 
@@ -83,7 +84,6 @@ watch([visible, activeIndex, filteredSkills, loading, loadError], async () => {
   if (visible.value && !loading.value && !loadError.value && filteredSkills.value.length) {
     const id = `${listId}-${activeIndex.value}`;
     editor?.setAttribute("aria-activedescendant", id);
-    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
   } else editor?.removeAttribute("aria-activedescendant");
 });
 
@@ -109,7 +109,7 @@ watch([visible, () => props.directory], async ([open, directory], _previous, onC
   }
 });
 
-defineExpose({ getDisplayName, handleKeydown });
+defineExpose({ closeMenu, getDisplayName, handleKeydown });
 </script>
 
 <style lang="scss" scoped>

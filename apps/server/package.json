@@ -28,8 +28,8 @@
   "dependencies": {
     "@babel/parser": "^7.29.8",
     "@breezystack/lamejs": "^1.2.7",
-    "@earendil-works/pi-ai": "1.7.0",
-    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
     "@firecrawl/anydoc": "0.2.4",
     "@firecrawl/anydoc-wasm": "0.2.4",
     "@vidora/ffmpeg": "workspace:*",

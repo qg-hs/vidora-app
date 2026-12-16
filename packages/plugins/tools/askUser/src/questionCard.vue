@@ -18,21 +18,23 @@
       <template v-else>
         <el-radio-group v-if="options.length" v-model="selected" class="questionOptions" :disabled="submitting" :aria-label="question">
           <el-radio v-for="option in options" :key="option" :value="option" border>{{ option }}</el-radio>
-          <el-radio value="" border>自行填写</el-radio>
         </el-radio-group>
+        <el-button v-if="options.length" class="textToggle" text type="primary" :aria-expanded="showText" :disabled="submitting" @click="showText = !showText">
+          {{ showText ? '收起文字（不提交）' : selected ? '补充说明（可选）' : '自行回答' }}
+        </el-button>
         <el-input
+          v-if="!options.length || showText"
           v-model="text"
           type="textarea"
           :autosize="{ minRows: 2, maxRows: 6 }"
           :disabled="submitting"
           :maxlength="8000"
-          :placeholder="options.length ? '也可以直接回答或补充说明' : '输入你的回答'"
-          aria-label="回答问题" />
-        <el-text v-if="draftAnswer.length > 8000" type="danger">回答（含选项）不能超过 8000 字</el-text>
+          :placeholder="selected ? '补充说明（可选）' : '输入你的回答'"
+          :aria-label="selected ? '补充说明' : '回答问题'" />
       </template>
       <div class="questionActions">
-        <el-button type="primary" :loading="submitting" :disabled="(!toolSessionId && !directory) || (formRules.length ? !formApi : !draftAnswer || draftAnswer.length > 8000)" @click="submitAnswer(false)">
-          提交回答
+        <el-button type="primary" :loading="submitting" :disabled="(!toolSessionId && !directory) || !canSubmit" @click="submitAnswer(false)">
+          {{ submitLabel }}
         </el-button>
         <el-button :disabled="(!toolSessionId && !directory) || submitting" @click="submitAnswer(true)">跳过</el-button>
       </div>
@@ -46,7 +48,7 @@ import { computed, ref, shallowRef } from "vue";
 import axios from "axios";
 import formCreate, { type Api, type Options, type Rule } from "@form-create/element-ui";
 import {
-  ElCard, ElTag, ElButton, ElText,
+  ElCard, ElTag, ElButton,
   ElMessage, ElForm, ElFormItem, ElRow, ElCol,
   ElInput, ElInputNumber, ElSwitch, ElSelect,
   ElOption, ElCheckbox, ElCheckboxGroup, ElRadio, ElRadioGroup,
@@ -55,7 +57,6 @@ import "element-plus/es/components/base/style/css";
 import "element-plus/es/components/card/style/css";
 import "element-plus/es/components/tag/style/css";
 import "element-plus/es/components/button/style/css";
-import "element-plus/es/components/text/style/css";
 import "element-plus/es/components/form/style/css";
 import "element-plus/es/components/form-item/style/css";
 import "element-plus/es/components/row/style/css";
@@ -70,7 +71,7 @@ import "element-plus/es/components/checkbox-group/style/css";
 import "element-plus/es/components/radio/style/css";
 import "element-plus/es/components/radio-group/style/css";
 import { IconMessageQuestion } from "@tabler/icons-vue";
-import type { ToolCall } from "@vidora/tools-scaffold/runtime";
+import type { QuestionAnswer, ToolCall } from "@vidora/tools-scaffold/runtime";
 
 for (const component of [
   ElForm, ElFormItem, ElRow, ElCol, ElInput, ElInputNumber, ElSwitch,
@@ -83,13 +84,15 @@ const props = defineProps<{ tool: ToolCall; directory?: string; toolSessionId?: 
 const title = computed(() => props.tool.question?.title || (typeof props.tool.args?.title === "string" ? props.tool.args.title.trim() : "") || "请确认");
 const selected = ref("");
 const text = ref("");
+const showText = ref(false);
 const submitting = ref(false);
 const submittedAnswer = ref("");
 const submittedSkipped = ref(false);
 const formApi = shallowRef<Api>();
 const formValues = ref<Record<string, unknown>>({});
+const fields = computed(() => props.tool.question?.fields ?? []);
 const formOptions = computed<Options>(() => ({ form: { labelPosition: "top", disabled: submitting.value }, submitBtn: false, resetBtn: false }));
-const formRules = computed<Rule[]>(() => (props.tool.question?.fields ?? []).map(field => ({
+const formRules = computed<Rule[]>(() => fields.value.map(field => ({
   type: field.type === "textarea" ? "input" : field.type,
   field: field.field,
   title: field.title,
@@ -117,17 +120,25 @@ const options = computed(() => {
 const toolResult = computed(() => {
   if (props.tool.status !== "success" || !props.tool.result) return;
   try {
-    return JSON.parse(props.tool.result) as { answer?: unknown; skipped?: boolean };
+    return JSON.parse(props.tool.result) as Partial<QuestionAnswer>;
   } catch { return; }
 });
 const skipped = computed(() => submittedSkipped.value || toolResult.value?.skipped === true);
 const answer = computed(() => {
   if (submittedAnswer.value) return submittedAnswer.value;
   if (props.tool.status !== "success") return "";
-  return typeof toolResult.value?.answer === "string" ? toolResult.value.answer : props.tool.result ?? "";
+  const result = toolResult.value;
+  return typeof result?.answer === "string" ? [result.answer, result.note].filter(Boolean).join("\n") : props.tool.result ?? "";
 });
 const waiting = computed(() => props.tool.status === "running" && !!props.tool.question?.callId && !answer.value);
-const draftAnswer = computed(() => [selected.value, text.value.trim()].filter(Boolean).join("\n"));
+const draftText = computed(() => !options.value.length || showText.value ? text.value.trim() : "");
+const canSubmit = computed(() => formRules.value.length ? !!formApi.value : !!(selected.value || draftText.value) && draftText.value.length <= 8000);
+const submitLabel = computed(() => {
+  const [field] = fields.value;
+  if (fields.value.length !== 1 || field?.type !== "checkbox" || field.required) return "提交回答";
+  const selection = formValues.value[field.field];
+  return Array.isArray(selection) && selection.length ? "提交回答" : "不选任何项";
+});
 const statusText = computed(() => {
   if (props.tool.status === "error") return "待重新生成";
   if (skipped.value) return "已跳过";
@@ -138,20 +149,22 @@ const statusText = computed(() => {
 
 async function submitAnswer(skip: boolean) {
   const callId = props.tool.question?.callId;
-  const value = draftAnswer.value;
   if (!waiting.value || submitting.value || (!props.toolSessionId && !props.directory) || !callId) return;
-  if (!skip && !formRules.value.length && (!value || value.length > 8000)) return;
+  if (!skip && !canSubmit.value) return;
   submitting.value = true;
   try {
     if (!skip && formRules.value.length && !(await formApi.value?.validate().catch(() => false))) return;
-    const response = await axios.post(props.toolSessionId ? "/api/singleAgent/answer" : "/api/agent/answer", {
+    const value = draftText.value;
+    const response = await axios.post<{ code: number; data: QuestionAnswer; message?: string }>(props.toolSessionId ? "/api/singleAgent/answer" : "/api/agent/answer", {
       ...(props.toolSessionId ? { sessionId: props.toolSessionId } : { directory: props.directory }),
       callId,
-      ...(skip ? { skipped: true } : formRules.value.length ? { values: formApi.value!.formData() } : { answer: value }),
+      ...(skip ? { skipped: true } : formRules.value.length ? { values: formApi.value!.formData() }
+        : selected.value ? { selectedOption: selected.value, note: value || undefined } : { answer: value }),
     }, { headers: { "x-vidora-workspace": "1" } });
     if (response.data.code !== 200) throw new Error(response.data.message || "提交回答失败");
-    submittedAnswer.value = response.data.data.answer;
-    submittedSkipped.value = response.data.data.skipped === true;
+    const result = response.data.data;
+    submittedAnswer.value = [result.answer, result.note].filter(Boolean).join("\n");
+    submittedSkipped.value = result.skipped === true;
   } catch (error) {
     const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
     ElMessage.error(message || (error instanceof Error ? error.message : "提交回答失败"));
@@ -207,7 +220,7 @@ async function submitAnswer(skip: boolean) {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 4px;
 
     .el-radio {
       width: 100%;
@@ -219,6 +232,26 @@ async function submitAnswer(skip: boolean) {
         white-space: normal;
         overflow-wrap: anywhere;
       }
+    }
+  }
+
+  .textToggle {
+    padding-inline: 0;
+  }
+
+  :deep(.el-checkbox-group) {
+    display: grid;
+    gap: 4px;
+
+    .el-checkbox {
+      min-width: 0;
+      height: auto;
+      margin: 0;
+    }
+
+    .el-checkbox__label {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   }
 

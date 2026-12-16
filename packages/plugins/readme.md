@@ -10,7 +10,7 @@
 | `skills/` | 内置技能（21 套） | 以 `SKILL.md` 和 `references/`、`assets/` 等附属资料描述的创作方法与流程；不是 workspace 包，构建时复制到 `build/skills/`。 |
 | `teams/` | 内置团队（1 个） | `storyboardTeam`，包含团队清单、成员技能、Agent 与知识资料；构建时输出到 `build/agents/`。 |
 
-内置技能名称：`canvasOperations`、`canvasProduction`、`cinematicDirection`、`directingTeam`、`episodicProduction`、`productionRouter`、`shortDramaProduction`、`storyboardDesign`、`vidoraBoardProduction`、`vidoraCharacterDesign`、`vidoraDramaDirector`、`vidoraEditDelivery`、`vidoraGenerationPlan`、`vidoraReferenceBreakdown`、`vidoraRetake`、`vidoraSceneProps`、`vidoraScriptAdaptation`、`vidoraShotReview`、`vidoraSoundDesign`、`vidoraSpatialPrevis`、`vidoraVoiceCasting`。
+内置技能的显示标题、调用 ID 和源码目录见[技能总览](../../docs/11-技能与团队.md#2-内置技能总览)。运行时使用 `SKILL.md` 的 `name`（如 `/skill:script-adaptation`），不是源码目录名。
 
 相关说明：
 

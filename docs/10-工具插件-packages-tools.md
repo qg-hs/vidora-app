@@ -27,10 +27,13 @@
 
 | 文件 | 行数 | 方法/导出 | 说明 |
 | --- | ---: | --- | --- |
-| `src/index.ts` | 55 | 默认 `ToolPlugin`、`questionSchema`、`fieldSchema` | 单个选择题（`options`）或动态表单（`fields`）。字段类型：input/textarea/radio/checkbox/select/inputNumber/switch；字段名小驼峰且不能是 `constructor`/`prototype`/`__proto__`；选择类必须有选项；`fields` 与顶层 `options` 互斥；最多 12 个字段。调用 `question.ask()`，返回 `answer`/`values`/`skipped`。 |
-| `src/questionCard.vue` | 237 | `submitAnswer(skip)` | 对话中的提问卡片：表单渲染、提交/跳过、校验。 |
-| `src/question.test.ts` | 44 | `createFixture()` | 提问 schema 单元测试。 |
-| `build.ts` | 15 | 默认构建 | `createToolConfig` 构建。 |
+| `src/index.ts` | 54 | 默认 `ToolPlugin`、`questionSchema`、`fieldSchema` | 单选（`options`）、纯文本或表单（`fields`）。字段类型：input/textarea/radio/checkbox/select/inputNumber/switch；字段名小驼峰且不能是 `constructor`/`prototype`/`__proto__`；选择类必须有选项；`fields` 与顶层 `options` 互斥；最多 12 个字段。调用 `question.ask()`，结果格式见下。 |
+| `src/questionCard.vue` | 269 | `submitAnswer(skip)` | 选项和备注分开提交；支持多选、明确空选与跳过。 |
+| `build.ts` | 16 | 默认构建 | `createToolConfig` 构建。 |
+
+需要用户拍板时，制作 Skill 先展示相关成果，再调用 `askUser`。互斥选项用顶层字符串 `options`（最多八项）；备注和自行回答按需展开。单选结果的 `selectedOption` 与 `note` 分开返回，`answer` 仅用于展示；自行回答只返回 `answer`，即使文字与选项相同也不算确认。只传 `title`、`question` 时显示文字输入。
+
+一个问题可同时选几项时，用 `fields` 中一个 `checkbox`，例如 `{ field: "edits", title: "采纳哪些调整？", type: "checkbox", options: ["补人物动机", "缩短回放"] }`，不传顶层 `options`。先查 `skipped`，再读 `values.edits`。`required: true` 至少选一项；允许零项时，提交空选表示不采纳任何项，与尚未决定的“跳过”不同。各阶段何时提问见[制作中的确认卡](./11-技能与团队.md#制作中的确认卡)。
 
 ## 3. `assetOperator` —— 全局素材库
 

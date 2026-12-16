@@ -84,6 +84,8 @@ bun run dev
 
 开发桌面端时，用 `bun run dev:desktop` 替代 `bun run dev`。Tauri 会启动 Vite，并以 `bun --watch` 拉起本机 sidecar；不需要另开独立 Server。它也不会自动同步插件，首次运行或修改插件后仍应显式执行 `bun run dev:plugins`。
 
+macOS 桌面语音输入的用途声明在 [Info.plist](../apps/desktop/src-tauri/Info.plist)，录音签名授权在 [macosEntitlements.plist](../apps/desktop/src-tauri/macosEntitlements.plist)。修改后需重新打包桌面应用；麦克风和语音识别仍须由用户授权。
+
 ### 常用命令
 
 以下命令在仓库根目录执行：

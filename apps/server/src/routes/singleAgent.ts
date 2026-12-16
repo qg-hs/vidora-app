@@ -8,13 +8,13 @@ import { thinkingLevels } from "@/lib/modelReasoning";
 import { getAgentModelConfiguration } from "@/agent/runtime/model";
 import { detectMimeType } from "@/utils/media/priceReference";
 import { toHttpRequest } from "@/http/request";
+import { questionResponseSchema } from "@/agent/bridge/question";
 
 export const singleAgent = new Hono();
 
 const answerSchema = z.strictObject({
-  sessionId: z.uuid(), callId: z.uuid(), cancelled: z.boolean().optional(), skipped: z.boolean().optional(),
-  answer: z.string().trim().min(1).max(8000).optional(),
-  values: z.record(z.string().max(64), z.union([z.string().max(8000), z.number(), z.boolean(), z.null(), z.array(z.string().max(300)).max(20)])).optional(),
+  ...questionResponseSchema.shape,
+  sessionId: z.uuid(), callId: z.uuid(),
 });
 
 singleAgent.post("/answer", async c => {

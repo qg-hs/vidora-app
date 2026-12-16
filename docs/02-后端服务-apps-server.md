@@ -279,7 +279,7 @@ graph TD
 | 端点 | 方法 | 用途 |
 | --- | --- | --- |
 | `/api/agent` | POST | 主对话入口：创建/继续会话，流式返回 NDJSON 事件；支持排队、引导、画布上下文、附件与提及。 |
-| `/api/agent/answer` | POST | 回答 Agent 提问（答案、表单值、取消、跳过）。 |
+| `/api/agent/answer` | POST | 回答 Agent 提问（`directory`、`callId` 和下述回答字段）。 |
 | `/api/agent/branch` | POST | 从指定消息分支出新会话。 |
 | `/api/agent/canvasResult` | POST | 前端回传画布调用结果，唤醒等待中的 Agent。 |
 | `/api/agent/create` | POST | 创建新会话文件。 |
@@ -443,7 +443,9 @@ graph TD
 | `/api/singleAgent/run` | POST | 运行单 Agent，流式返回事件。 |
 | `/api/singleAgent/control` | POST | 暂停/恢复/停止/关闭会话。 |
 | `/api/singleAgent/toolResult` | POST | 回传客户端工具结果。 |
-| `/api/singleAgent/answer` | POST | 回答单 Agent 提问。 |
+| `/api/singleAgent/answer` | POST | 回答临时对话提问（`sessionId`、`callId` 和下述回答字段）。 |
+
+两个回答端点使用同一协议：选中项提交 `selectedOption`，另传可选 `note`；后端与该提问的选项列表核对，备注不能单独提交。自由回答用 `answer`，表单用 `values`，跳过或取消分别用 `skipped: true` 或 `cancelled: true`。单选响应分别返回 `selectedOption` 和 `note`（有备注时），`answer` 仅是展示文本，不作为选中项凭据。
 
 ### 5.17 技能 `/api/skills`
 

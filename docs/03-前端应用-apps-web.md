@@ -81,7 +81,7 @@ graph TD
 | `components/agent/replyStream.ts` | 198 | `createReplyStream(reply)`、`createConversationStream(messages)` | 回复流归并器：把 `text/thinking/tool/question/retry` 合并到同一条消息；父子会话共用；切换界面不丢回复。 |
 | `components/agent/conversation/messageInput.vue` | 742 | `submitDraft`、`fillPrompt`、`editMessage`、`restoreEditingDraft`、`cancelEdit` | 消息输入：XSender 富文本、`@` 提及、技能选择、附件（文件/粘贴/拖拽）、输入框高度拖拽、IME 处理。 |
 | `components/agent/messageList.vue` | 476 | `measureMessage` | 消息列表：虚拟滚动、工具/思考/正文分组、流式自动跟随、尺寸补偿；浏览器工具截图合并展示。 |
-| `components/agent/useVoiceInput.ts` | 240 | `useVoiceInput()` | 语音输入：按住录音、音量条、浏览器 ASR、转写后插入输入框、取消与清理。 |
+| `components/agent/conversation/useVoiceInput.ts` | 247 | `useVoiceInput()` | AI 对话语音转文字。点麦克风开始，点麦克风或停止键结束；也支持长按输入框、松开结束。转写只回填草稿，需手动发送；Esc 取消。 |
 | `components/agent/menu.vue` | 394 | `selectConversation`、`selectSubAgent`、`editName`、`saveName`、`renameHistory` | 对话历史菜单：父/子会话、重命名、切换。 |
 | `components/agent/skillMenu.vue` | 213 | `closeMenu`、`selectSkill`、`handleKeydown` | 技能选择菜单：搜索、键盘导航、插入技能指令。 |
 | `components/agent/mentionMenu.vue` | 493 | `openMenu`、`closeMenu`、`changeScope`、`goBack`、`loadList`、`loadMore`、`chooseRow`、`confirmOutputs`、`handleKeydown`、`updatePopupPosition` | `@` 提及菜单：画布/节点/输出/素材范围、分页、键盘导航、位置跟随。 |

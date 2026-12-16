@@ -4,6 +4,16 @@ import type { AgentEvent } from "@/agent/runtime/types";
 
 type PendingQuestion = { cwd: string; request: QuestionRequest & { requiresLocalApproval?: boolean }; cancel(): void; finish(result: QuestionAnswer | Error): void };
 
+const questionTextSchema = z.string().trim().min(1).max(8000);
+export const questionResponseSchema = z.object({
+  cancelled: z.boolean().optional(),
+  skipped: z.boolean().optional(),
+  answer: questionTextSchema.optional(),
+  selectedOption: z.string().trim().min(1).max(300).optional(),
+  note: questionTextSchema.optional(),
+  values: z.record(z.string().max(64), z.union([z.string().max(8000), z.number(), z.boolean(), z.null(), z.array(z.string().max(300)).max(20)])).optional(),
+});
+
 // ACT: 提问随当前流存活，不设用户答题超时；断开或停止时取消，多进程时需共享通道。
 const pendingQuestions = new Map<string, PendingQuestion>();
 
@@ -41,7 +51,7 @@ export function createQuestionContext(cwd: string, send: (event: Extract<AgentEv
   };
 }
 
-export function answerQuestion(cwd: string, callId: string, response: { answer?: string; values?: unknown; cancelled?: boolean; skipped?: boolean }, local = false) {
+export function answerQuestion(cwd: string, callId: string, response: z.infer<typeof questionResponseSchema>, local = false) {
   const pending = pendingQuestions.get(callId);
   if (!pending || pending.cwd !== cwd) throw Object.assign(new Error("提问不存在或已结束"), { status: 404 });
   if (response.cancelled) {
@@ -55,7 +65,13 @@ export function answerQuestion(cwd: string, callId: string, response: { answer?:
   }
   const fields = pending.request.fields;
   let result: QuestionAnswer;
-  if (fields?.length) {
+  if (response.selectedOption !== undefined || response.note !== undefined) {
+    const { selectedOption, note } = response;
+    if (!selectedOption || !pending.request.options?.includes(selectedOption) || fields?.length || response.answer !== undefined || response.values !== undefined) {
+      throw Object.assign(new Error("请选择本次提问中的有效选项，备注不能单独提交"), { status: 400 });
+    }
+    result = { answer: selectedOption, selectedOption, ...(note ? { note } : {}) };
+  } else if (fields?.length) {
     const shape = Object.fromEntries(fields.map(field => {
       let schema: z.ZodType = z.string().trim().max(8000);
       if (field.type === "inputNumber") schema = z.number();
@@ -75,11 +91,11 @@ export function answerQuestion(cwd: string, callId: string, response: { answer?:
     }
     const answer = fields.filter(field => values[field.field] !== undefined).map(field => {
       const value = values[field.field];
-      return `${field.title}：${Array.isArray(value) ? value.join("、") : typeof value === "boolean" ? value ? "是" : "否" : value}`;
+      return `${field.title}：${Array.isArray(value) ? value.join("、") || "不选任何项" : typeof value === "boolean" ? value ? "是" : "否" : value}`;
     }).join("\n");
     result = { answer: answer || "未填写可选项", values };
   } else {
-    const parsed = z.string().trim().min(1).max(8000).safeParse(response.answer);
+    const parsed = questionTextSchema.safeParse(response.answer);
     if (!parsed.success) throw Object.assign(new Error("请输入回答"), { status: 400 });
     result = { answer: parsed.data };
   }

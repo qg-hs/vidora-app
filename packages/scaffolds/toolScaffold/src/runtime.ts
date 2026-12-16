@@ -164,6 +164,8 @@ export interface QuestionRequest {
 
 export interface QuestionAnswer {
   answer: string;
+  selectedOption?: string;
+  note?: string;
   values?: Record<string, string | number | boolean | string[]>;
   skipped?: boolean;
 }

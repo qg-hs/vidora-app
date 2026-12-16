@@ -86,11 +86,11 @@
             <el-popover v-model:visible="zoomMenuVisible" trigger="click" placement="top-start" :width="216">
               <template #reference>
                 <el-button
-                  class="toolButton"
+                  class="toolButton zoomButton"
                   text
                   aria-label="缩放菜单"
                   @wheel.stop.prevent="$event.deltaY && applyZoom(Math.min(800, Math.max(20, zoomPercent - Math.sign($event.deltaY))))">
-                  {{ zoomPercent }}%
+                  <span class="zoomDigits" :style="{ width: `${String(zoomPercent).length}ch` }">{{ zoomPercent }}</span>%
                 </el-button>
               </template>
               <div class="zoomMenu">
@@ -235,6 +235,24 @@ async function undoArrange() {
     padding: 0;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
+  }
+
+  .zoomButton {
+    width: auto;
+    min-width: 28px;
+    padding-inline: 5px;
+
+    .zoomDigits {
+      display: inline-block;
+      flex: none;
+      overflow: hidden;
+      text-align: end;
+      transition: width 160ms ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
   }
 }
 

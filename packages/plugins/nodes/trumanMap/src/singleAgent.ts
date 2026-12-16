@@ -7,7 +7,7 @@ export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhi
 /** 宿主提问器（askUser）发来的提问，字段与宿主 QuestionRequest 一致；sessionId/callId 用来回答。 */
 export type AgentQuestionField = { field: string; title: string; type: "input" | "textarea" | "radio" | "checkbox" | "select" | "inputNumber" | "switch"; required?: boolean; options?: string[]; placeholder?: string };
 export type AgentQuestion = { sessionId: string; callId: string; title: string; question: string; options?: string[]; fields?: AgentQuestionField[] };
-export type AgentQuestionAnswer = { answer?: string; values?: Record<string, string | number | boolean | string[] | null>; skipped?: boolean; cancelled?: boolean };
+export type AgentQuestionAnswer = { answer?: string; selectedOption?: string; note?: string; values?: Record<string, string | number | boolean | string[] | null>; skipped?: boolean; cancelled?: boolean };
 /** 生成途中用户发的“引导”：插件在下一次世界工具结果里交给模型（宿主 singleAgent 没有引导入口）。 */
 export type AgentSteering = { id: string; text: string };
 export type CreationProgress =
@@ -40,8 +40,10 @@ export function readHostToolNames(signal: AbortSignal): Promise<string[]> {
   });
 }
 /** 回答（或跳过、取消）宿主提问器的提问，和宿主提问卡同一个接口。 */
-export async function answerAgentQuestion(question: Pick<AgentQuestion, "sessionId" | "callId">, answer: AgentQuestionAnswer) {
-  await post("answer", { sessionId: question.sessionId, callId: question.callId, ...answer }, AbortSignal.timeout(15000));
+export function answerAgentQuestion(question: Pick<AgentQuestion, "sessionId" | "callId">, answer: AgentQuestionAnswer) {
+  return post<{ answer: string; selectedOption?: string; note?: string; skipped?: boolean }>("answer", {
+    sessionId: question.sessionId, callId: question.callId, ...answer,
+  }, AbortSignal.timeout(15000));
 }
 
 // 宿主在模型最后一条回复撞到单次输出上限（stopReason=length、没有工具调用）时整轮报这个错。

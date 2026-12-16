@@ -27,9 +27,11 @@
       <template v-else>
         <el-radio-group v-if="options.length" v-model="selected" class="questionOptions" :disabled="submitting" :aria-label="questionText">
           <el-radio v-for="option in options" :key="option" :value="option" border size="small">{{ option }}</el-radio>
-          <el-radio value="" border size="small">自行填写</el-radio>
         </el-radio-group>
-        <el-input v-model="text" type="textarea" size="small" :autosize="{ minRows: 1, maxRows: 5 }" :maxlength="8000" :disabled="submitting" :placeholder="options.length ? '也可以直接回答或补充说明' : '输入你的回答'" aria-label="回答问题" @keydown.enter.exact.prevent="submit(false)" />
+        <el-button v-if="options.length" class="textToggle" size="small" text type="primary" :aria-expanded="showText" :disabled="submitting" @click="showText = !showText">
+          {{ showText ? '收起文字（不提交）' : selected ? '补充说明（可选）' : '自行回答' }}
+        </el-button>
+        <el-input v-if="!options.length || showText" v-model="text" type="textarea" size="small" :autosize="{ minRows: 1, maxRows: 5 }" :maxlength="8000" :disabled="submitting" :placeholder="selected ? '补充说明（可选）' : '输入你的回答'" :aria-label="selected ? '补充说明' : '回答问题'" />
       </template>
       <p v-if="error" class="questionError" role="alert">{{ error }}</p>
       <div class="questionActions">
@@ -49,7 +51,7 @@ import { answerAgentQuestion, type AgentQuestionAnswer } from "../singleAgent";
 import type { AgentToolCall } from "../agentConversation";
 
 /**
- * 与宿主提问器（askUser）的提问卡同构：单选题给选项 + 自行填写，多个问题按字段出表单；提交回答或跳过。
+ * 与宿主提问器（askUser）使用同一回答协议：选项、备注、自由文本和表单答案分别提交。
  * 回答走宿主 /api/singleAgent/answer；模型拿到回答后这张卡变成“已回答”。
  */
 const props = defineProps<{ tool: AgentToolCall }>();
@@ -67,11 +69,12 @@ const options = computed(() => question.value?.options ?? []);
 const fields = computed(() => question.value?.fields ?? []);
 const selected = ref("");
 const text = ref("");
+const showText = ref(false);
 // 表单值随字段类型变（文字、数字、开关、多选），模板里直接 v-model。
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const values = reactive<Record<string, any>>({});
 const submitting = ref(false);
-const submitted = ref<{ answer: string; skipped: boolean }>();
+const submitted = ref<Awaited<ReturnType<typeof answerAgentQuestion>>>();
 const error = ref("");
 
 watch(fields, items => {
@@ -81,22 +84,25 @@ watch(fields, items => {
 const result = computed(() => {
   if (props.tool.status !== "success" || !props.tool.result) return undefined;
   try {
-    const value = JSON.parse(props.tool.result) as { answer?: unknown; skipped?: unknown };
-    return { answer: typeof value.answer === "string" ? value.answer : "", skipped: value.skipped === true };
+    const value = JSON.parse(props.tool.result) as { answer?: unknown; note?: unknown; skipped?: unknown };
+    return { answer: typeof value.answer === "string" ? value.answer : "", note: typeof value.note === "string" ? value.note : undefined, skipped: value.skipped === true };
   } catch { return undefined; }
 });
 const waiting = computed(() => props.tool.status === "running" && !!question.value && !submitted.value);
 const answered = computed(() => !!(result.value || submitted.value));
 const skipped = computed(() => (result.value ?? submitted.value)?.skipped ?? false);
-const answerText = computed(() => skipped.value ? "已跳过" : (result.value ?? submitted.value)?.answer ?? "");
+const answerText = computed(() => {
+  const reply = result.value ?? submitted.value;
+  return skipped.value ? "已跳过" : [reply?.answer, reply?.note].filter(Boolean).join("\n");
+});
 const statusText = computed(() => waiting.value ? "等你回答" : answered.value ? skipped.value ? "已跳过" : "已回答" : props.tool.status === "running" ? "准备中" : "已结束");
-const draftAnswer = computed(() => [selected.value, text.value.trim()].filter(Boolean).join("\n"));
+const draftText = computed(() => !options.value.length || showText.value ? text.value.trim() : "");
 const missingRequired = computed(() => fields.value.some(field => {
   if (!field.required) return false;
   const value = values[field.field];
   return value === undefined || value === "" || Array.isArray(value) && !value.length;
 }));
-const canSubmit = computed(() => !!question.value && (fields.value.length ? !missingRequired.value : !!draftAnswer.value && draftAnswer.value.length <= 8000));
+const canSubmit = computed(() => !!question.value && (fields.value.length ? !missingRequired.value : !!(selected.value || draftText.value) && draftText.value.length <= 8000));
 
 async function submit(skip: boolean) {
   const current = question.value;
@@ -106,14 +112,10 @@ async function submit(skip: boolean) {
   let body: AgentQuestionAnswer;
   if (skip) body = { skipped: true };
   else if (fields.value.length) body = { values: Object.fromEntries(fields.value.map(field => [field.field, values[field.field] === undefined || values[field.field] === "" ? null : values[field.field]!])) };
-  else body = { answer: draftAnswer.value };
+  else if (selected.value) body = { selectedOption: selected.value, note: draftText.value || undefined };
+  else body = { answer: draftText.value };
   try {
-    await answerAgentQuestion(current, body);
-    submitted.value = { answer: skip ? "" : body.answer ?? fields.value.flatMap(field => {
-      const value = values[field.field];
-      if (value === undefined || value === "" || Array.isArray(value) && !value.length) return [];
-      return [`${field.title}：${Array.isArray(value) ? value.join("、") : typeof value === "boolean" ? value ? "是" : "否" : value}`];
-    }).join("\n"), skipped: skip };
+    submitted.value = await answerAgentQuestion(current, body);
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : "提交失败，请重试";
   } finally { submitting.value = false; }
@@ -141,6 +143,7 @@ async function submit(skip: boolean) {
   .questionField { display: flex; flex-direction: column; gap: 4px; font-size: 12px; .fieldTitle { color: var(--el-text-color-regular); em { margin-left: 2px; color: var(--el-color-danger); font-style: normal; } } }
   .questionOptions, :deep(.el-radio-group), :deep(.el-checkbox-group) { display: flex; flex-wrap: wrap; gap: 6px; }
   :deep(.el-radio.is-bordered), :deep(.el-checkbox.is-bordered) { margin: 0; }
+  .textToggle { align-self: flex-start; padding-inline: 0; }
   .questionError { margin: 0; color: var(--el-color-danger); font-size: 12px; }
   .questionActions { display: flex; gap: 6px; :deep(.el-button + .el-button) { margin-left: 0; } }
 }

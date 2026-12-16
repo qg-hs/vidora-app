@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Vidora 在你使用 AI 对话语音输入时访问麦克风。</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Vidora 使用系统语音识别将你的语音转成文字；语音可能由 Apple 的识别服务处理。</string>
+</dict>
+</plist>

@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.1",
-    "@earendil-works/pi-agent-core": "1.7.0",
-    "@earendil-works/pi-ai": "1.7.0",
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
     "@form-create/element-ui": "^3",
     "@markmend/ast": "1.1.0",
     "@module-federation/runtime": "2.9.4",

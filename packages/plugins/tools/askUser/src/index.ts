@@ -26,7 +26,7 @@ const questionSchema = z.object({
   fields: z.array(fieldSchema).max(12)
     .refine(fields => new Set(fields.map(field => field.field)).size === fields.length, "字段名不能重复")
     .optional().transform(fields => fields?.length ? fields : undefined)
-    .describe("多个问题，每项一个问题；非空 fields 与非空顶层 options 互斥"),
+    .describe("表单字段；一个多选题用一个 checkbox 字段，多个问题各用一个字段。不能与非空顶层 options 混用"),
 }).refine(request => !request.fields?.length || request.options === undefined, "动态表单不能同时提供顶层选项");
 
 const plugin: ToolPlugin = {
@@ -39,8 +39,8 @@ const plugin: ToolPlugin = {
     return [{
       name: "askUser",
       label: "提问器",
-      description: "需要用户补充信息或作出选择时调用。单个选择题使用 options，多个问题使用 fields。结果包含 answer，多问题还包含 values；用户跳过整组提问时返回 skipped: true。",
-      promptSnippet: "一次询问一个或多个问题；用户可以回答或跳过，跳过不代表阶段确认通过。",
+      description: "需要用户补充信息或作出选择时调用。单选用顶层 options，选项由 selectedOption 返回，备注单独返回 note；answer 不是选项凭据。多选用 fields 中的一个 checkbox 字段，从 values 读数组。跳过返回 skipped: true。",
+      promptSnippet: "单选确认只看 selectedOption，不从 answer 或 note 推断确认；跳过不代表确认通过。",
       parameters: z.toJSONSchema(questionSchema, { io: "input", target: "draft-07" }),
       executionMode: "sequential",
       async execute(id, params, signal) {

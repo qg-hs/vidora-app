@@ -11,19 +11,15 @@ import { error, success } from "@/lib/responseFormat";
 import { translateError, translateMessage } from "@/lib/i18n";
 import { thinkingLevels } from "@/lib/modelReasoning";
 import { getAgentModelConfiguration } from "@/agent/runtime/model";
+import { questionResponseSchema } from "@/agent/bridge/question";
 import { toHttpRequest } from "@/http/request";
 
 export const agent = new Hono();
 
+const answerSchema = questionResponseSchema.extend({ directory: z.string().min(1).max(4096), callId: z.uuid() });
+
 agent.post("/answer", async c => {
-  const parsed = z.object({
-    directory: z.string().min(1).max(4096),
-    callId: z.uuid(),
-    cancelled: z.boolean().optional(),
-    skipped: z.boolean().optional(),
-    answer: z.string().trim().min(1).max(8000).optional(),
-    values: z.record(z.string().max(64), z.union([z.string().max(8000), z.number(), z.boolean(), z.null(), z.array(z.string().max(300)).max(20)])).optional(),
-  }).safeParse(await c.req.json().catch(() => null));
+  const parsed = answerSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
   const req = toHttpRequest(c);
   const { directory, callId, ...response } = parsed.data;

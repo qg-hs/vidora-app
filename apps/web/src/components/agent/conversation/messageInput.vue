@@ -26,7 +26,7 @@
       @keydown.down.prevent="setSenderHeight((sender?.chatElement.rollBox.clientHeight ?? 44) - 16)" />
     <attachmentList v-if="draftAttachments.length" class="draftAttachments" :attachments="draftAttachments" :directory="directory" removable restorable :disabled="locked" @remove="draftAttachments.splice($event, 1)" @restore="restoreTextAttachment" />
     <div v-if="selectedSkill" class="selectedSkill">
-      <span :title="selectedSkillTitle">{{ selectedSkillTitle }}</span>
+      <span role="status" :title="selectedSkillTitle">{{ selectedSkillTitle }}</span>
       <el-button text circle :disabled="locked" aria-label="取消选中技能" title="取消选中技能" @click="clearSelectedSkill"><icon-x :size="14" /></el-button>
     </div>
     <div class="senderInput" @pointerdown.capture="armVoiceInput" @contextmenu="voiceActive && $event.preventDefault()" @dragstart="voiceActive && $event.preventDefault()">
@@ -34,7 +34,7 @@
       <div v-if="voiceActive" class="voiceOverlay" role="status" aria-live="polite">
         <div class="voiceFeedback">
           <span class="voiceWave" aria-hidden="true"><span v-for="(level, index) in voiceBars" :key="index" :style="{ height: `${3 + level * 21}px` }" /></span>
-          <span>{{ voiceState === 'starting' ? '正在启动语音识别…' : voiceState === 'listening' ? '开始说话，松开结束' : '正在识别…' }}</span>
+          <span>{{ voiceState === 'starting' ? translate('正在启动语音识别…') : voiceState === 'listening' ? translate('正在听，松开或点停止即可转写') : translate('正在转写语音…') }}</span>
         </div>
         <div v-if="voiceText" class="voiceTranscript">{{ voiceText }}</div>
       </div>
@@ -47,10 +47,13 @@
       <el-button text circle :disabled="locked || running" aria-label="添加附件" :title="running ? '生成期间仅支持发送文字' : '添加附件'" @click="attachmentInput?.click()"><icon-paperclip :size="16" /></el-button>
       <mentionMenu ref="mentionMenuRef" :directory="directory" :active="active" :disabled="locked || running || !directory" :query="mentionQuery" :editor="senderElement" :currentCanvasId="createCanvasContext?.()?.id" @open="captureMentionPosition" @select="insertMentions" @dismiss="mentionQuery = undefined" />
       <skillMenu ref="skillMenuRef" :directory="directory" :active="active" :disabled="locked || running || !directory" :query="skillQuery" :editor="senderElement" @select="selectSkill" @dismiss="skillQuery = undefined" />
-      <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? cancelVoiceInput() : startVoiceInput()"><icon-microphone :size="18" /></el-button>
+      <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || voiceState === 'stopping' || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? stopVoiceInput() : startVoiceInput()"><icon-microphone :size="18" /></el-button>
       <contextUsagePopover v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
       <el-button v-if="running" class="stopButton" text circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="14" /></el-button>
-      <el-button class="sendButton" type="primary" circle :disabled="locked || (running && !!editingId)" :aria-label="sendLabel" :title="sendTitle" @click="submitDraft()"><icon-arrow-up :size="16" /></el-button>
+      <el-button class="sendButton" type="primary" circle :disabled="voiceActive ? voiceState === 'stopping' : locked || (running && !!editingId)" :aria-label="voiceActive ? voiceButtonLabel : sendLabel" :title="voiceActive ? voiceButtonLabel : sendTitle" @click="voiceActive ? stopVoiceInput() : submitDraft()">
+        <icon-player-stop-filled v-if="voiceActive" :size="14" />
+        <icon-arrow-up v-else :size="16" />
+      </el-button>
     </div>
   </div>
 </template>
@@ -118,7 +121,7 @@ const locked = computed(() => props.disabled || props.submitting || props.stoppi
 const sendLabel = computed(() => running.value ? "排队发送" : editingId.value ? "重发消息" : "发送消息");
 const sendTitle = computed(() => running.value ? "排队发送，本轮完成后处理（Enter）；Ctrl/Cmd + Enter 引导当前任务" : `${sendLabel.value}（Enter）`);
 const placeholder = computed(() => running.value ? translate("输入文字，Enter 排队，Ctrl/Cmd + Enter 引导…") : voiceSupported ? translate("输入消息，长按语音输入，@ 提及节点输出或全局素材…") : translate("输入消息，@ 提及节点输出或全局素材…"));
-const { voiceSupported, voiceState, voiceText, voiceActive, voiceButtonLabel, voiceLevel, armVoiceInput, startVoiceInput, clearVoicePress, cancelVoiceInput } = useVoiceInput({
+const { voiceSupported, voiceState, voiceText, voiceActive, voiceButtonLabel, voiceLevel, armVoiceInput, startVoiceInput, stopVoiceInput, clearVoicePress, cancelVoiceInput } = useVoiceInput({
   getSender: () => sender,
   active: () => props.active,
   disabled: () => props.disabled,
@@ -243,39 +246,52 @@ async function removeDraftMention(id: string) {
 }
 
 async function selectSkill(skill: AgentSkill) {
+  if (!props.active || locked.value || running.value) return;
   const instance = sender;
-  if (!instance || !props.active || locked.value || running.value || instance.chatEditor.isComposition) return;
-  const content = getDraftContent();
-  const search = skillQuery.value !== undefined && content === `/${skillQuery.value}`;
-  const command = skillCommand.exec(content);
-  const body = search ? "" : content.slice(command?.[0].length ?? 0);
-  const untouchedPrompt = content === selectedSkill.value?.autoPrompt;
-  const canReplaceBody = (!body.trim() || untouchedPrompt) && !instance.getTagData().mention.length;
-  const defaultPrompt = canReplaceBody && !editingId.value ? skill.defaultPrompt : undefined;
-  let model: AnyTagProps[][] | undefined;
-
-  if (canReplaceBody && (defaultPrompt || untouchedPrompt || search || command)) {
-    model = (defaultPrompt ?? "").split("\n").map(text => [{ type: "Write", text }]);
-  } else if (command) {
-    // 重置旧命令时保留最新正文及原有 Mention；模型的文本值可能落后一帧。
-    model = instance.getModel().map((line, lineIndex) => line.map((tag, tagIndex) => tag.type !== "Write" ? tag : {
-      ...tag, text: instance.chatEditor.NODES[lineIndex]?.children[tagIndex]?.$el.textContent?.replace(/[\ufeff\u200b]/g, "") ?? tag.text,
-    }));
-    const lineIndex = model.findIndex(line => line.some(tag => tag.type !== "Write" || !!tag.text.trim()));
-    const first = model[lineIndex]?.[0];
-    if (first?.type !== "Write" || skillCommand.exec(first.text)?.[1] !== command[1]) {
-      ElMessage.warning("请先移除正文开头的技能指令，再选择技能");
-      return;
-    }
-    first.text = first.text.replace(skillCommand, "");
-    model = model.slice(lineIndex + (!first.text && model[lineIndex]?.length === 1 && model.length > lineIndex + 1 ? 1 : 0));
-  }
-
-  selectedSkill.value = { name: skill.name, displayName: skill.displayName, autoPrompt: defaultPrompt };
-  skillQuery.value = undefined;
+  const query = skillQuery.value;
+  const previousPrompt = selectedSkill.value?.autoPrompt;
+  const selection: SelectedSkill = { name: skill.name, displayName: skill.displayName };
+  // 标签不依赖编辑器是否就绪；范文回填不能阻止选择。
+  selectedSkill.value = selection;
+  skillMenuRef.value?.closeMenu();
   mentionMenuRef.value?.closeMenu();
-  if (model) await instance.reset({ clearHistory: false, chatNode: model });
-  else instance.focus("last");
+  if (!instance || instance.chatEditor.isComposition) return;
+
+  try {
+    const content = getDraftContent();
+    const search = query !== undefined && content === `/${query}`;
+    const command = skillCommand.exec(content);
+    const body = search ? "" : content.slice(command?.[0].length ?? 0);
+    const untouchedPrompt = content === previousPrompt;
+    const canReplaceBody = (!body.trim() || untouchedPrompt) && !instance.getTagData().mention.length;
+    const defaultPrompt = canReplaceBody && !editingId.value ? skill.defaultPrompt : undefined;
+    let model: AnyTagProps[][] | undefined;
+
+    if (canReplaceBody && (defaultPrompt || untouchedPrompt || search || command)) {
+      model = (defaultPrompt ?? "").split("\n").map(text => [{ type: "Write", text }]);
+    } else if (command) {
+      // 重置旧命令时保留最新正文及原有 Mention；模型的文本值可能落后一帧。
+      model = instance.getModel().map((line, lineIndex) => line.map((tag, tagIndex) => tag.type !== "Write" ? tag : {
+        ...tag, text: instance.chatEditor.NODES[lineIndex]?.children[tagIndex]?.$el.textContent?.replace(/[\ufeff\u200b]/g, "") ?? tag.text,
+      }));
+      const lineIndex = model.findIndex(line => line.some(tag => tag.type !== "Write" || !!tag.text.trim()));
+      const first = model[lineIndex]?.[0];
+      if (first?.type !== "Write" || skillCommand.exec(first.text)?.[1] !== command[1]) {
+        ElMessage.warning(translate("技能已选中，请先移除正文开头的技能指令再发送"));
+        return;
+      }
+      first.text = first.text.replace(skillCommand, "");
+      model = model.slice(lineIndex + (!first.text && model[lineIndex]?.length === 1 && model.length > lineIndex + 1 ? 1 : 0));
+    }
+
+    selection.autoPrompt = defaultPrompt;
+    if (model) await instance.reset({ clearHistory: false, chatNode: model });
+    else instance.focus("last");
+  } catch (error) {
+    selection.autoPrompt = undefined;
+    console.warn("选择技能后无法更新输入框正文", error);
+    if (selectedSkill.value === selection) ElMessage.warning(translate("技能已选中，正文未能自动更新"));
+  }
 }
 
 function clearSelectedSkill() {

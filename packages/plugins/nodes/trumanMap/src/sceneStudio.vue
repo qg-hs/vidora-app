@@ -5748,9 +5748,10 @@ function pendingQuestionTool() {
 async function hostAgentAnswer(args: StudioEventInput<"editorAgentAnswer">): Promise<HostResult> {
   const tool = pendingQuestionTool();
   if (!tool?.question) throw new Error("内置Agent现在没有在等提问卡的回答");
-  if (!args.skip && !args.answer && !args.values) throw new Error("给answer、values，或skip=true跳过");
-  if (args.values && !tool.question.fields?.length) throw new Error("这张提问卡没有表单字段，用answer回答");
-  await answerAgentQuestion(tool.question, args.skip ? { skipped: true } : args.values ? { values: args.values } : { answer: args.answer });
+  const { skip, ...response } = args;
+  if (!skip && !response.selectedOption && !response.answer && !response.values) throw new Error("请提交选项、文字或表单答案，也可以跳过");
+  if (!skip && response.values && !tool.question.fields?.length) throw new Error("这张提问卡没有表单字段，请提交选项或文字");
+  await answerAgentQuestion(tool.question, skip ? { skipped: true } : response);
   return { answered: true, question: tool.question.title };
 }
 async function hostSessions({ action, id, name, limit = 10, n }: StudioEventInput<"editorAgentSessions">): Promise<HostResult> {

@@ -217,9 +217,11 @@ export const editorEvents = {
     parameters: z.strictObject({}),
   },
   editorAgentAnswer: {
-    description: "回答内置Agent正在等的提问卡（editorState的agent.question）：单选题给answer（选项原文或自己的话），表单给values（按字段名）；skip=true跳过。",
+    description: "转交用户对内置Agent提问卡（editorState的agent.question）的回答：已选项给selectedOption（选项原文），备注给note；自由回答给answer，表单给values；skip=true跳过。不要替用户确认。",
     parameters: z.strictObject({
       answer: z.string().trim().min(1).max(8000).optional(),
+      selectedOption: z.string().trim().min(1).max(300).optional(),
+      note: z.string().trim().min(1).max(8000).optional(),
       values: z.record(z.string().max(64), z.union([z.string().max(8000), z.number(), z.boolean(), z.null(), z.array(z.string().max(300)).max(20)])).optional(),
       skip: z.boolean().optional(),
     }),

@@ -13,7 +13,6 @@ async function readState(marker: string): Promise<SkillState | null> {
   if (source === null) return { seen: new Set(), revisions: {} };
   try {
     const saved: unknown = JSON.parse(source);
-    // ACT: 兼容旧版数组记录；缺少 revision 时对已安装的内置技能执行一次内容同步。
     if (Array.isArray(saved)) {
       return { seen: new Set(saved.filter((id): id is string => typeof id === "string")), revisions: {} };
     }
