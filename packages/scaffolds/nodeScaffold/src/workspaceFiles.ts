@@ -2,7 +2,7 @@ import { inject, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 import type { NodeMediaValue } from "./values";
 import { useNodePreviewReady } from "./useNodePreviewReady";
 
-export type WorkspaceFilesChange = { directory: string; paths?: string[]; canvasPath?: string };
+export type WorkspaceFilesChange = { directory: string; paths?: string[]; canvasPath?: string; full?: boolean };
 export const workspaceFilesChanged = "vidora:workspace-files-changed";
 
 export function notifyWorkspaceFilesChanged(change: WorkspaceFilesChange) {

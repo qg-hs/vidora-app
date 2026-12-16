@@ -76,11 +76,11 @@ graph TD
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
-| `components/agent/index.vue` | 401 | `showConversation`、`receiveAgentEvent`、`syncConversation`、`newConversation`、`readConversation`、`selectConversation`、`stopProject` | Agent 面板容器：多会话导航、历史列表、事件分发、会话快照归并。窗口关闭或工作区切换只清理本窗口拥有的运行。 |
-| `components/agent/conversation.vue` | 761 | `applyQueue`、`clearPendingQueue`、`receiveEvent`、`submitMessage`、`sendQueuedMessage`、`stopMessage`、`sendCanvasResult` | 单个对话视图：Pi 队列、流式事件归并、工具和提问卡片、画布调用。打开外部运行中的会话时轮询轻量状态，运行结束后读取完整会话；有原流时不轮询。 |
-| `components/agent/replyStream.ts` | 198 | `createReplyStream(reply)`、`createConversationStream(messages)` | 回复流归并器：把 `text/thinking/tool/question/retry` 合并到同一条消息；父子会话共用；切换界面不丢回复。 |
+| `components/agent/index.vue` | 510 | `showConversation`、`openBackground`、`loadHistory`、`selectConversation`、`stopProject` | 后台入口可跳到待确认卡或打开等待中的原画布。其他页面已认领时显示等待回执，不提供重新执行入口。刷新遇到暂时断线时退避重试。 |
+| `components/agent/conversation.vue` | 1025 | `applyQueue`、`receiveEvent`、`submitMessage`、`sendQueuedMessage`、`stopMessage`、`sendCanvasResult` | 优先读原 NDJSON 流；重连时恢复会话及版本化文件变更，跨轮次或缺少记录时补一次完整文件树刷新。其他页面已认领时显示等待回执，不接管操作；回执可重传，操作不重跑。 |
+| `components/agent/replyStream.ts` | 197 | `createReplyStream(reply)`、`createConversationStream(messages)` | 归并 `text/thinking/tool/question/retry`；思考默认收起，保留手动展开状态。 |
 | `components/agent/conversation/messageInput.vue` | 742 | `submitDraft`、`fillPrompt`、`editMessage`、`restoreEditingDraft`、`cancelEdit` | 消息输入：XSender 富文本、`@` 提及、技能选择、附件（文件/粘贴/拖拽）、输入框高度拖拽、IME 处理。 |
-| `components/agent/messageList.vue` | 476 | `measureMessage` | 消息列表：虚拟滚动、工具/思考/正文分组、流式自动跟随、尺寸补偿；浏览器工具截图合并展示。 |
+| `components/agent/conversation/messageList.vue` | 500 | `measureMessage`、`messageParts`、`showLatest` | 折叠思考、汇总相邻的普通成功工具记录；正文、错误和交互卡独立显示。后台入口按卡片 ID 定位，未找到时查询最新确认状态并提示。 |
 | `components/agent/conversation/useVoiceInput.ts` | 247 | `useVoiceInput()` | AI 对话语音转文字。点麦克风开始，点麦克风或停止键结束；也支持长按输入框、松开结束。转写只回填草稿，需手动发送；Esc 取消。 |
 | `components/agent/menu.vue` | 394 | `selectConversation`、`selectSubAgent`、`editName`、`saveName`、`renameHistory` | 对话历史菜单：父/子会话、重命名、切换。 |
 | `components/agent/skillMenu.vue` | 213 | `closeMenu`、`selectSkill`、`handleKeydown` | 技能选择菜单：搜索、键盘导航、插入技能指令。 |

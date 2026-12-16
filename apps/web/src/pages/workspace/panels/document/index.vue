@@ -224,6 +224,7 @@ const pendingTreePaths = new Set<string>();
 const pendingCanvasPaths = new Set<string>();
 let assetsChanged = false;
 let rootChanged = false;
+let fullTreeChanged = false;
 
 function scheduleFileTreeRefresh(event?: Event) {
   if (lifetime.signal.aborted) return;
@@ -231,6 +232,7 @@ function scheduleFileTreeRefresh(event?: Event) {
     const change = (event as CustomEvent<WorkspaceFilesChange>).detail;
     if (!change) assetsChanged = true;
     else if (change.directory === directory) {
+      if (change.full) fullTreeChanged = true;
       for (const value of [...(Array.isArray(change.paths) ? change.paths : []), change.canvasPath]) {
         if (typeof value !== "string" || /^(?:[\\/]|[a-z][\w+.-]*:)|\0/i.test(value)) continue;
         const parts = value.replaceAll("\\", "/").split("/").filter(part => part && part !== ".");
@@ -239,7 +241,7 @@ function scheduleFileTreeRefresh(event?: Event) {
       }
     }
   }
-  if (!active.value || !updateFileTree || fileTreeRefreshTimer !== undefined || !(rootChanged || assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
+  if (!active.value || !updateFileTree || fileTreeRefreshTimer !== undefined || !(fullTreeChanged || rootChanged || assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
   // 短窗口合并同批完成的资源，不让持续生成反复重置计时器。
   fileTreeRefreshTimer = setTimeout(() => {
     fileTreeRefreshTimer = undefined;
@@ -248,14 +250,15 @@ function scheduleFileTreeRefresh(event?: Event) {
 }
 
 function flushFileTreeChanges() {
-  if (!active.value || lifetime.signal.aborted || !updateFileTree || !(rootChanged || assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
+  if (!active.value || lifetime.signal.aborted || !updateFileTree || !(fullTreeChanged || rootChanged || assetsChanged || pendingTreePaths.size || pendingCanvasPaths.size)) return;
   clearTimeout(fileTreeRefreshTimer);
   fileTreeRefreshTimer = undefined;
-  const changes = { root: rootChanged, assets: assetsChanged, paths: [...pendingTreePaths], canvasPaths: [...pendingCanvasPaths] };
+  const changes: FileTreeChanges = fullTreeChanged ? { full: true } : { root: rootChanged, assets: assetsChanged, paths: [...pendingTreePaths], canvasPaths: [...pendingCanvasPaths] };
   pendingTreePaths.clear();
   pendingCanvasPaths.clear();
   assetsChanged = false;
   rootChanged = false;
+  fullTreeChanged = false;
   refreshFileTree(changes);
 }
 

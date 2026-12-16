@@ -3,7 +3,7 @@ import { throttle } from "lodash-es";
 import type { AgentEvent } from "@vidora/server/agent/types";
 import type { AgentMessage, AgentMessagePart } from "./types";
 
-export async function* readAgentEvents<T extends { type: string; message?: unknown } = AgentEvent>(response: Response, signal: AbortSignal) {
+export async function* readAgentEvents<T extends { type: string; message?: unknown } = AgentEvent>(response: Response, signal: AbortSignal, idleTimeoutMs?: number) {
   if (!response.ok) {
     const error = await response.json().catch(() => null);
     throw Object.assign(new Error(error?.message || `请求失败（${response.status}）`), { terminal: true });
@@ -16,7 +16,11 @@ export async function* readAgentEvents<T extends { type: string; message?: unkno
   try {
     signal.throwIfAborted();
     while (true) {
-      const { value, done } = await reader.read();
+      let expired = false;
+      // 只计等待读取的时间；调用方处理画布工具时生成器暂停，不误判为断线。
+      const timer = idleTimeoutMs ? setTimeout(() => { expired = true; cancelReader(); }, idleTimeoutMs) : undefined;
+      const { value, done } = await reader.read().finally(() => clearTimeout(timer));
+      if (expired) throw new Error("连接心跳已超时");
       signal.throwIfAborted();
       pending += value ?? "";
       const lines = pending.split("\n");
@@ -56,7 +60,7 @@ export function createReplyStream(reply: AgentMessage) {
     if (!thinkingPart) return;
     flushContent.flush();
     thinkingPart.duration = thinkingDuration + (performance.now() - thinkingStartedAt) / 1000;
-    thinkingPart.collapsed = true;
+    thinkingPart.streaming = false;
     thinkingPart = undefined;
   }
 
@@ -97,7 +101,7 @@ export function createReplyStream(reply: AgentMessage) {
       thinkingPart = part;
       thinkingStartedAt = performance.now();
       thinkingDuration = part.duration ?? 0;
-      part.collapsed = false;
+      part.streaming = true;
     }
     if (part.type === "text") finishThinking();
     pendingContent.set(part, event.content ?? (pendingContent.get(part) ?? part.content) + (event.delta ?? ""));
@@ -116,6 +120,7 @@ export function createReplyStream(reply: AgentMessage) {
     reply.streaming = false;
     for (const part of parts) {
       if (part.type === "tool" && part.tool.status === "running") part.tool.status = "interrupted";
+      if (part.type === "thinking") part.streaming = false;
     }
   }
 

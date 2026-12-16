@@ -1,6 +1,7 @@
 <template>
   <div class="agentConversation">
     <messageList
+      ref="messageView"
       :messages="messages"
       :directory="directory"
       :active="active"
@@ -22,6 +23,13 @@
     <div v-if="compacting" class="compactionStatus" role="status">
       <el-icon class="is-loading" aria-hidden="true"><icon-loader-2 :size="14" /></el-icon>
       <span>正在压缩上下文…</span>
+    </div>
+    <div v-if="workState?.active" class="workStatus">
+      <span class="workStatusLabel" role="status" :title="workState.canvasPath || workState.label">{{ workState.label }}</span>
+      <div class="workStatusActions">
+        <el-button v-if="workState.canvasPath && openWorkspaceCanvas" text size="small" :loading="openingWaitingCanvas" @click="openWaitingCanvas(workState.canvasPath)">{{ translate('打开原画布') }}</el-button>
+        <el-button text size="small" @click="emit('background')">{{ translate('移至后台') }}</el-button>
+      </div>
     </div>
     <section v-if="queuedMessages.length" class="messageQueue" aria-label="排队消息">
       <div class="queueHeader">
@@ -60,7 +68,7 @@
 <script setup lang="ts">
 import { safeStringify } from "@vidora/tools-scaffold/runtime";
 import { locale, translate } from "@vidora/i18n/vue";
-import { computed, inject, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import axios from "axios";
 import { IconListDetails, IconLoader2 } from "@tabler/icons-vue";
 import { ElMessage } from "element-plus";
@@ -73,8 +81,8 @@ import { writeClipboardText } from "@/lib/clipboard";
 import { showNotification } from "@/lib/notification";
 import { modelChoices, refreshModelChoices } from "@/stores/settings";
 import { useWorkspaceStore } from "@/stores/workspace";
-import type { AgentAttachment, AgentConversation, AgentMessage } from "./types";
-import type { AgentEvent, AgentQueue, AgentSessionStatus } from "@vidora/server/agent/types";
+import type { AgentAttachment, AgentConversation, AgentMessage, AgentWorkState } from "./types";
+import type { AgentEvent, AgentPendingQuestion, AgentQueue, AgentSessionStatus, AgentWorkspaceChanges, CanvasClaimResult, CanvasReceiptStatus } from "@vidora/server/agent/types";
 import { createConversationStream, createReplyStream, readAgentEvents } from "./replyStream";
 import { mentionPlainText } from "./mentionText";
 import type { CanvasContext } from "@vidora/tool-canvas/runtime";
@@ -82,13 +90,20 @@ import messageList from "./conversation/messageList.vue";
 import messageInput from "./conversation/messageInput.vue";
 
 const props = defineProps<{ active: boolean; initialSession: AgentConversation | null; initialModel?: string; sessionFile?: string; disabled: boolean; branchingId?: string }>();
-const emit = defineEmits<{ session: [file: string]; sent: [prompt: string]; event: [event: AgentEvent]; branch: [message: AgentMessage]; snapshot: [session: AgentConversation] }>();
+const emit = defineEmits<{ session: [file: string]; sent: [prompt: string]; event: [event: AgentEvent]; branch: [message: AgentMessage]; snapshot: [session: AgentConversation]; background: []; workState: [state: AgentWorkState | undefined]; detached: [files: string[]] }>();
 const workspaceStore = useWorkspaceStore();
 const directory = workspaceStore.project?.directory;
 const createCanvasContext = inject<(() => CanvasContext | undefined) | undefined>("canvas", undefined);
+const openWorkspaceCanvas = inject<((directory: string, canvasPath: string) => Promise<void>) | undefined>("openWorkspaceCanvas", undefined);
 const messages = ref<AgentMessage[]>((props.initialSession?.messages ?? []).map(message => ({ ...message })));
 const stream = createConversationStream(messages);
 const remoteRunning = ref(props.initialSession?.running ?? false);
+const reconnecting = ref(false);
+const waitingCanvasPath = ref<string>();
+const waitingCanvasReceipt = ref(false);
+const openingWaitingCanvas = ref(false);
+const pendingQuestion = ref<AgentPendingQuestion>();
+const lastWorkError = ref(false);
 const stats = ref(props.initialSession?.stats);
 const contextUsage = ref(props.initialSession?.contextUsage);
 const busy = ref(false);
@@ -104,6 +119,7 @@ const projectStops = ref(0);
 const compacting = ref(false);
 const deletingId = ref<string>();
 const restoringAttachment = ref(false);
+const messageView = ref<InstanceType<typeof messageList>>();
 const input = ref<InstanceType<typeof messageInput>>();
 const voiceActive = ref(false);
 const locked = computed(() => props.disabled || busy.value || submitting.value || stopping.value || projectStops.value > 0 || deletingId.value !== undefined || restoringAttachment.value || voiceActive.value);
@@ -118,6 +134,32 @@ let lastSessionRunId = runId;
 const pendingRunIds = new Set<string>();
 let connected = false;
 const receivingForwardedStream = ref(false);
+const canvasOwner = crypto.randomUUID();
+const canvasResults = new Map<string, string>();
+const canvasExecutions = new Set<string>();
+let recoveringCanvasCalls = false;
+let unconfirmedMessage: AgentMessage | undefined;
+let filesRunId: string | undefined;
+let filesRevision: number | undefined;
+let lastWorkspaceFallbackRunId: string | undefined;
+const workState = computed<AgentWorkState | undefined>(() => {
+  if (!remoteRunning.value && !busy.value) return lastWorkError.value ? { active: false, label: translate("任务未完成") } : undefined;
+  if (reconnecting.value) return { active: true, label: translate("连接中断，正在重连…") };
+  const parts = messages.value.findLast(message => message.role === "assistant" && message.streaming)?.parts ?? [];
+  const tools = parts.filter(part => part.type === "tool");
+  const localQuestion = tools.find(part => part.tool.status === "running" && part.tool.question)?.tool.question;
+  const question = pendingQuestion.value ?? (localQuestion && props.sessionFile ? { sessionFile: props.sessionFile, callId: localQuestion.callId } : undefined);
+  if (question) return { active: true, label: translate("等待你的确认"), question };
+  if (waitingCanvasPath.value !== undefined) {
+    const canvasPath = waitingCanvasPath.value;
+    const name = canvasPath.split("/").at(-1)?.replace(/\.json$/i, "");
+    return { active: true, canvasPath, label: name ? translate("等待打开画布：{name}", { name }) : translate("等待打开原画布") };
+  }
+  if (waitingCanvasReceipt.value) return { active: true, label: translate("等待画布操作回执…") };
+  if (tools.length) return { active: true, label: translate("工作中 · 已调用 {count} 个工具", { count: tools.length }) };
+  return { active: true, label: parts.some(part => part.type === "thinking" && part.streaming) ? translate("思考中…") : translate("工作中…") };
+});
+watch(workState, state => emit("workState", state), { immediate: true });
 const pendingMessage = props.initialSession?.parentFile ? undefined : workspaceStore.pendingAgentMessage;
 const selectedModel = ref(pendingMessage?.model ?? (props.initialSession?.providerId && props.initialSession.modelId
   ? JSON.stringify([props.initialSession.providerId, props.initialSession.modelId]) : props.initialModel ?? ""));
@@ -131,6 +173,14 @@ function applyQueue(next: AgentQueue) {
 
 function clearQueue() {
   queue.value = { ...queue.value, steering: [], followUp: [] };
+}
+
+function applyWorkspaceChanges(change: AgentWorkspaceChanges) {
+  if (!directory || directory !== workspaceStore.project?.directory) return;
+  if (filesRunId === change.runId && filesRevision !== undefined && change.revision <= filesRevision) return;
+  filesRunId = change.runId;
+  filesRevision = change.revision;
+  if (change.full || change.paths.length) notifyWorkspaceFilesChanged({ directory, paths: change.paths, full: change.full });
 }
 
 function finishStreamingMessages() {
@@ -178,6 +228,8 @@ function applyEvent(event: AgentEvent) {
 }
 
 function receiveEvent(event: AgentEvent) {
+  if (event.type === "session") lastWorkError.value = false;
+  else if (event.type === "error") lastWorkError.value = true;
   if (event.type === "done" || event.type === "error") {
     receivingForwardedStream.value = false;
     remoteRunning.value = false;
@@ -195,28 +247,82 @@ function receiveEvent(event: AgentEvent) {
   }
 }
 
-defineExpose({ receiveEvent, beginProjectStop, getRunId: () => runId, getSelectedModel: () => selectedModel.value });
+function detachForwarded() {
+  if (!receivingForwardedStream.value) return;
+  receivingForwardedStream.value = false;
+  reconnecting.value = true;
+  remoteRunning.value = true;
+}
 
-const observedSessionFile = computed(() => props.active && !props.disabled && directory === workspaceStore.project?.directory
+async function showLatest(callId?: string) {
+  await nextTick();
+  if (!props.active) return;
+  if (await messageView.value?.showLatest(callId) || !callId || !props.active || !directory || !props.sessionFile) return;
+  const sessionFile = props.sessionFile;
+  try {
+    const { data } = await axios.get<{ data: AgentSessionStatus }>("/api/agent/status", {
+      params: { directory, sessionFile }, headers: { "x-vidora-workspace": "1" }, timeout: 8000,
+    });
+    if (!props.active || props.sessionFile !== sessionFile) return;
+    pendingQuestion.value = data.data.pendingQuestion;
+    if (data.data.pendingQuestion?.callId !== callId) ElMessage.info(translate("这张确认卡已处理或不再等待，已刷新状态"));
+    else if (!await messageView.value?.showLatest(callId) && props.active) ElMessage.info(translate("确认卡仍在等待，暂时未定位，请稍后重试"));
+  } catch {
+    if (props.active && props.sessionFile === sessionFile) ElMessage.warning(translate("暂时无法刷新确认状态，请检查连接后重试"));
+  }
+}
+
+async function openWaitingCanvas(path: string) {
+  if (!directory || !path || path !== waitingCanvasPath.value || !openWorkspaceCanvas || openingWaitingCanvas.value) return;
+  openingWaitingCanvas.value = true;
+  try { await openWorkspaceCanvas(directory, path); }
+  catch (error) { ElMessage.error(error instanceof Error ? error.message : translate("无法打开原画布")); }
+  finally { openingWaitingCanvas.value = false; }
+}
+
+function showRecoveredFailure(failure: NonNullable<AgentSessionStatus["recentFailure"]>) {
+  lastWorkError.value = true;
+  const previous = messages.value.at(-1);
+  if (previous?.id === failure.runId || (previous?.role === "assistant" && previous.error === failure.message)) return;
+  messages.value.push({ id: failure.runId, role: "assistant", content: "", error: failure.message });
+}
+
+defineExpose({ receiveEvent, detachForwarded, showLatest, openWaitingCanvas, beginProjectStop, getRunId: () => runId, getSelectedModel: () => selectedModel.value });
+
+const observedSessionFile = computed(() => (props.active || remoteRunning.value) && !props.disabled && directory === workspaceStore.project?.directory
   && !busy.value && !receivingForwardedStream.value && !stopping.value && !projectStops.value ? props.sessionFile : undefined);
 
 watch(observedSessionFile, (sessionFile, _, onCleanup) => {
   if (!directory || !sessionFile) return;
   const request = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let snapshotRevision: number | undefined;
+  let snapshotRunId: string | undefined;
   const current = () => !request.signal.aborted && !controller && observedSessionFile.value === sessionFile;
   const options = { params: { directory, sessionFile }, headers: { "x-vidora-workspace": "1" }, signal: request.signal, timeout: 8000 };
   onCleanup(() => { request.abort(); clearTimeout(timer); });
 
   async function refresh() {
     const observedRunId = runId;
+    const workspaceFallbackRunId = observedRunId ?? filesRunId;
     let delay = 1500;
-    const canApply = () => current() && runId === observedRunId;
     try {
-      const { data } = await axios.get<{ data: AgentSessionStatus }>("/api/agent/status", options);
-      if (!canApply()) return;
+      const { data } = await axios.get<{ data: AgentSessionStatus }>("/api/agent/status", { ...options, params: { ...options.params, runId: observedRunId, canvasOwner, filesRunId, filesRevision } });
+      if (!current() || runId !== observedRunId) return;
       const status = data.data;
+      if (status.workspaceChanges) applyWorkspaceChanges(status.workspaceChanges);
+      else if (directory && directory === workspaceStore.project?.directory && status.workspaceFilesStale
+        && workspaceFallbackRunId && workspaceFallbackRunId !== lastWorkspaceFallbackRunId) {
+        lastWorkspaceFallbackRunId = workspaceFallbackRunId;
+        notifyWorkspaceFilesChanged({ directory, paths: [], full: true });
+      }
+      const wasRunning = remoteRunning.value;
+      reconnecting.value = false;
+      pendingQuestion.value = status.pendingQuestion;
+      waitingCanvasPath.value = undefined;
+      waitingCanvasReceipt.value = status.waitingCanvasReceipt === true;
       if (status.running && status.runId) {
+        lastWorkError.value = false;
         if (status.runId !== runId) {
           stream.finish();
           finishStreamingMessages();
@@ -227,26 +333,51 @@ watch(observedSessionFile, (sessionFile, _, onCleanup) => {
         applyQueue(status.queue);
         compacting.value = status.compacting;
         remoteRunning.value = true;
+        const calls = status.canvasCalls ?? [];
+        const currentCanvasId = createCanvasContext?.()?.id;
+        waitingCanvasPath.value = calls.find(call => call.canvasId !== currentCanvasId)?.canvasId;
+        // 正文和确认卡的快照不等待画布长任务或回执重试。
+        if (calls.length || canvasResults.size) void recoverCanvasCalls(calls, request.signal).catch(() => {
+          if (current()) reconnecting.value = true;
+        });
+        if (status.runId === snapshotRunId && status.revision !== undefined && status.revision === snapshotRevision) return;
+      }
+      if (!wasRunning && !status.running) {
+        if (status.recentFailure) showRecoveredFailure(status.recentFailure);
         return;
       }
-      if (!remoteRunning.value) return;
-      // ACT: 运行中只读状态；结束后才拉取一次历史，不在轮询中重复解析 JSONL。
       const { data: snapshot } = await axios.get<{ data: AgentConversation }>("/api/agent/get", options);
-      if (!canApply()) return;
+      if (!current()) return;
       const session = snapshot.data;
+      // 状态请求可能先看到已登记、尚未进入 SDK 的运行；不以空历史覆盖正在接管的任务。
+      if (status.running && !session.running) return;
+      snapshotRunId = status.runId;
+      snapshotRevision = status.revision;
+      const expanded = new Set(messages.value.flatMap(message => message.parts?.flatMap(part => part.type !== "text" && part.collapsed === false ? [`${message.replyTo}:${part.id}`] : []) ?? []));
       stream.finish();
-      messages.value = session.messages.map(message => ({ ...message }));
+      messages.value = session.messages.map(message => ({ ...message, parts: message.parts?.map(part =>
+        part.type !== "text" && expanded.has(`${message.replyTo}:${part.id}`) ? { ...part, collapsed: false } : part) }));
       stats.value = session.stats;
       contextUsage.value = session.contextUsage;
       runId = session.runId;
       if (runId) lastSessionRunId = runId;
-      compacting.value = false;
+      compacting.value = status.running && status.compacting;
       if (session.queue && runId) applyQueue(session.queue);
       else clearQueue();
       remoteRunning.value = session.running ?? false;
+      if (!remoteRunning.value) {
+        if (observedRunId) pendingRunIds.delete(observedRunId);
+        canvasResults.clear();
+        const message = unconfirmedMessage;
+        unconfirmedMessage = undefined;
+        if (message && !session.messages.some(item => item.role === "user" && item.content === message.content)) {
+          messages.value.push({ ...message, error: translate("服务端未确认收到这条消息，请核对后再重试") });
+        }
+        if (status.recentFailure) showRecoveredFailure(status.recentFailure);
+      }
       emit("snapshot", session);
     } catch (error) {
-      if (canApply() && remoteRunning.value && axios.isAxiosError(error) && error.response?.status === 404) receiveEvent({ type: "done" });
+      if (current() && remoteRunning.value) reconnecting.value = true;
       delay = 4000;
     } finally {
       if (current() && remoteRunning.value) timer = setTimeout(refresh, delay);
@@ -398,6 +529,7 @@ function beginProjectStop() {
 
 async function stopMessage() {
   if (!directory || stopping.value || projectStops.value > 0 || (!controller && !remoteRunning.value)) return;
+  unconfirmedMessage = undefined;
   const runIds = [...pendingRunIds, ...(runId ? [runId] : [])];
   stopping.value = true;
   queueController?.abort();
@@ -438,30 +570,110 @@ async function uploadAttachments(attachments: AgentAttachment[], directory: stri
   }
 }
 
+async function postCanvasResult(callId: string, body: string, signal: AbortSignal) {
+  const response = await fetch("/api/agent/canvasResult", {
+    method: "POST", headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-vidora-workspace": "1" },
+    body, signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+  });
+  const payload = await response.json().catch(() => null) as { data?: { status?: CanvasReceiptStatus }; message?: string } | null;
+  if (!response.ok || !payload) throw new Error(payload?.message || "画布操作结果回传失败");
+  const owned = canvasResults.delete(callId);
+  if (owned && !signal.aborted && !stopping.value && (payload?.data?.status === "expired" || payload?.data?.status === "closed")) {
+    ElMessage.warning(translate("画布结果未被接收，请先核对原画布，不要直接重试"));
+  }
+}
+
 async function sendCanvasResult(event: Extract<AgentEvent, { type: "canvasCall" }>, canvasContext: CanvasContext | undefined, signal: AbortSignal) {
+  const { callId } = event;
+  if (canvasExecutions.has(callId)) return;
+  canvasExecutions.add(callId);
+  try {
+    await executeCanvasCall(event, canvasContext, signal);
+  } finally {
+    canvasExecutions.delete(callId);
+  }
+}
+
+async function recoverCanvasCalls(calls: NonNullable<AgentSessionStatus["canvasCalls"]>, signal: AbortSignal) {
+  if (recoveringCanvasCalls) return;
+  recoveringCanvasCalls = true;
+  try {
+    for (const [id, body] of canvasResults) await postCanvasResult(id, body, signal);
+    for (const call of calls) {
+      signal.throwIfAborted();
+      const canvas = createCanvasContext?.();
+      if (canvas && canvas.id === call.canvasId) await sendCanvasResult(call, canvas, signal);
+    }
+  } finally {
+    recoveringCanvasCalls = false;
+  }
+}
+
+async function executeCanvasCall(event: Extract<AgentEvent, { type: "canvasCall" }>, canvasContext: CanvasContext | undefined, signal: AbortSignal) {
+  const { callId, canvasId } = event;
+  const owner = canvasId === undefined ? undefined : canvasOwner;
+  const execution = owner ? new AbortController() : undefined;
+  const deadlineError = () => new Error(translate("画布执行期限已到，操作状态未知，请先核对原画布"));
+  let executing = true;
+  let executionTimer: ReturnType<typeof setTimeout> | undefined;
+  let deadline = Infinity;
+  function applyDeadline(at: number) {
+    deadline = at;
+    clearTimeout(executionTimer);
+    if (!Number.isFinite(at)) return;
+    const left = at - performance.now();
+    if (left <= 0) execution?.abort(deadlineError());
+    else executionTimer = setTimeout(() => execution?.abort(deadlineError()), left);
+  }
+  async function claim(renew = false) {
+    const sentAt = performance.now();
+    const response = await fetch("/api/agent/canvasClaim", {
+      method: "POST", headers: { "Content-Type": "application/json", "x-vidora-workspace": "1" },
+      body: JSON.stringify({ directory, callId, canvasId, owner, renew: renew || undefined }), signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    });
+    if (!response.ok) throw new Error("未能认领画布操作");
+    const { data } = await response.json() as { data?: CanvasClaimResult };
+    if (!data?.claimed) return;
+    // 从发请求时扣减整段往返时间，不依赖前后端墙上时钟一致。
+    return Number.isFinite(data.remainingMs) ? sentAt + Math.max(0, data.remainingMs) : Infinity;
+  }
+  if (owner) {
+    if (!canvasContext || canvasContext.id !== canvasId) throw new Error("等待打开原画布");
+    const saved = canvasResults.get(callId);
+    if (saved) return postCanvasResult(callId, saved, signal);
+    const grantedUntil = await claim();
+    if (grantedUntil === undefined) return;
+    applyDeadline(grantedUntil);
+  }
+  const renewal = execution && event.name === "transcribeAudio" ? setInterval(() => {
+    void claim(true).then(grantedUntil => {
+      if (!executing || signal.aborted || execution.signal.aborted) return;
+      if (grantedUntil === undefined) execution.abort(new Error(translate("转写租约已失效")));
+      else applyDeadline(grantedUntil);
+    }).catch(() => { /* 短暂断线由后续续期接回；服务端负责判定真正过期。 */ });
+  }, 20000) : undefined;
   let body: string;
   try {
     signal.throwIfAborted();
-    if (!canvasContext) throw Object.assign(new Error("当前页面没有激活的画布"), { code: "CANVAS_UNAVAILABLE" });
-    const result = await canvasContext.call(event, signal);
-    body = safeStringify({ directory, callId: event.callId, result: result ?? null });
+    if (!canvasContext || (canvasId !== undefined && canvasContext.id !== canvasId)) throw Object.assign(new Error("原画布已切换，未执行操作"), { code: "CANVAS_UNAVAILABLE" });
+    if (performance.now() >= deadline) execution?.abort(deadlineError());
+    const callSignal = execution ? AbortSignal.any([signal, execution.signal]) : signal;
+    callSignal.throwIfAborted();
+    const result = await canvasContext.call(event, callSignal);
+    body = safeStringify({ directory, callId, owner, result: result ?? null });
   } catch (error) {
-    body = safeStringify({ directory, callId: event.callId, error: (error instanceof Error && error.message ? error.message : translate("画布操作失败")).slice(0, 8000), unavailable: (error as { code?: string })?.code === "CANVAS_UNAVAILABLE" });
+    const unavailable = execution?.signal.aborted || (error as { code?: string })?.code === "CANVAS_UNAVAILABLE";
+    body = safeStringify({ directory, callId, owner, error: (error instanceof Error && error.message ? error.message : translate("画布操作失败")).slice(0, 8000), unavailable });
+  } finally {
+    executing = false;
+    clearInterval(renewal);
+    clearTimeout(executionTimer);
   }
-  const cancelled = signal.aborted;
-  if (cancelled) body = safeStringify({ directory, callId: event.callId, error: translate("画布操作已取消"), cancelled: true });
+  if (owner) canvasResults.set(callId, body);
+  if (owner && signal.aborted) return;
   try {
-    const response = await fetch("/api/agent/canvasResult", {
-      method: "POST",
-      headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-vidora-workspace": "1" },
-      body,
-      keepalive: cancelled,
-      signal: cancelled ? AbortSignal.timeout(5000) : signal,
-    });
-    if (!response.ok) {
-      const error = await response.json().catch(() => null);
-      throw new Error(error?.message || "画布操作结果回传失败");
-    }
+    if (signal.aborted) body = safeStringify({ directory, callId, owner, error: translate("画布操作已取消"), cancelled: true });
+    await postCanvasResult(callId, body, signal.aborted ? AbortSignal.timeout(5000) : signal);
   } catch (error) {
     // 局部停止也可能发生在回传途中，不能因此断开父任务的流。
     if (!signal.aborted) throw error;
@@ -489,6 +701,7 @@ async function sendMessage(source?: AgentMessage) {
   if (!model) return ElMessage.warning("请先选择模型");
 
   const requestController = new AbortController();
+  lastWorkError.value = false;
   const requestRunId = crypto.randomUUID();
   const wasRemoteRunning = remoteRunning.value;
   const initialSessionRunId = lastSessionRunId;
@@ -510,8 +723,9 @@ async function sendMessage(source?: AgentMessage) {
   let accepted = false;
   if (ownsStream) stream.begin(reply);
   const handledCanvasCalls = new Set<string>();
-  const pendingQuestions = new Map<string, string>();
   const notifiedQuestions = new Set<string>();
+  const liveQuestions = new Map<string, AgentPendingQuestion>();
+  const forwardedFiles = new Set<string>();
   // ACT: 保留到本流结束，停止后才读到的缓冲调用也不能再执行。
   const stoppedRunIds = new Set<string>();
   let canvasCall: { controller: AbortController; runIds: string[] } | undefined;
@@ -526,16 +740,24 @@ async function sendMessage(source?: AgentMessage) {
     await refreshModelChoices(true, requestController.signal);
     const currentModel = selectedModelChoice.value;
     if (!currentModel) throw new Error("请先选择模型");
+    let sessionFile = props.sessionFile;
+    if (!sessionFile) {
+      const { data } = await axios.post<{ data: AgentConversation }>("/api/agent/create", { directory }, {
+        headers: { "x-vidora-workspace": "1" }, signal: requestController.signal,
+      });
+      sessionFile = data.data.file;
+      emit("session", sessionFile);
+    }
     if (!isSuperseded()) remoteRunning.value = true;
     pendingRunIds.add(requestRunId);
     const response = await fetch("/api/agent", {
       method: "POST",
       headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-vidora-workspace": "1" },
-      body: JSON.stringify({ prompt, mentions, attachments: attachments.map(({ name, path, mimeType }) => ({ name, path, mimeType })), directory, runId: requestRunId, providerId: currentModel.providerId, modelId: currentModel.modelId, thinkingLevel: reasoningEffort.value || undefined, sessionFile: props.sessionFile, resendFrom, canvas: canvasContext ? { id: canvasContext.id, tools: canvasContext.tools } : undefined }),
+      body: JSON.stringify({ prompt, mentions, attachments: attachments.map(({ name, path, mimeType }) => ({ name, path, mimeType })), directory, runId: requestRunId, recoverable: true, providerId: currentModel.providerId, modelId: currentModel.modelId, thinkingLevel: reasoningEffort.value || undefined, sessionFile, resendFrom, canvas: canvasContext ? { id: canvasContext.id, tools: canvasContext.tools } : undefined }),
       signal: requestController.signal,
     });
     connected = response.ok;
-    for await (const event of readAgentEvents(response, requestController.signal)) {
+    for await (const event of readAgentEvents(response, requestController.signal, 70000)) {
       if (isSuperseded() && !["subAgent", "subAgentEvent", "report", "agentMessage", "workspaceFilesChanged"].includes(event.type)) {
         if (event.type === "userMessage") {
           const existing = messages.value.find(message => message.role === "user" && message.entryId === event.id);
@@ -551,19 +773,22 @@ async function sendMessage(source?: AgentMessage) {
       }
       // 子任务复用发起委派时的画布与取消通道，界面切换不改变工具执行目标。
       let toolEvent: AgentEvent = event;
-      let scope = "";
+      let questionFile = sessionFile;
       const canvasRunIds: string[] = [requestRunId];
       while (toolEvent.type === "subAgentEvent") {
         canvasRunIds.push(toolEvent.runId);
-        scope += `${toolEvent.file}/`;
+        forwardedFiles.add(toolEvent.file);
+        questionFile = toolEvent.file;
         toolEvent = toolEvent.event;
       }
       if (toolEvent.type === "workspaceFilesChanged") {
-        if (directory === workspaceStore.project?.directory) notifyWorkspaceFilesChanged({ directory, paths: toolEvent.paths });
+        if (toolEvent.runId && toolEvent.revision !== undefined) applyWorkspaceChanges({ runId: toolEvent.runId, revision: toolEvent.revision, paths: toolEvent.paths });
+        else if (directory === workspaceStore.project?.directory) notifyWorkspaceFilesChanged({ directory, paths: toolEvent.paths });
         continue;
       }
       if (toolEvent.type === "question") {
-        pendingQuestions.set(`${scope}${toolEvent.toolCallId}`, toolEvent.callId);
+        liveQuestions.set(`${questionFile}/${toolEvent.toolCallId}`, { sessionFile: questionFile, callId: toolEvent.callId });
+        pendingQuestion.value = liveQuestions.values().next().value;
         if (!notifiedQuestions.has(toolEvent.callId) && !stopping.value && !projectStops.value
           && !requestController.signal.aborted && !canvasRunIds.some(id => stoppedRunIds.has(id))) {
           notifiedQuestions.add(toolEvent.callId);
@@ -572,7 +797,7 @@ async function sendMessage(source?: AgentMessage) {
         }
       }
       if (toolEvent.type === "tool" && toolEvent.tool.status !== "running") {
-        pendingQuestions.delete(`${scope}${toolEvent.tool.id}`);
+        if (liveQuestions.delete(`${questionFile}/${toolEvent.tool.id}`)) pendingQuestion.value = liveQuestions.values().next().value;
         if (toolEvent.tool.name === "installMarketPlugin" && toolEvent.tool.status === "success" && toolEvent.tool.result) {
           const result = JSON.parse(toolEvent.tool.result);
           if (result.installed === true) {
@@ -581,6 +806,10 @@ async function sendMessage(source?: AgentMessage) {
             if (type === "ext") window.dispatchEvent(new CustomEvent("vidora:ext-updated", { detail: { name } }));
           }
         }
+      }
+      if (toolEvent.type === "error" || toolEvent.type === "done") {
+        for (const [id, question] of liveQuestions) if (question.sessionFile === questionFile) liveQuestions.delete(id);
+        pendingQuestion.value = liveQuestions.values().next().value;
       }
       if (toolEvent.type === "canvasCall") {
         if (handledCanvasCalls.has(toolEvent.callId)) throw new Error("收到重复的画布调用");
@@ -618,6 +847,7 @@ async function sendMessage(source?: AgentMessage) {
             }
             accepted = true;
             ownsStream = true;
+            emit("sent", mentionPlainText(prompt, mentions) || attachments[0]?.name || "新对话");
           }
           applyEvent(event);
           break;
@@ -638,13 +868,21 @@ async function sendMessage(source?: AgentMessage) {
     pendingRunIds.delete(requestRunId);
     if (runId === requestRunId) runId = undefined;
     if (source && !accepted) throw new Error("服务端未确认重发，请重新打开对话后重试");
-    emit("sent", mentionPlainText(prompt, mentions) || attachments[0]?.name || "新对话");
+    if (!accepted) emit("sent", mentionPlainText(prompt, mentions) || attachments[0]?.name || "新对话");
     if (accepted && ownsStream && !forwarded && !isSuperseded() && !props.initialSession?.parentFile && !stopping.value && !projectStops.value
       && !requestController.signal.aborted && !stoppedRunIds.has(requestRunId)) {
       void showNotification({ title: "维景", body: translate("Agent 已完成回复") })
         .catch(error => console.warn("系统通知发送失败", error));
     }
   } catch (error) {
+    if (!(error as { terminal?: boolean })?.terminal && pendingRunIds.has(requestRunId) && !isSuperseded()
+      && !requestController.signal.aborted && !stoppedRunIds.has(requestRunId)) {
+      reconnecting.value = true;
+      remoteRunning.value = true;
+      if (!accepted) unconfirmedMessage = userMessage;
+      emit("detached", [...forwardedFiles]);
+      return;
+    }
     if ((error as { terminal?: boolean })?.terminal) {
       pendingRunIds.delete(requestRunId);
       if (!isSuperseded() && (!wasRemoteRunning || runId === requestRunId)) {
@@ -654,7 +892,9 @@ async function sendMessage(source?: AgentMessage) {
       }
     }
     const responseMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-    const message = requestController.signal.aborted || stoppedRunIds.has(requestRunId) ? translate("已停止生成") : responseMessage || (error instanceof Error ? error.message : translate("发送失败，请重试"));
+    const stopped = requestController.signal.aborted || stoppedRunIds.has(requestRunId);
+    if (!stopped && !isSuperseded()) lastWorkError.value = true;
+    const message = stopped ? translate("已停止生成") : responseMessage || (error instanceof Error ? error.message : translate("发送失败，请重试"));
     if ((source && !accepted) || !ownsStream) { userMessage.error = message; ElMessage.error(message); }
     else if (isSuperseded()) {
       reply.error = message;
@@ -664,14 +904,8 @@ async function sendMessage(source?: AgentMessage) {
     else stream.receive({ type: "error", message });
   } finally {
     unlistenStop();
-    // ACT: Bun 的流断开事件可能不触发；主动结束仍在等待的提问，不依赖断开通知。
-    for (const callId of pendingQuestions.values()) {
-      void fetch("/api/agent/answer", {
-        method: "POST", headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-vidora-workspace": "1" },
-        body: JSON.stringify({ directory, callId, cancelled: true }), keepalive: true,
-      }).catch(() => {});
-    }
-    if (ownsStream && !forwarded && !isSuperseded()) stream.finish();
+    // 恢复时保留上次看到的内容，随后用服务端快照更新，不重发原消息或取消待确认卡。
+    if (ownsStream && !forwarded && !isSuperseded() && !reconnecting.value) stream.finish();
     if (!isSuperseded() && stoppedRunIds.has(requestRunId) && (!runId || runId === requestRunId)) {
       remoteRunning.value = false;
       runId = undefined;
@@ -679,6 +913,12 @@ async function sendMessage(source?: AgentMessage) {
     }
     if (!isSuperseded()) compacting.value = false;
     busy.value = false;
+    if (!remoteRunning.value) {
+      pendingQuestion.value = undefined;
+      waitingCanvasPath.value = undefined;
+      waitingCanvasReceipt.value = false;
+      canvasResults.clear();
+    }
     controller = undefined;
     connected = false;
   }
@@ -764,5 +1004,22 @@ onBeforeUnmount(abortRequest);
 
     }
   }
+}
+
+.workStatus {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--el-text-color-secondary);
+
+  .workStatusLabel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .workStatusActions { display: flex; flex-shrink: 0; }
 }
 </style>

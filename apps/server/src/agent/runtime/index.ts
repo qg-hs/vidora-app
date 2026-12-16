@@ -23,7 +23,7 @@ import { agentMessageContent, createAgentTeamTools } from "@/agent/tools/agentTe
 import { runDelegatedAgent } from "@/agent/runtime/delegation";
 import {
   agentAttachmentsSchema, getActiveAgentSession, getAgentQueue, getAgentStats, getAgentUserMessage, getParentSessionFile, getSubAgentInfo,
-  getToolResultText, hasPendingAgentQuestion, registerAgentRun, registerAgentSession, updateSubAgent,
+  getToolResultText, getPendingAgentQuestion, registerAgentRun, registerAgentSession, updateSubAgent,
   type ActiveAgentSession,
 } from "@/agent/runtime/sessions";
 import { isMemoryEnabled } from "@/utils/personalization";
@@ -106,7 +106,7 @@ export async function run(
     throw Object.assign(new Error("当前任务已变化或正在停止，请刷新对话后重试"), { status: 409 });
   }
   if (streamingBehavior && !active) throw Object.assign(new Error("当前回复已结束，请重新发送消息"), { status: 409 });
-  if (active && !streamingBehavior && hasPendingAgentQuestion(active)) {
+  if (active && !streamingBehavior && getPendingAgentQuestion(active)) {
     // ACT: 新消息结束旧提问，必须等旧执行释放文件锁后再继续，避免并发写入同一会话。
     await active.abort();
     signal?.throwIfAborted();
@@ -136,7 +136,7 @@ export async function run(
   }
   // ACT: SDK 新会话先分配文件名、首条回复才落盘；只锁所属文件，允许不同对话同时运行。
   const newHistory = sessionPath ? undefined : SessionManager.create(cwd, sessionsDir);
-  const release = await lockWorkspaceFiles([sessionPath ?? newHistory!.getSessionFile()!]);
+  const release = await lockWorkspaceFiles([sessionPath ?? newHistory!.getSessionFile()!], { signal });
   const controller = new AbortController();
   signal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
   const finished = Promise.withResolvers<void>();

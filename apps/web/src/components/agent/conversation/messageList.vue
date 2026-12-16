@@ -43,18 +43,26 @@
               <div class="messageContent">
                 <div v-if="item.report" class="reportHeader"><icon-users-group :size="14" />{{ item.report.name }} 上报</div>
                 <div v-if="item.agentMessage" class="reportHeader"><icon-users-group :size="14" />来自 {{ item.agentMessage.fromName }} 的消息</div>
-                <template v-for="part in item.parts" :key="part.id">
-                  <chat-reasoning v-if="part.type === 'thinking' && part.content" class="messageReasoning" :collapsed="part.collapsed ?? true" expandIconPlacement="left" @update:collapsed="part.collapsed = $event">
+                <template v-for="part in messageParts(item.parts)" :key="part.id">
+                  <chat-reasoning v-if="part.type === 'thinking' && (part.content || part.streaming)" class="messageReasoning" :collapsed="part.collapsed ?? true" expandIconPlacement="left" @update:collapsed="part.collapsed = $event">
                     <template #expandIcon><component :is="(part.collapsed ?? true) ? IconChevronRight : IconChevronDown" :size="14" aria-hidden="true" /></template>
                     <template #header>
                       <span class="reasoningHeader">
                         <icon-atom :size="14" />
-                        <span>思考</span>
+                        <span>{{ part.streaming ? translate('思考中…') : translate('已思考') }}</span>
                         <span v-if="part.duration !== undefined" class="thinkingDuration">{{ part.duration.toFixed(1) }} 秒</span>
                       </span>
                     </template>
-                    <messageMarkdown v-if="!(part.collapsed ?? true)" :content="part.content" :streaming="!!item.streaming" :directory="directory" />
+                    <messageMarkdown v-if="!(part.collapsed ?? true) && part.content" :content="part.content" :streaming="!!part.streaming" :directory="directory" />
                   </chat-reasoning>
+                  <chat-reasoning v-else-if="part.type === 'activity'" class="messageReasoning" :collapsed="!openActivities.has(`${item.id}:${part.id}`)" @update:collapsed="$event ? openActivities.delete(`${item.id}:${part.id}`) : openActivities.add(`${item.id}:${part.id}`)">
+                    <template #expandIcon><component :is="openActivities.has(`${item.id}:${part.id}`) ? IconChevronDown : IconChevronRight" :size="14" aria-hidden="true" /></template>
+                    <template #header>{{ translate('使用了 {count} 个工具', { count: part.tools.length }) }}</template>
+                    <toolMessage v-for="entry in part.tools" :key="entry.id" v-model:collapsed="entry.collapsed" :tool="entry.tool" :directory="directory" @copy="emit('copy', $event)" />
+                  </chat-reasoning>
+                  <div v-else-if="part.type === 'tool' && part.tool.question && !isBrowserTool(part.tool)" :data-question-call-id="part.tool.question.callId" tabindex="-1">
+                    <toolMessage v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory" @copy="emit('copy', $event)" />
+                  </div>
                   <toolMessage v-else-if="part.type === 'tool' && !isBrowserTool(part.tool)" v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory" @copy="emit('copy', $event)" />
                   <messageMarkdown v-else-if="part.type === 'text' && part.content" :content="part.content" :streaming="!!item.streaming" :directory="directory" :openWorkspaceFile="openWorkspaceFile" />
                 </template>
@@ -87,7 +95,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onUpdated, ref, watch, type ComponentPublicInstance } from "vue";
+import { computed, inject, nextTick, onUpdated, reactive, ref, watch, type ComponentPublicInstance } from "vue";
+import { translate } from "@vidora/i18n/vue";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/vue-virtual";
 import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconAtom, IconChevronDown, IconChevronRight, IconCopy, IconMovie, IconPencil, IconPhoto, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
 import browserPanel from "@vidora/tool-browser/panel";
@@ -100,11 +109,28 @@ import attachmentList from "../attachmentList.vue";
 import mentionContent from "../mentionContent.vue";
 import { mentionPlainText } from "../mentionText";
 import toolMessage from "../toolMessage.vue";
-import type { AgentMessage } from "../types";
+import type { AgentMessage, AgentMessagePart } from "../types";
 
 const props = defineProps<{ messages: AgentMessage[]; directory?: string; active: boolean; disabled: boolean; locked: boolean; busy: boolean; remoteRunning: boolean; compacting: boolean; editingId?: string; deletingId?: string; branchingId?: string; voiceActive: boolean }>();
 const emit = defineEmits<{ fillPrompt: [prompt: string]; copy: [content: string]; edit: [message: AgentMessage]; branch: [message: AgentMessage]; delete: [message: AgentMessage]; cancelEdit: [] }>();
 const openWorkspaceFile = inject<((directory: string, href: string) => void) | undefined>("openWorkspaceFile", undefined);
+const openActivities = reactive(new Set<string>());
+// 只合并可确定不需要用户交互的成功工具记录；未知插件、失败和确认卡留在对话主流。
+const summaryTools = new Set(["skillOperator", "workspace", "getCanvas", "findCanvasNodes", "getCanvasNodes", "getCanvasEdges", "getNodeTools"]);
+type ToolPart = Extract<AgentMessagePart, { type: "tool" }>;
+function messageParts(parts: AgentMessagePart[] = []) {
+  const rows: (AgentMessagePart | { type: "activity"; id: string; tools: ToolPart[] })[] = [];
+  for (const part of parts) {
+    if (part.type !== "tool" || part.tool.status !== "success" || part.tool.question || !summaryTools.has(part.tool.name)) {
+      rows.push(part);
+      continue;
+    }
+    const previous = rows.at(-1);
+    if (previous?.type === "activity") previous.tools.push(part);
+    else rows.push({ type: "activity", id: `tools:${part.id}`, tools: [part] });
+  }
+  return rows.map(row => row.type === "activity" && row.tools.length === 1 ? row.tools[0]! : row);
+}
 const browserMessages = computed(() => {
   const groups = new Map<string, { id: string; tools: AgentToolCall[] }>();
   let turnId: string | undefined;
@@ -174,6 +200,25 @@ const messageVirtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>(comput
   };
 }));
 const visibleMessages = computed(() => messageVirtualizer.value.getVirtualItems().map(row => ({ row, item: displayedMessages.value[row.index]! })));
+async function showLatest(callId?: string) {
+  if (!callId) { messageVirtualizer.value.scrollToEnd(); return true; }
+  const index = displayedMessages.value.findIndex(message => message.parts?.some(part => part.type === "tool" && part.tool.question?.callId === callId));
+  if (index < 0) { messageVirtualizer.value.scrollToEnd(); return false; }
+  messageVirtualizer.value.scrollToIndex(index, { align: "start" });
+  const selector = `[data-question-call-id="${CSS.escape(callId)}"]`;
+  // 切会话后，虚拟行可能要等浏览器处理滚动再挂载；只等待短暂几帧，不拦住用户操作。
+  for (let frame = 0; frame < 4 && props.active; frame++) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (!props.active) return false;
+    const card = messageList.value?.querySelector<HTMLElement>(selector);
+    if (!card) continue;
+    card.scrollIntoView({ block: "nearest" });
+    card.focus({ preventScroll: true });
+    return true;
+  }
+  return false;
+}
+defineExpose({ showLatest });
 // Vue 适配层未在尺寸更新后调用此钩子；占位高度提交后补偿被浏览器截断的滚动。
 onUpdated(() => messageVirtualizer.value._willUpdate());
 let messageMeasurePending = false;
@@ -361,7 +406,7 @@ const welcomeSuggestions = [
       }
     }
 
-    :deep(.chatItem--user) {
+    .chatItem--user {
       justify-content: flex-end;
 
       .messageContent {

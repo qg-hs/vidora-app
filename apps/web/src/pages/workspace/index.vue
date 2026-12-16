@@ -140,6 +140,7 @@ function setDocumentPanel(value: Element | ComponentPublicInstance | null) {
 provide("canvas", () => canvasPanelRef.value?.getCanvasContext());
 provide("mentionCanvas", () => canvasPanelRef.value?.mentionSource);
 provide("activateCanvasPanel", () => switchPanel("canvas"));
+provide("openWorkspaceCanvas", openWorkspaceCanvas);
 provide("openWorkspaceFile", openWorkspaceFile);
 provide("performWorkspaceFileAction", (directory: string, action: "copy" | "rename" | "move" | "delete", path: string, target?: string, entryType: "canvas" | "directory" = "canvas") =>
   documentPanelRef.value ? documentPanelRef.value.performFileAction(directory, action, path, target, entryType) : performFileAction(directory, action, path, target));
@@ -274,6 +275,14 @@ async function openWorkspaceFile(directory: string, href: string) {
   } finally {
     if (fileNavigation === navigation) fileNavigation = undefined;
   }
+}
+
+async function openWorkspaceCanvas(directory: string, canvasPath: string) {
+  if (directory !== workspaceStore.project?.directory) throw new Error(translate("工作目录已切换，请重新打开文件"));
+  if (activePanel.value !== "canvas" && !await switchPanel("canvas")) return;
+  if (directory !== workspaceStore.project?.directory) throw new Error(translate("工作目录已切换，请重新打开文件"));
+  if (!canvasPanelRef.value) throw new Error(translate("画布尚未就绪"));
+  await canvasPanelRef.value.activateCanvas(canvasPath, controlLifetime.signal);
 }
 
 function readDocumentNode(directory: string, canvasPath: string, nodeId: string) {

@@ -281,10 +281,11 @@ graph TD
 | `/api/agent` | POST | 主对话入口：创建/继续会话，流式返回 NDJSON 事件；支持排队、引导、画布上下文、附件与提及。 |
 | `/api/agent/answer` | POST | 回答 Agent 提问（`directory`、`callId` 和下述回答字段）。 |
 | `/api/agent/branch` | POST | 从指定消息分支出新会话。 |
-| `/api/agent/canvasResult` | POST | 前端回传画布调用结果，唤醒等待中的 Agent。 |
+| `/api/agent/canvasClaim` | POST | 在原画布按 `callId` 与客户端 `owner` 认领。首次认领才开始执行计时，返回 `remainingMs`；普通调用重复认领不延长，转写执行端可用 `renew: true` 续期。 |
+| `/api/agent/canvasResult` | POST | 回传画布结果；可重连调用带原 `owner`。回执状态为 `accepted`、`duplicate`、`expired` 或 `closed`，过期或已关闭的调用不重跑。 |
 | `/api/agent/create` | POST | 创建新会话文件。 |
 | `/api/agent/get` | GET | 读取指定会话详情（消息、状态、上下文）。 |
-| `/api/agent/status` | GET | 按工作区和会话读取内存中的 `runId`、运行/压缩状态与队列。不读取历史、不缓存。 |
+| `/api/agent/status` | GET | 按工作区和会话读取运行状态、待确认卡、可接管的画布调用及近期错误。其他页面已认领时仅返回 `waitingCanvasReceipt`，不下发调用参数。重连可传 `filesRunId` 和 `filesRevision` 补工作区变更。不读取历史、不做 HTTP 缓存。 |
 | `/api/agent/list` | GET | 列出工作区会话历史。 |
 | `/api/agent/mentionSource` | GET | 读取 `@` 提及来源（画布/节点/素材），支持取消。 |
 | `/api/agent/message` | DELETE | 删除会话中的消息。 |
@@ -292,6 +293,8 @@ graph TD
 | `/api/agent/rename` | PATCH | 重命名会话。 |
 | `/api/agent/skills` | GET | 列出可用于 Agent 的技能。 |
 | `/api/agent/stop` | POST | 停止指定 run（或工作区全部 run）。 |
+
+画布主对话先保存会话文件，再带 `sessionFile` 和 `recoverable: true` 发起运行。流断开只结束当前订阅，不停止服务端运行，也不取消待确认卡。客户端恢复连接后通过 `/status` 定位运行，并在版本变化或结束时通过 `/get` 恢复会话快照；不重发原请求。父子会话共用画布派发队列，轮到的调用才开始 120 秒认领计时，首次认领后按操作重新计时。客户端从 `remainingMs` 保守扣减请求往返时间，超时按结果未知处理，不自动重跑。可重连转写由原执行端每 20 秒续期，120 秒未续期则安全结束，这不是音频总时长限制。近期回执、终态错误和文件变更在进程内最多保留 5 分钟，终态按会话及 run ID 隔离。重连跳过轮次、终态记录已淘汰（`workspaceFilesStale`），或单个 run 超过路径预算时，客户端做一次完整文件树刷新。服务端进程重启不恢复运行；未启用 `recoverable` 的调用保持原断流行为。
 
 ### 5.2 团队 / 远程 Agent `/api/agents`
 

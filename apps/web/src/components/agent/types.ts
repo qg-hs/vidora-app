@@ -1,4 +1,6 @@
-import type { AgentToolCall, AgentStats, AgentContext, AgentSubAgent, AgentMention, AgentQueue } from "@vidora/server/agent/types";
+import type { AgentToolCall, AgentStats, AgentContext, AgentSubAgent, AgentMention, AgentQueue, AgentPendingQuestion } from "@vidora/server/agent/types";
+
+export type AgentWorkState = { active: boolean; label: string; question?: AgentPendingQuestion; canvasPath?: string };
 
 export type AgentAttachment = { name: string; path: string; mimeType: string; file?: File };
 
@@ -6,7 +8,7 @@ export type AgentSkill = { name: string; displayName: string; description: strin
 
 export type AgentMessagePart =
   | { id: string; type: "text"; content: string }
-  | { id: string; type: "thinking"; content: string; collapsed?: boolean; duration?: number }
+  | { id: string; type: "thinking"; content: string; collapsed?: boolean; duration?: number; streaming?: boolean }
   | { id: string; type: "tool"; tool: AgentToolCall; collapsed?: boolean };
 
 export type AgentMessage = {
@@ -24,7 +26,7 @@ export type AgentMessage = {
   agentMessage?: { fromFile: string; fromName: string; toFile: string; toName: string; startsTurn?: boolean };
 };
 
-export type AgentHistory = { file: string; name: string; modified: string; messageCount: number };
+export type AgentHistory = { file: string; name: string; modified: string; messageCount: number; running?: boolean };
 
 export type AgentConversation = {
   file: string;

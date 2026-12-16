@@ -7,7 +7,7 @@
       :sessionFile="sessionFile"
       :parentFile="selectedConversation?.parentFile"
       :subAgents="selectedConversation?.subAgents"
-      :loading="loading || historyLoading"
+      :loading="loading || historyLoading || recoveringHistory"
       @open-sub-agent="selectConversation"
       @back="backToParent"
       @new-chat="newConversation"
@@ -18,6 +18,7 @@
       @close="visible = false">
       <template #actions><slot name="menuActions" /></template>
     </agentMenu>
+    <div v-if="recoveringHistory" class="agentHistoryStatus" role="status">{{ translate('正在重新连接工作区对话…') }}</div>
     <conversation
       v-for="item in conversations"
       v-show="item.key === conversationKey"
@@ -33,7 +34,18 @@
       @snapshot="syncConversation(item, $event)"
       @branch="newConversation({ file: item.file, message: $event })"
       @event="receiveAgentEvent"
+      @detached="files => detachConversations(files)"
+      @workState="item.workState = $event"
+      @background="moveToBackground(item)"
       @sent="updateConversationName(item, $event)" />
+    <teleport to="body">
+      <div v-if="!visible && backgroundConversation" class="agentBackground" :aria-label="translate('后台对话')">
+        <el-button round :title="backgroundConversation.workState?.canvasPath || backgroundConversation.name" @click="openBackground(backgroundConversation)">
+          <span class="backgroundTaskName">{{ backgroundConversation.name }}</span>
+          <span class="backgroundTaskState"> · {{ backgroundAction }}</span>
+        </el-button>
+      </div>
+    </teleport>
   </section>
 </template>
 
@@ -45,17 +57,32 @@ import { ElMessage } from "element-plus";
 import { useWorkspaceStore } from "@/stores/workspace";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { stopAgent } from "@/lib/agentControl";
-import type { AgentConversation, AgentHistory, AgentMessage } from "./types";
+import type { AgentConversation, AgentHistory, AgentMessage, AgentWorkState } from "./types";
 import type { AgentEvent, AgentSubAgent } from "@vidora/server/agent/types";
 import agentMenu from "./menu.vue";
 import conversation from "./conversation.vue";
 
 const visible = defineModel<boolean>({ default: false });
-type OpenConversation = { key: number; name: string; file?: string; parentFile?: string; runId?: string; retiredRunIds: Set<string>; subAgents: AgentSubAgent[]; session: AgentConversation | null; nameIsDefault: boolean; initialModel?: string };
+type OpenConversation = { key: number; name: string; file?: string; parentFile?: string; runId?: string; retiredRunIds: Set<string>; subAgents: AgentSubAgent[]; session: AgentConversation | null; nameIsDefault: boolean; initialModel?: string; workState?: AgentWorkState };
 // ACT: 会话实例保留到工作区关闭，让切换后的回复继续接收流式内容。
 const conversations = ref<OpenConversation[]>([]);
 const conversationKey = ref(0);
 const selectedConversation = computed(() => conversations.value.find(item => item.key === conversationKey.value));
+const backgroundKey = ref<number>();
+const backgroundConversation = computed(() => {
+  const background = conversations.value.find(item => item.key === backgroundKey.value);
+  return background?.workState?.active ? background : conversations.value.find(item => item.workState?.question)
+    ?? conversations.value.find(item => item.workState?.active) ?? background;
+});
+const backgroundAction = computed(() => {
+  const state = backgroundConversation.value?.workState;
+  if (state?.question) return translate("查看待确认");
+  if (state?.canvasPath) {
+    const name = state.canvasPath.split("/").at(-1)?.replace(/\.json$/i, "") || state.canvasPath;
+    return translate("打开原画布：{name}", { name });
+  }
+  return state?.label || translate("对话已结束");
+});
 // ACT: 新对话是现有自动命名逻辑使用的保留值；标题按当前界面语言显示，服务端返回的翻译名不参与判断。
 const name = computed(() => {
   const item = selectedConversation.value;
@@ -70,10 +97,34 @@ const loading = ref(false);
 const branchingId = ref<string>();
 const historyLoading = ref(false);
 const initialized = ref(false);
+const recoveringHistory = ref(false);
+let historyRetryTimer: ReturnType<typeof setTimeout> | undefined;
+let historyRetryDelay = 1500;
 let requestId = 0;
 let nextConversationKey = 0;
 const conversationRefs = new Map<number, InstanceType<typeof conversation>>();
 const pendingEvents = new Map<number, AgentEvent[]>();
+
+function moveToBackground(item: OpenConversation) {
+  backgroundKey.value = item.key;
+  visible.value = false;
+}
+
+async function openBackground(item: OpenConversation) {
+  const question = item.workState?.question;
+  const canvasPath = item.workState?.canvasPath;
+  conversationKey.value = item.key;
+  visible.value = true;
+  const target = question && question.sessionFile !== item.file ? await selectConversation(question.sessionFile) : item;
+  if (!target || !visible.value || conversationKey.value !== target.key) return;
+  const view = conversationRefs.get(target.key);
+  if (!question && canvasPath) await view?.openWaitingCanvas(canvasPath);
+  if (visible.value && conversationKey.value === target.key) await view?.showLatest(question?.callId);
+}
+
+function detachConversations(files: string[]) {
+  for (const item of conversations.value) if (item.file && files.includes(item.file)) conversationRefs.get(item.key)?.detachForwarded();
+}
 
 function showConversation(session: AgentConversation | null, activate = true) {
   const existing = session && conversations.value.find(item => item.file === session.file);
@@ -194,6 +245,7 @@ function syncConversation(item: OpenConversation, session: AgentConversation) {
     item.runId = undefined;
   }
   item.name = session.name;
+  if (session.messages.some(message => message.role === "user")) item.nameIsDefault = false;
   item.subAgents = session.subAgents ?? [];
   const entry = history.value.find(entry => entry.file === session.file);
   if (entry) entry.name = session.name;
@@ -234,7 +286,7 @@ async function newConversation(source?: { file?: string; message: AgentMessage }
 
 async function readConversation(directory: string, file: string) {
   const { data } = await axios.get<{ code: number; data: AgentConversation; message?: string }>("/api/agent/get", {
-    params: { directory, sessionFile: file }, headers: { "x-vidora-workspace": "1" },
+    params: { directory, sessionFile: file }, headers: { "x-vidora-workspace": "1" }, timeout: 8000,
   });
   if (data.code !== 200) throw new Error(data.message || "读取对话失败");
   return data.data;
@@ -243,12 +295,13 @@ async function readConversation(directory: string, file: string) {
 async function loadHistory(openLatest = false) {
   const directory = workspaceStore.project?.directory;
   if (!directory || loading.value || historyLoading.value) return;
+  clearTimeout(historyRetryTimer);
   const currentRequest = ++requestId;
   historyLoading.value = true;
   loading.value = openLatest;
   try {
     const { data } = await axios.get<{ code: number; data: AgentHistory[]; message?: string }>("/api/agent/list", {
-      params: { directory }, headers: { "x-vidora-workspace": "1" },
+      params: { directory }, headers: { "x-vidora-workspace": "1" }, timeout: 8000,
     });
     if (data.code !== 200) throw new Error(data.message || "读取历史对话失败");
     if (currentRequest !== requestId) return;
@@ -256,13 +309,25 @@ async function loadHistory(openLatest = false) {
     // 首条回复结束前会话可能尚未落盘，仍允许从历史菜单切回。
     for (const item of conversations.value) if (item.file) setSessionFile(item, item.file);
     if (openLatest) {
-      const session = !workspaceStore.pendingAgentMessage && data.data[0] ? await readConversation(directory, data.data[0].file) : null;
+      const latest = data.data.find(item => item.running) ?? data.data[0];
+      const session = !workspaceStore.pendingAgentMessage && latest ? await readConversation(directory, latest.file) : null;
       if (currentRequest !== requestId) return;
       showConversation(session);
       initialized.value = true;
     }
+    recoveringHistory.value = false;
+    historyRetryDelay = 1500;
   } catch (error) {
-    if (currentRequest === requestId) ElMessage.error(error instanceof Error ? error.message : "读取历史对话失败");
+    if (currentRequest !== requestId || (openLatest && !visible.value)) return;
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    if (openLatest && visible.value && !initialized.value && axios.isAxiosError(error) && (!status || status >= 500 || status === 408 || status === 429)) {
+      recoveringHistory.value = true;
+      historyRetryTimer = setTimeout(() => { if (currentRequest === requestId && visible.value && !initialized.value) void loadHistory(true); }, historyRetryDelay);
+      historyRetryDelay = Math.min(historyRetryDelay * 2, 10000);
+    } else {
+      recoveringHistory.value = false;
+      ElMessage.error(error instanceof Error ? error.message : "读取历史对话失败");
+    }
   } finally {
     if (currentRequest === requestId) {
       historyLoading.value = false;
@@ -273,19 +338,22 @@ async function loadHistory(openLatest = false) {
 
 async function selectConversation(file: string) {
   const directory = workspaceStore.project?.directory;
-  if (!directory || loading.value || historyLoading.value || file === sessionFile.value) return;
+  if (!directory) return;
+  if (file === sessionFile.value) return selectedConversation.value;
+  if (loading.value || historyLoading.value) return;
   const existing = conversations.value.find(item => item.file === file);
   if (existing) {
     conversationKey.value = existing.key;
-    return;
+    return existing;
   }
   const currentRequest = ++requestId;
   loading.value = true;
   try {
     const session = await readConversation(directory, file);
     if (currentRequest !== requestId) return;
-    showConversation(session);
+    const item = showConversation(session);
     initialized.value = true;
+    return item;
   } catch (error) {
     if (currentRequest === requestId) ElMessage.error(error instanceof Error ? error.message : "读取对话失败");
   } finally {
@@ -358,16 +426,16 @@ function stopProject(directory = projectDirectory) {
   });
 }
 
-function pageHide() {
-  stopProject();
-}
-
 watch(() => workspaceStore.project?.directory, directory => {
   if (projectDirectory && projectDirectory !== directory) stopProject(projectDirectory);
   projectDirectory = directory;
   requestId++;
+  clearTimeout(historyRetryTimer);
+  historyRetryDelay = 1500;
+  recoveringHistory.value = false;
   history.value = [];
   conversations.value = [];
+  backgroundKey.value = undefined;
   conversationRefs.clear();
   pendingEvents.clear();
   initialized.value = false;
@@ -379,12 +447,19 @@ watch(() => workspaceStore.project?.directory, directory => {
 }, { immediate: true, flush: "sync" });
 watch(visible, active => {
   if (active && !initialized.value) void loadHistory(true);
+  if (!active) {
+    clearTimeout(historyRetryTimer);
+    recoveringHistory.value = false;
+  }
 });
-window.addEventListener("pagehide", pageHide);
+function retryHistoryOnline() {
+  if (visible.value && !initialized.value) void loadHistory(true);
+}
+window.addEventListener("online", retryHistoryOnline);
 onBeforeUnmount(() => {
   requestId++;
-  stopProject();
-  window.removeEventListener("pagehide", pageHide);
+  clearTimeout(historyRetryTimer);
+  window.removeEventListener("online", retryHistoryOnline);
 });
 
 </script>
@@ -402,5 +477,34 @@ onBeforeUnmount(() => {
   overflow: hidden;
   font-size: 13px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.agentBackground {
+  position: fixed;
+  z-index: 1000;
+  right: 20px;
+  bottom: 24px;
+
+  :deep(.el-button) {
+    max-width: calc(100vw - 40px);
+
+    > span { min-width: 0; }
+  }
+
+  .backgroundTaskName {
+    max-width: clamp(5rem, 32vw, 14rem);
+  }
+
+  .backgroundTaskName,
+  .backgroundTaskState {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.agentHistoryStatus {
+  padding: 4px 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

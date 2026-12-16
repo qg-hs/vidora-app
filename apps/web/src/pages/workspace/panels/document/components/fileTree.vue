@@ -99,7 +99,7 @@ import type { DocumentNode, DocumentNodeOptions } from "../../canvas/canvasFiles
 type CanvasNodeSelection = { canvasPath: string; nodeId: string; label: string };
 type FileSelection = { filePath: string; label: string };
 export type TreeSelection = CanvasNodeSelection | FileSelection;
-export type FileTreeChanges = { paths?: string[]; canvasPaths?: string[]; root?: boolean; assets?: boolean };
+export type FileTreeChanges = { paths?: string[]; canvasPaths?: string[]; root?: boolean; assets?: boolean; full?: boolean };
 export type FileAction = "copy" | "rename" | "move" | "delete" | "reveal" | "create" | "mkdir" | "openWith";
 export type FileTreeItem = {
   key: string;
@@ -767,7 +767,7 @@ watch(directory, () => { clipboard.value = undefined; focusedItem.value = undefi
 watch(() => props.params?.params.fileToLocate?.value, item => { if (item) locateItem(item, true); }, { flush: "post", immediate: true });
 watch(() => props.params?.params.revision, () => {
   const changes = props.params?.params.changes;
-  if (changes) refreshBranches(changes);
+  if (changes && !changes.full) refreshBranches(changes);
   else refreshTree();
 });
 onBeforeUnmount(() => { clearDrag(); treeVersion.value++; searchRevision++; treeController.abort(); assetNodes.clear(); menu.value?.handleClose(); });

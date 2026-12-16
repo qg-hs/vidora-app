@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import { z } from "zod";
 import { safeStringify, type CanvasInfo } from "@vidora/tools-scaffold/runtime";
 import type { AgentEvent, AgentSessionStatus } from "@/agent/runtime/types";
+import type { AgentRunRecovery } from "@/agent/runtime/sessions";
 import u from "@/utils";
 import { error, success } from "@/lib/responseFormat";
 import { translateError, translateMessage } from "@/lib/i18n";
@@ -41,20 +42,29 @@ agent.post("/branch", async c => {
   return c.json(success(await u.agent.branchAgentConversation(cwd, path, { entryId, replyTo })));
 });
 
+agent.post("/canvasClaim", async c => {
+  const parsed = z.strictObject({ directory: z.string().min(1).max(4096), callId: z.uuid(), canvasId: z.string().max(256), owner: z.uuid(), renew: z.boolean().optional() })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
+  const { directory, callId, canvasId, owner, renew } = parsed.data;
+  const cwd = await u.workspace.resolveWorkspace(toHttpRequest(c), directory);
+  return c.json(success(u.canvas.claimCanvasCall(cwd, callId, canvasId, owner, renew)));
+});
+
 agent.post("/canvasResult", async c => {
   const parsed = z.object({
     directory: z.string().min(1),
     callId: z.uuid(),
+    owner: z.uuid().optional(),
     result: z.json().optional(),
     error: z.string().min(1).max(8000).optional(),
     cancelled: z.boolean().optional(),
     unavailable: z.boolean().optional(),
   }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
-  const { directory, callId, ...response } = parsed.data;
+  const { directory, callId, owner, ...response } = parsed.data;
   const cwd = await u.workspace.resolveWorkspace(toHttpRequest(c), directory);
-  u.canvas.finishCanvasCall(cwd, callId, response);
-  return c.json(success());
+  return c.json(success({ status: u.canvas.finishCanvasCall(cwd, callId, response, owner) }));
 });
 
 agent.post("/create", async c => {
@@ -77,16 +87,35 @@ agent.get("/get", async c => {
   return c.json(success(await u.agent.getAgentSession(cwd, path)));
 });
 
+const runStatusSchema = sessionQuerySchema.extend({ runId: z.uuid().optional(), canvasOwner: z.uuid().optional(), filesRunId: z.uuid().optional(), filesRevision: z.coerce.number().int().nonnegative().optional() });
 agent.get("/status", async c => {
-  const parsed = sessionQuerySchema.safeParse(c.req.query());
+  const parsed = runStatusSchema.safeParse(c.req.query());
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
-  const { directory, sessionFile } = parsed.data;
-  const { path } = await u.workspaceFile.resolveWorkspaceFile(toHttpRequest(c), directory, `.agent/sessions/${sessionFile}`);
+  const { directory, sessionFile, runId, filesRunId, filesRevision } = parsed.data;
+  const { directory: cwd, path } = await u.workspaceFile.resolveWorkspaceFile(toHttpRequest(c), directory, `.agent/sessions/${sessionFile}`);
   const active = u.agent.getActiveAgentSession(path);
+  const recovery = await u.agent.getAgentRunRecovery(cwd, sessionFile, active?.runId);
+  const latest = !active && !recovery ? u.agent.getRecentAgentRun(path) : undefined;
+  const recent = latest && runId && latest.runId !== runId ? u.agent.getRecentAgentRun(path, runId) : latest;
+  const trackedRunId = runId ?? filesRunId;
+  const currentFilesRun = recovery ?? latest;
+  const currentRunId = active?.runId ?? currentFilesRun?.runId;
+  // ACT: 跳过多个运行时无法确定中间变更均已收到，用一次文件树刷新补齐，不重放工具。
+  const workspaceChanges: AgentSessionStatus["workspaceChanges"] = currentRunId && trackedRunId && currentRunId !== trackedRunId && currentRunId !== filesRunId
+    ? { runId: currentRunId, revision: currentFilesRun?.workspaceChanges?.revision ?? 0, paths: [], full: true }
+    : u.agent.getAgentWorkspaceChanges(currentFilesRun, filesRunId, filesRevision);
+  const pendingQuestion = active && u.agent.getPendingAgentQuestion(active);
   c.header("Cache-Control", "no-store");
   return c.json(success<AgentSessionStatus>({
-    running: Boolean(active), runId: active?.runId, compacting: active?.session?.isCompacting ?? false,
+    running: Boolean(active || recovery), runId: active?.runId ?? recovery?.runId, compacting: active?.session?.isCompacting ?? false,
     queue: u.agent.getAgentQueue(active),
+    revision: recovery?.revision,
+    waitingForUser: !!pendingQuestion,
+    pendingQuestion,
+    recentFailure: recent?.message ? { runId: recent.runId, message: recent.message } : undefined,
+    workspaceChanges,
+    workspaceFilesStale: Boolean(trackedRunId && !currentRunId) || undefined,
+    ...(recovery && u.canvas.getCanvasRunStatus(cwd, recovery.canvasCallIds, parsed.data.canvasOwner)),
   }));
 });
 
@@ -223,6 +252,7 @@ const runSchema = z.object({
   prompt: z.string().trim(), directory: z.string().min(1),
   runId: z.uuid().optional(),
   expectedRunId: z.uuid().optional(),
+  recoverable: z.boolean().optional(),
   attachments: u.agent.agentAttachmentsSchema.optional(),
   mentions: u.agent.agentMentionsSchema.optional(),
   providerId: z.string().min(1), modelId: z.string().min(1),
@@ -245,10 +275,11 @@ const runSchema = z.object({
 agent.post("/", async c => {
   const parsed = runSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(error("参数错误", null, 400), 400);
-  const { directory, canvas, runId = crypto.randomUUID(), ...options } = parsed.data;
+  const { directory, canvas, runId = crypto.randomUUID(), recoverable, ...options } = parsed.data;
   if (options.streamingBehavior && !options.expectedRunId) {
     return c.json(error("排队或引导需要指定当前任务标识，请刷新对话后重试", null, 400), 400);
   }
+  if (recoverable && !options.sessionFile) return c.json(error("可重连的任务需要指定对话文件", null, 400), 400);
   const req = toHttpRequest(c);
   const controller = new AbortController();
   let bridge: ReturnType<typeof u.canvas.createCanvasContext> | undefined;
@@ -257,12 +288,14 @@ agent.post("/", async c => {
   let send: ((event: AgentEvent) => void) | undefined;
   let unregister = () => {};
   const finished = Promise.withResolvers<void>();
-  let closed = false;
+  let detached = false;
   let writeChain: Promise<unknown> = Promise.resolve();
-  const close = () => {
-    if (closed) return;
-    closed = true;
+  const detach = () => {
+    detached = true;
     clearInterval(heartbeat);
+  };
+  const close = () => {
+    detach();
     bridge?.dispose();
     questions?.dispose();
     controller.abort();
@@ -272,7 +305,8 @@ agent.post("/", async c => {
     close();
   };
   const workspace = u.workspace.resolveWorkspace(req, directory);
-  const run = { runId, directory: workspace.then(cwd => cwd, () => undefined), abort: stop, finished: finished.promise };
+  const recovery: AgentRunRecovery | undefined = recoverable && !options.streamingBehavior ? { file: options.sessionFile, revision: 0, canvasCallIds: new Set() } : undefined;
+  const run = { runId, directory: workspace.then(cwd => cwd, () => undefined), abort: stop, finished: finished.promise, recovery };
   unregister = u.agent.registerAgentRun(run);
   let cwd: string;
   try {
@@ -280,6 +314,10 @@ agent.post("/", async c => {
     controller.signal.throwIfAborted();
     await getAgentModelConfiguration(options.providerId, options.modelId, options.thinkingLevel);
   } catch (cause) {
+    if (recovery?.file && !controller.signal.aborted) {
+      const authorized = await run.directory;
+      if (authorized) u.agent.setRecentAgentRun(authorized, recovery.file, runId, translateError(cause));
+    }
     close();
     unregister();
     finished.resolve();
@@ -289,29 +327,48 @@ agent.post("/", async c => {
   c.header("Cache-Control", "no-cache, no-transform");
   c.header("X-Accel-Buffering", "no");
   return stream(c, async (s): Promise<void> => {
+    const disconnect = recovery ? detach : close;
     const write = (chunk: string) => {
-      writeChain = writeChain.then(() => s.write(chunk)).catch(() => { closed = true; });
+      writeChain = writeChain.then(() => detached ? undefined : s.write(chunk)).catch(disconnect);
     };
     send = (event: AgentEvent) => {
       if (event.type === "error") event = { ...event, message: translateMessage(event.message) };
       if (event.type === "session") options.sessionFile = event.file;
+      if (recovery) {
+        recovery.file = options.sessionFile;
+        recovery.revision++;
+        let current = event;
+        while (current.type === "subAgentEvent") current = current.event;
+        if (current.type === "canvasCall") {
+          for (const callId of recovery.canvasCallIds) if (!u.canvas.hasPendingCanvasCall(callId)) recovery.canvasCallIds.delete(callId);
+          recovery.canvasCallIds.add(current.callId);
+        }
+        if (current.type === "workspaceFilesChanged") {
+          u.agent.recordAgentWorkspaceChanges(recovery, current.paths);
+          current.runId = runId;
+          current.revision = recovery.revision;
+        }
+      }
       u.agent.trackAgentEvent(cwd, options.sessionFile, event);
-      if (!closed) write(`${safeStringify(event)}\n`);
+      if (!detached) write(`${safeStringify(event)}\n`);
     };
-    s.onAbort(close);
+    s.onAbort(disconnect);
+    let failure: string | undefined;
     try {
-      bridge = canvas ? u.canvas.createCanvasContext(cwd, canvas as CanvasInfo, send, reason => controller.abort(reason)) : undefined;
+      bridge = canvas ? u.canvas.createCanvasContext(cwd, canvas as CanvasInfo, send, reason => controller.abort(reason), !!recovery) : undefined;
       questions = u.question.createQuestionContext(cwd, send, stop);
-      heartbeat = setInterval(() => {
-        if (!closed) write("\n");
+      if (!detached) heartbeat = setInterval(() => {
+        if (!detached) write("\n");
       }, 20000);
       await u.agent.run({ ...options, runId, cwd, canvas: bridge?.context, question: questions.context, signal: controller.signal, onCancel: stop }, send);
       send({ type: "done" });
-      await writeChain;
     } catch (cause) {
-      send?.({ type: "error", message: cause instanceof Error ? translateError(cause) : translateMessage("Agent 运行失败") });
-      await writeChain;
+      failure = cause instanceof Error ? translateError(cause) : translateMessage("Agent 运行失败");
+      send?.({ type: "error", message: failure });
     } finally {
+      const stopped = controller.signal.reason instanceof DOMException && controller.signal.reason.message === "已停止生成";
+      if (recovery?.file) u.agent.setRecentAgentRun(cwd, recovery.file, runId, stopped ? undefined : failure, recovery.workspaceChanges);
+      await writeChain;
       close();
       unregister();
       finished.resolve();

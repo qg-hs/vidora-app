@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { basename, dirname, resolve } from "node:path";
-import { readFile, readdir } from "@vidora/file";
+import { mkdir, readFile, readdir } from "@vidora/file";
 import { calculateContextTokens, estimateTokens, getLastAssistantUsage, parseSessionEntries, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AgentSession, FileEntry, SessionEntry } from "@earendil-works/pi-coding-agent";
-import type { AgentEvent, AgentMention, AgentPeerMessage, AgentQueue, AgentSubAgent, AgentToolCall } from "@/agent/runtime/types";
+import type { AgentEvent, AgentMention, AgentPeerMessage, AgentPendingQuestion, AgentQueue, AgentSubAgent, AgentToolCall, AgentWorkspaceChanges } from "@/agent/runtime/types";
 import { agentMentionsSchema } from "@/agent/runtime/mentions";
 import conf from "@/utils/conf";
 import { providerSchema, getModelLimits, getConfiguredProviders } from "@/utils/ai";
@@ -61,22 +61,84 @@ type SessionMessage = {
   attachments?: z.infer<typeof agentAttachmentsSchema>; report?: { file: string; name: string };
   agentMessage?: Omit<AgentPeerMessage, "id" | "content">;
   mentions?: AgentMention[];
-  parts: ({ id: string; type: "text" | "thinking"; content: string; collapsed?: boolean } | { id: string; type: "tool"; tool: AgentToolCall })[];
+  parts: ({ id: string; type: "text" | "thinking"; content: string; collapsed?: boolean; streaming?: boolean } | { id: string; type: "tool"; tool: AgentToolCall })[];
 };
 // ACT: 复用正在运行的 SDK 会话，文件锁仍由 run 持有；多进程部署时需共享会话所有权。
 const activeSessions = new Map<string, ActiveAgentSession>();
 const sessionKey = (path: string) => process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path);
+type WorkspaceChanges = { revision: number; fullSince: number; paths: Map<string, number> };
+export type AgentRunRecovery = { file?: string; revision: number; canvasCallIds: Set<string>; workspaceChanges?: WorkspaceChanges };
 type ActiveAgentRun = {
   runId: string; directory: Promise<string | undefined>;
   abort(): void; finished: Promise<void>;
+  recovery?: AgentRunRecovery;
 };
 // ACT: 请求进入时即登记，停止操作也覆盖工作区授权和 SDK 初始化期间；进程退出后不恢复任务。
 const activeRuns = new Map<string, ActiveAgentRun>();
+// ACT: 只保留有限的终态错误和文件变更，不重放工具事件或持久化任务。
+const recentAgentRuns = new Map<string, { sessionPath: string; runId: string; message?: string; workspaceChanges?: WorkspaceChanges; expiresAt: number }>();
+
+export function setRecentAgentRun(cwd: string, file: string, runId: string, message?: string, workspaceChanges?: WorkspaceChanges) {
+  const sessionPath = sessionKey(resolve(cwd, ".agent/sessions", file));
+  const key = `${sessionPath}:${runId}`;
+  recentAgentRuns.delete(key);
+  const now = Date.now();
+  for (const [key, run] of recentAgentRuns) if (run.expiresAt <= now) recentAgentRuns.delete(key);
+  if (recentAgentRuns.size >= 128) recentAgentRuns.delete(recentAgentRuns.keys().next().value!);
+  recentAgentRuns.set(key, { sessionPath, runId, message: message?.slice(0, 8000), workspaceChanges, expiresAt: now + 300000 });
+}
+
+export function getRecentAgentRun(path: string, runId?: string) {
+  const sessionPath = sessionKey(path);
+  const now = Date.now();
+  if (runId) {
+    const run = recentAgentRuns.get(`${sessionPath}:${runId}`);
+    return run && run.expiresAt > now ? run : undefined;
+  }
+  let latest;
+  for (const run of recentAgentRuns.values()) {
+    if (run.sessionPath === sessionPath && run.expiresAt > now) latest = run;
+  }
+  return latest;
+}
+
+export function recordAgentWorkspaceChanges(recovery: AgentRunRecovery, paths: string[]) {
+  if (!paths.length) return;
+  const changes = recovery.workspaceChanges ??= { revision: 0, fullSince: 0, paths: new Map() };
+  changes.revision = recovery.revision;
+  for (const path of paths) {
+    // ACT: 超出路径预算时退化为一次完整文件树刷新，避免长轮次无限缓存路径。
+    if (path.length > 1024 || (!changes.paths.has(path) && changes.paths.size >= 64)) {
+      changes.paths.clear();
+      changes.fullSince = changes.revision;
+    }
+    if (path.length <= 1024) changes.paths.set(path, changes.revision);
+  }
+}
+
+export function getAgentWorkspaceChanges(run: { runId: string; workspaceChanges?: WorkspaceChanges } | undefined, cursorRunId?: string, cursorRevision = 0): AgentWorkspaceChanges | undefined {
+  const changes = run?.workspaceChanges;
+  if (!run || !changes) return;
+  const after = run.runId === cursorRunId ? cursorRevision : 0;
+  if (changes.revision <= after) return;
+  if (changes.fullSince > after) return { runId: run.runId, revision: changes.revision, paths: [], full: true };
+  return { runId: run.runId, revision: changes.revision, paths: [...changes.paths].flatMap(([path, revision]) => revision > after ? [path] : []) };
+}
 
 export function registerAgentRun(run: ActiveAgentRun) {
   if (activeRuns.has(run.runId)) throw Object.assign(new Error("Agent 请求标识已存在"), { status: 409 });
   activeRuns.set(run.runId, run);
   return () => { activeRuns.delete(run.runId); };
+}
+
+export async function getAgentRunRecovery(cwd: string, file: string, runId?: string) {
+  for (const run of runId ? [activeRuns.get(runId)] : activeRuns.values()) {
+    if (!run || run.recovery?.file !== file) continue;
+    const directory = await run.directory;
+    if (directory && sessionKey(directory) === sessionKey(cwd) && activeRuns.get(run.runId) === run) {
+      return { runId: run.runId, ...run.recovery };
+    }
+  }
 }
 
 export async function stopAgentRuns(cwd: string, runIds: string[]) {
@@ -116,22 +178,27 @@ export function clearAgentQueue(path: string, runId: string) {
   return getAgentQueue(active);
 }
 
-export function hasPendingAgentQuestion(active: ActiveAgentSession, visited = new Set<ActiveAgentSession>()): boolean {
-  if (visited.has(active)) return false;
+export function getPendingAgentQuestion(active: ActiveAgentSession, visited = new Set<ActiveAgentSession>()): AgentPendingQuestion | undefined {
+  if (visited.has(active)) return;
   visited.add(active);
   const tools = [...active.tools.values()];
-  if (tools.some(tool => tool.status === "running" && tool.question)) return true;
   const path = active.history.getSessionFile()!;
+  const sessionFile = basename(path);
+  const question = tools.find(tool => tool.status === "running" && tool.question)?.question;
+  if (question) return { sessionFile, callId: question.callId };
   const peer = active.waitingForAgent && getActiveAgentSession(resolve(dirname(path), active.waitingForAgent));
-  if (peer && hasPendingAgentQuestion(peer, visited)) return true;
-  if (!tools.some(tool => tool.name === "subAgent" && tool.status === "running")) return false;
-  return active.history.getEntries().some(entry => {
-    if (entry.type !== "custom" || entry.customType !== "vidoraSubAgent") return false;
+  const peerQuestion = peer ? getPendingAgentQuestion(peer, visited) : undefined;
+  if (peerQuestion) return peerQuestion;
+  if (!tools.some(tool => tool.name === "subAgent" && tool.status === "running")) return;
+  for (const entry of active.history.getEntries()) {
+    if (entry.type !== "custom" || entry.customType !== "vidoraSubAgent") continue;
     const file = (entry.data as AgentSubAgent | undefined)?.file;
-    if (!file || !/^[\w-]+\.jsonl$/.test(file)) return false;
+    if (!file || !/^[\w-]+\.jsonl$/.test(file)) continue;
     const child = getActiveAgentSession(resolve(dirname(path), file));
-    return !!child && getParentSessionFile(child.history) === basename(path) && hasPendingAgentQuestion(child, visited);
-  });
+    if (!child || getParentSessionFile(child.history) !== sessionFile) continue;
+    const childQuestion = getPendingAgentQuestion(child, visited);
+    if (childQuestion) return childQuestion;
+  }
 }
 
 export function trackAgentEvent(cwd: string, file: string | undefined, event: AgentEvent) {
@@ -360,7 +427,9 @@ export async function branchAgentConversation(cwd: string, path: string, options
 }
 
 export async function createAgentConversation(cwd: string, child?: Omit<AgentSubAgent, "file" | "status">) {
-  const { path: directory } = await resolveWorkspacePath(cwd, ".agent/sessions", true);
+  const { path: target } = await resolveWorkspacePath(cwd, ".agent/sessions", true);
+  await mkdir(target, { recursive: true, mode: 0o700 });
+  const { path: directory } = await resolveWorkspacePath(cwd, ".agent/sessions");
   const history = SessionManager.create(cwd, directory, child ? { parentSession: child.parentFile } : undefined);
   const path = history.getSessionFile()!;
   history.appendCustomEntry("vidoraReasoning", { thinkingLevel: child?.thinkingLevel ?? null });
@@ -397,6 +466,7 @@ export async function listAgentSessions(cwd: string, directory: string) {
     .sort((left, right) => right.modified.getTime() - left.modified.getTime())
     .map(async (item) => ({
       file: basename(item.path),
+      running: Boolean(getActiveAgentSession(item.path)),
       name: item.name || (await getAgentSession(cwd, item.path)).name,
       modified: item.modified,
       messageCount: item.messageCount,
@@ -472,7 +542,8 @@ export async function getAgentSession(cwd: string, path: string) {
             .map((part, index) => {
               const id = `${messageIndices.get(entry.id) ?? entry.id}:${index}`;
               if (part.type === "text") return { id, type: "text" as const, content: part.text };
-              if (part.type === "thinking") return { id, type: "thinking" as const, content: part.thinking, collapsed: true };
+              if (part.type === "thinking") return { id, type: "thinking" as const, content: part.thinking, collapsed: true,
+                streaming: entry.id === "streaming" && index === message.content.length - 1 };
               if (part.type === "toolCall") {
                 const result = toolResults.get(part.id);
                 const details = result?.details;

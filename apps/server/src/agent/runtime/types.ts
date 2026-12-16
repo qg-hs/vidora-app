@@ -27,11 +27,24 @@ export type AgentQueue = {
   followUp: string[];
 };
 
+export type AgentPendingQuestion = { sessionFile: string; callId: string };
+export type CanvasClaimResult = { claimed: false } | { claimed: true; remainingMs: number };
+export type CanvasReceiptStatus = "accepted" | "duplicate" | "expired" | "closed";
+export type AgentWorkspaceChanges = { runId: string; revision: number; paths: string[]; full?: true };
+
 export type AgentSessionStatus = {
   running: boolean;
   runId?: string;
   compacting: boolean;
   queue: AgentQueue;
+  revision?: number;
+  waitingForUser?: boolean;
+  pendingQuestion?: AgentPendingQuestion;
+  recentFailure?: { runId: string; message: string };
+  workspaceChanges?: AgentWorkspaceChanges;
+  workspaceFilesStale?: boolean;
+  canvasCalls?: (Extract<AgentEvent, { type: "canvasCall" }> & { canvasId: string })[];
+  waitingCanvasReceipt?: true;
 };
 
 export type AgentSubAgent = {
@@ -62,8 +75,8 @@ export type AgentEvent =
   | { type: "retry"; blockPrefix: string; replyTo?: string }
   | { type: "compaction"; active: boolean }
   | { type: "tool"; blockId: string; tool: AgentToolCall }
-  | { type: "workspaceFilesChanged"; paths: string[] }
-  | ({ type: "canvasCall"; callId: string } & CanvasToolCall)
+  | { type: "workspaceFilesChanged"; paths: string[]; revision?: number; runId?: string }
+  | ({ type: "canvasCall"; callId: string; canvasId?: string } & CanvasToolCall)
   | ({ type: "question"; callId: string; toolCallId: string } & QuestionRequest)
   | { type: "error"; message: string }
   | { type: "session"; file: string; runId: string }
