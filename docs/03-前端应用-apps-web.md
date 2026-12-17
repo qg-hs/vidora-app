@@ -79,7 +79,7 @@ graph TD
 | `components/agent/index.vue` | 500 | `showConversation`、`openBackground`、`loadHistory`、`selectConversation`、`stopProject` | 手动关闭聊天窗口后，运行中的会话仍有恢复入口，可跳待确认卡或原画布。对话内「移至后台」不关闭窗口。 |
 | `components/agent/conversation.vue` | 1026 | `applyQueue`、`receiveEvent`、`submitMessage`、`sendQueuedMessage`、`stopMessage`、`sendCanvasResult` | 优先读原 NDJSON 流；重连时恢复会话及版本化文件变更，跨轮次或缺少记录时补一次完整文件树刷新。其他页面已认领时显示等待回执，不接管操作；回执可重传，操作不重跑。 |
 | `components/agent/replyStream.ts` | 197 | `createReplyStream(reply)`、`createConversationStream(messages)` | 归并 `text/thinking/tool/question/retry`；思考默认收起，保留手动展开状态。 |
-| `components/agent/conversation/messageInput.vue` | 909 | `submitDraft`、`fillPrompt`、`editMessage`、`restoreEditingDraft`、`cancelEdit`、`captureMentionInsertion` | 消息输入：XSender 富文本、`@` 提及、技能选择、附件（文件/粘贴/拖拽）、输入框高度拖拽。行首或空白后输入 `@`（也支持 `＠`）打开引用列表，中文输入法提交后按 DOM 光标检测。画布节点右键「引用」插入同款标签：有光标则原位插入，未聚焦则追加到末尾。 |
+| `components/agent/conversation/messageInput.vue` | 1015 | `submitDraft`、`fillPrompt`、`editMessage`、`restoreEditingDraft`、`cancelEdit`、`captureMentionInsertion` | 消息输入：XSender 富文本、`@` 提及、技能选择、附件（文件/粘贴/拖拽）、输入框高度拖拽。行首或空白后的 `@`（也支持 `＠`）触发引用；以原生输入事件区分组词和提交，已提交的触发符不再被 XSender 残留的组词标记拦截。画布节点右键「引用」在输入法提交后插入：有有效光标则原位插入，否则追加到末尾。 |
 | `components/agent/conversation/messageList.vue` | 697 | `measureMessage`、`messageParts`、`moveToBackground`、`showLatest` | 「移至后台」将本轮非交互执行过程收进胶囊；展开后整组共用浅色背景，无逐行分隔线。日志、思考和工具详情随消息列表纵向滚动；正文、错误和确认卡不收，展开项可按顺序吸顶、独立收起。 |
 | `components/agent/conversation/useVoiceInput.ts` | 247 | `useVoiceInput()` | AI 对话语音转文字。点麦克风开始，点麦克风或停止键结束；也支持长按输入框、松开结束。转写只回填草稿，需手动发送；Esc 取消。 |
 | `components/agent/menu.vue` | 394 | `selectConversation`、`selectSubAgent`、`editName`、`saveName`、`renameHistory` | 对话历史菜单：父/子会话、重命名、切换。 |

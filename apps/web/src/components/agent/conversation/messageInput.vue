@@ -111,6 +111,7 @@ const skillQuery = ref<string>();
 const mentionMenuRef = ref<InstanceType<typeof mentionMenu>>();
 const mentionQuery = ref<string>();
 type MentionPosition = { node: ReturnType<xSender["getCurrentNode"]>; token?: string };
+type MentionCommit = { trigger: string; trailingSpace: boolean };
 let mentionPosition: MentionPosition | undefined;
 let insertingMentions = false;
 const senderHeight = ref(44);
@@ -188,11 +189,14 @@ function getDraftContent() {
 function readMentionCaret(instance: xSender, range: Range): MentionPosition["node"] | undefined {
   const { endContainer, endOffset } = range;
   if (!instance.chatElement.richText.contains(endContainer)) return;
+  const previous = endContainer.childNodes[endOffset - 1];
+  const next = endContainer.childNodes[endOffset];
+  const touchesCaret = (tag: MentionPosition["node"]["instance"]) => tag.$el.contains(endContainer) || tag.$el === previous || tag.$el === next;
   const current = instance.getCurrentNode()?.instance;
-  let tag = current?.type === "Write" && current.$el.contains(endContainer) ? current : undefined;
+  let tag = current?.type === "Write" && touchesCaret(current) ? current : undefined;
   if (!tag) {
     for (const line of instance.chatEditor.NODES) {
-      const found = line.children.find(item => item.type === "Write" && item.$el.contains(endContainer));
+      const found = line.children.find(item => item.type === "Write" && touchesCaret(item));
       if (found?.type === "Write") { tag = found; break; }
     }
   }
@@ -200,7 +204,8 @@ function readMentionCaret(instance: xSender, range: Range): MentionPosition["nod
   const node = tag.$el.firstElementChild?.firstChild;
   if (!(node instanceof Text)) return;
   if (endContainer === node) return { node, offset: endOffset, instance: tag };
-  if (endContainer === node.parentNode) return { node, offset: endOffset ? node.length : 0, instance: tag };
+  if (endContainer === node.parentNode || endContainer === tag.$el) return { node, offset: endOffset ? node.length : 0, instance: tag };
+  if (tag.$el === previous || tag.$el === next) return { node, offset: tag.$el === previous ? node.length : 0, instance: tag };
 }
 
 function captureMentionPosition() {
@@ -214,16 +219,53 @@ function captureMentionPosition() {
   skillQuery.value = undefined;
 }
 
-function updateMentionQuery() {
+function isMentionBoundary(caret: MentionPosition["node"], text: string, offset: number) {
+  const before = text.slice(0, offset).replace(/[\ufeff\u200b]+$/, "");
+  return before ? /\s$/.test(before) : caret.instance.context.children[0] === caret.instance;
+}
+
+function insertMentionTrigger(event: Event, trigger: string | null) {
+  if ((trigger !== "@" && trigger !== "＠") || !event.cancelable || event.defaultPrevented) return false;
+  const instance = sender;
+  if (!instance || !props.active || locked.value || running.value || insertingMentions || instance.chatEditor.isComposition) return false;
+  const selection = instance.getSelection();
+  const caret = selection?.isCollapsed && selection.rangeCount ? readMentionCaret(instance, selection.getRangeAt(0)) : undefined;
+  const text = caret?.node.textContent ?? "";
+  // setText 会拆分编辑器的文本节点。模型仍落后一帧时保留原生输入，避免用旧文本覆盖草稿。
+  if (!caret || caret.instance.text !== text.replace(/\ufeff/g, "") || !isMentionBoundary(caret, text, caret.offset)) return false;
+  event.preventDefault();
+  caret.instance.focus(caret.offset);
+  void instance.setText(trigger).then(() => {
+    if (sender === instance) updateMentionQuery();
+  }).catch(error => {
+    console.warn("无法插入引用触发符", error);
+    ElMessage.error(translate("引用失败，请重试"));
+  });
+  return true;
+}
+
+function updateMentionQuery(commit?: MentionCommit) {
   const instance = sender;
   if (!instance || !props.active || locked.value || running.value || insertingMentions || instance.chatEditor.isComposition) return;
   const selection = instance.getSelection();
   if (!selection?.rangeCount || !instance.chatElement.richText.contains(selection.focusNode)) return;
-  const caret = selection.isCollapsed ? readMentionCaret(instance, selection.getRangeAt(0)) : undefined;
+  const selectsTrigger = !selection.isCollapsed && !!commit && selection.toString() === commit.trigger;
+  const caret = selection.isCollapsed || selectsTrigger ? readMentionCaret(instance, selection.getRangeAt(0)) : undefined;
+  const text = caret?.node.textContent ?? "";
+  if (caret && commit && instance.chatElement.richText.contains(document.activeElement)) {
+    // 不可取消的 IME 提交可能把光标留在触发符前，或保留同一次提交的尾随空格。只纠正这次输入，不扫描旧正文。
+    let index = caret.offset;
+    if (selectsTrigger) index--;
+    else if (commit.trailingSpace && text.charAt(index) !== commit.trigger && /[ \u00a0\u3000]/.test(text.charAt(index - 1))) index -= 2;
+    if (text.charAt(index) === commit.trigger && isMentionBoundary(caret, text, index)) {
+      caret.offset = index + 1;
+      caret.instance.focus(caret.offset);
+    }
+  }
   // 只跳过 XSender 的零宽占位符，用户输入的空格仍会结束搜索。
-  const before = caret?.node.textContent?.slice(0, caret.offset).replace(/[\ufeff\u200b]+$/, "") ?? "";
+  const before = caret ? text.slice(0, caret.offset).replace(/[\ufeff\u200b]+$/, "") : "";
   const match = /[@＠]([^\s@＠]*)$/.exec(before);
-  if (caret && match && (match.index === 0 ? caret.instance.context.children[0] === caret.instance : /\s/.test(before.charAt(match.index - 1)))) {
+  if (caret && match && isMentionBoundary(caret, before, match.index)) {
     mentionPosition = { node: { ...caret, offset: before.length }, token: match[0] };
     mentionQuery.value = match[1];
     skillQuery.value = undefined;
@@ -235,6 +277,7 @@ function updateMentionQuery() {
 
 function handleSenderKeydown(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229 || sender?.chatEditor.isComposition) return;
+  if (!event.ctrlKey && !event.metaKey && insertMentionTrigger(event, event.key)) return;
   const id = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-agent-mention]")?.dataset.agentMention : undefined;
   if (id && ["Enter", " "].includes(event.key)) {
     event.preventDefault();
@@ -259,13 +302,34 @@ function captureMentionInsertion() {
   // 按选区末端插入，不替换用户已经选中的文字。
   const node = instance && props.active && editor?.contains(document.activeElement) && selection?.rangeCount
     ? readMentionCaret(instance, selection.getRangeAt(0)) : undefined;
-  return async (mention: AgentMention) => {
+  const composing = instance?.chatEditor.isComposition;
+  const suffix = composing && node ? node.node.textContent?.slice(node.offset) : undefined;
+  function assertAvailable() {
     if (running.value) throw new Error(translate("生成期间仅支持发送文字"));
-    if (!instance || sender !== instance || !props.active || locked.value || insertingMentions || instance.chatEditor.isComposition) {
+    if (!instance || sender !== instance || !props.active || locked.value || insertingMentions) {
       throw new Error(translate("引用失败，请重试"));
     }
+    return instance;
+  }
+  return async (mention: AgentMention) => {
+    const current = assertAvailable();
+    if (composing || current.chatEditor.isComposition) {
+      const focused = document.activeElement;
+      if (current.chatEditor.isComposition && focused instanceof HTMLElement && editor?.contains(focused)) focused.blur();
+      await current.nextTick();
+      assertAvailable();
+      if (current.chatEditor.isComposition) {
+        if (editor?.contains(document.activeElement)) throw new Error(translate("引用失败，请重试"));
+        // ACT: XSender 1.4.6 的 blur 不清理组词标记；只有焦点已离开编辑器才清掉残留状态。
+        current.chatEditor.isComposition = false;
+      }
+    }
     mentionMenuRef.value?.closeMenu();
-    await insertMentions([mention], node ? { node } : null);
+    const text = node?.node.textContent ?? "";
+    // 中文提交可能改变光标前的文字长度；只在光标后的原文仍匹配时沿用该位置。
+    const caret = node && (suffix === undefined || text.endsWith(suffix))
+      ? { ...node, offset: suffix === undefined ? node.offset : text.length - suffix.length } : undefined;
+    await insertMentions([mention], caret ? { node: caret } : null);
   };
 }
 
@@ -278,7 +342,8 @@ async function insertMentions(mentions: AgentMention[], position: MentionPositio
   try {
     const caret = position?.node;
     const token = position?.token;
-    const validCaret = caret && instance.chatElement.richText.contains(caret.node) && caret.offset <= (caret.node.textContent?.length ?? 0);
+    const validCaret = caret && instance.chatElement.richText.contains(caret.instance.$el) && caret.instance.$el.contains(caret.node)
+      && caret.offset <= (caret.node.textContent?.length ?? 0);
     if (token && (!validCaret || caret.node.textContent?.slice(caret.offset - token.length, caret.offset) !== token)) {
       throw new Error(translate("引用失败，请重试"));
     }
@@ -593,19 +658,58 @@ watch(senderElement, (element, _previous, onCleanup) => {
   window.addEventListener("drop", resetAttachmentDrag, true);
   window.addEventListener("blur", resetAttachmentDrag);
   let mentionUpdatePending = false;
+  let nativeComposition = false;
+  let mentionCommit: MentionCommit | undefined;
   function scheduleMentionQuery() {
     if (mentionUpdatePending) return;
     mentionUpdatePending = true;
     // 等本次输入及 IME 提交更新 DOM 后，再读光标；同一帧的多个事件只重新检测一次。
     void instance.nextTick(() => {
       mentionUpdatePending = false;
-      updateMentionQuery();
+      if (nativeComposition) return;
+      const commit = mentionCommit;
+      mentionCommit = undefined;
+      updateMentionQuery(commit);
     });
   }
-  const updateCursor = (event: KeyboardEvent) => { if (event.key !== "Escape" && !event.isComposing) updateMentionQuery(); };
+  function startMentionComposition() {
+    nativeComposition = true;
+    mentionCommit = undefined;
+  }
+  function updateAfterMentionInput(event: InputEvent | CompositionEvent) {
+    if (event instanceof InputEvent) {
+      if (event.isComposing) return;
+      if (nativeComposition && event.inputType !== "insertText" && event.inputType !== "insertFromComposition") return;
+      const imeCommit = event.inputType === "insertCompositionText" || event.inputType === "insertFromComposition";
+      const match = (imeCommit || mentionCommit?.trailingSpace ? /^([@＠])([ \u00a0\u3000]?)$/ : /^([@＠])$/).exec(event.data ?? "");
+      if (match) {
+        const trigger = match[1]!;
+        mentionCommit = { trigger, trailingSpace: !!match[2] || (mentionCommit?.trigger === trigger && mentionCommit.trailingSpace) };
+      } else if (event.data || !imeCommit) mentionCommit = undefined;
+    } else {
+      const match = /([@＠])([ \u00a0\u3000]?)$/.exec(event.data);
+      mentionCommit = match ? { trigger: match[1]!, trailingSpace: !!match[2] } : undefined;
+    }
+    nativeComposition = false;
+    // ACT: XSender 会将 229 当作组词键；原生事件已提交 @ 时，不让残留标记挡住光标校正。
+    if (mentionCommit) instance.chatEditor.isComposition = false;
+    scheduleMentionQuery();
+  }
+  const beforeMentionInput = (event: InputEvent) => {
+    const trigger = event.data;
+    if ((trigger !== "@" && trigger !== "＠") || nativeComposition || event.isComposing || event.inputType !== "insertText"
+      || event.getTargetRanges?.().some(range => !range.collapsed)) return;
+    instance.chatEditor.isComposition = false;
+    insertMentionTrigger(event, trigger);
+  };
+  const updateCursor = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" && !nativeComposition && !event.isComposing && !mentionCommit) updateMentionQuery();
+  };
   editor.addEventListener("keyup", updateCursor);
-  editor.addEventListener("input", scheduleMentionQuery);
-  editor.addEventListener("compositionend", scheduleMentionQuery);
+  editor.addEventListener("beforeinput", beforeMentionInput);
+  editor.addEventListener("input", updateAfterMentionInput);
+  editor.addEventListener("compositionstart", startMentionComposition);
+  editor.addEventListener("compositionend", updateAfterMentionInput);
   onCleanup(() => {
     cancelVoiceInput();
     draftMentionTargets.value = [];
@@ -617,8 +721,10 @@ watch(senderElement, (element, _previous, onCleanup) => {
     window.removeEventListener("blur", resetAttachmentDrag);
     resetAttachmentDrag();
     editor.removeEventListener("keyup", updateCursor);
-    editor.removeEventListener("input", scheduleMentionQuery);
-    editor.removeEventListener("compositionend", scheduleMentionQuery);
+    editor.removeEventListener("beforeinput", beforeMentionInput);
+    editor.removeEventListener("input", updateAfterMentionInput);
+    editor.removeEventListener("compositionstart", startMentionComposition);
+    editor.removeEventListener("compositionend", updateAfterMentionInput);
     // ACT: XSender 1.4.6 的排队聚焦不会随 destroy 取消；保留回调所需字段，库修复后可恢复直接销毁。
     Object.assign(instance.chatEditor, { focusFirst: () => {}, focusLast: () => {}, focusMark: () => {}, cursorView: () => {} });
     for (const line of instance.chatEditor.NODES) for (const tag of line.children) {
