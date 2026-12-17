@@ -86,10 +86,12 @@
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
-| `src/index.vue` | 676 | `refreshProviderModels`、`replaceOutput`、`loadModels`、`selectModel`、`confirmInpaint`、`startGeneration`、`resizeImage`、`openPanorama`、`openLighting`、`openMultiAngle`、`startEditor`、`getConfig`、`setImage`、`setReference`、`setReferences` | 图片生成：模型/比例/尺寸、参考图、提示词、生成/停止、局部重绘、全景/打光/多角度入口、结果输出；`node:setImage` 设置输出，`node:setReference` / `node:setReferences` 导入单张或多张参考图并连接图片素材节点。 |
+| `src/index.vue` | 704 | `refreshProviderModels`、`replaceOutput`、`loadModels`、`selectModel`、`confirmInpaint`、`startGeneration`、`resizeImage`、`openPanorama`、`openLighting`、`openMultiAngle`、`startEditor`、`getConfig`、`setImage`、`setReference`、`setReferences` | 图片生成：模型/比例/尺寸、参考图、提示词、生成/停止、局部重绘、全景/打光/多角度入口、结果输出；`node:setImage` 设置输出，`node:setReference` / `node:setReferences` 导入单张或多张参考图并连接图片素材节点。 |
 | `vite.config.ts` | 9 | 默认导出 | 节点构建配置。 |
 
 依赖 `@vidora/node-image` 的编辑组件与 `@vidora/node-shared` 的模型表单。
+
+提交图片生成时，按当前入边顺序将富文本引用的稳定 ID 解析为 `{{ref N}}`，不依赖提示词编辑器是否挂载或纯文本缓存是否已刷新；没有富文本时使用普通提示词。失效素材仍在提交前拦截，镜头绑定校验不变。
 
 ## 7. 视频生成节点 `videoGenerationNode`
 
@@ -160,7 +162,7 @@
 | `videoGenerationNode` | `node:getConfig` / `node:setConfig` / `node:setPrompt` / `node:generateVideo` | 读取或修改生成配置、写入提示词、启动生成。 |
 | `audioNode` | `node:setAudio` | 设置音频输出。 |
 | `audioGenerationNode` | `node:getConfig` / `node:setConfig` / `node:setPrompt` / `node:generateAudio` | 读取或修改生成配置、写入提示词、启动生成。 |
-| 生成类节点共用 | `node:getGenerationStatus` / `node:cancelGeneration` | 查询生成状态、取消任务。 |
+| 内置图片、视频、音频生成节点 | `node:getGenerationStatus` / `node:cancelGeneration` | 查询或取消原节点的生成任务；素材节点不注册这两个函数，调用前以目标节点的 `getNodeTools` 清单为准。 |
 | `trumanMap` | `node:worldBegin` / `node:worldApply` / `node:worldTool` | 白模场景工具，详见第 08 篇。 |
 
 `node:setReference` 只接受工作区相对路径；文件必须存在且不超过 100 MB。参考图顺序由入边与 `referenceOrder` 决定，写提示词前用 `getCanvasEdges`、`getCanvasNodes` 核对 `{{ref N}}`。

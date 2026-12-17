@@ -7,7 +7,8 @@ await createToolConfig({
   author: "qg-hs",
   github: "",
   prompt: `getCanvas 默认只读画布概览，按需用 include 查询画布列表或可用节点类型。findCanvasNodes 按名称、ID、类型或选择状态定位节点；已知 ID 时直接用 getCanvasNodes 读取必要字段，用 getCanvasEdges 查询局部连线，用 getNodeTools 查询目标节点函数。用户可能同时编辑画布，状态变化后重新查询，不把旧快照当作当前状态。
-所有读取都有条数和体积上限，检查 hasMore/nextCursor 与截断信息；空列表但 hasMore 为 true 仍需继续扫描。继续分页时保留原查询参数，只替换 cursor，游标失效时重新查询。全图任务逐批完成，只保留进度摘要和游标，不将全部节点详情累积到上下文。
+选模型优先调用会话实际提供的 listMediaModels；它不需要画布或节点。工具不可用、没有候选或用户尚未选定时，仅记录待选，不为查询创建测试、临时或占位生成节点。选定且已获准搭建后，才按实际交付复用或创建正式生成节点。
+读取有条数和体积上限。模型目录用 nextOffset 翻页；画布查询检查 hasMore/nextCursor 和截断信息，只替换 cursor，游标失效时重新查询。空列表但 hasMore 为 true 仍需继续扫描。全图任务逐批完成，只保留进度摘要和游标，不将全部节点详情累积到上下文。
 使用实际提供的画布操作工具修改画布，不直接写入画布 JSON 代替界面操作。新建或切换画布后，后续操作针对返回的新画布。
 节点业务参数和执行行为通过已注册的 nodeTools 操作；nodeId、node:functionName 和参数结构以 getNodeTools 返回值为准，args 根据用户任务填写，不能猜测未注册的函数或字段。
 例如：nodeTools({ nodeId, name: "node:setPrompt", args: { prompt: "一张角色设定板" } })。args 只传 prompt，不传 text 或 label；改节点显示名称用 renameNodes；改图片尺寸或比例先用 node:getConfig 查询能力，再单独调用 node:setConfig。

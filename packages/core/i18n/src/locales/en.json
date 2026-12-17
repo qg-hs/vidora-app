@@ -1,5 +1,8 @@
 {
   "移至后台": "Move to background",
+  "已展开的执行详情": "Expanded activity details",
+  "收起": "Collapse",
+  "收起第 {number} 项：{title}": "Collapse item {number}: {title}",
   "后台对话": "Background conversation",
   "对话已结束": "Conversation ended",
   "任务未完成": "Task did not finish",
@@ -22,6 +25,8 @@
   "思考中…": "Thinking…",
   "已思考": "Thinking complete",
   "使用了 {count} 个工具": "Used {count, plural, one {# tool} other {# tools}}",
+  "{count} 个工具运行中": "{count, plural, one {# tool running} other {# tools running}}",
+  "{count} 个失败": "{count, plural, one {# tool failed} other {# tools failed}}",
   "服务端未确认收到这条消息，请核对后再重试": "The server did not confirm receipt. Check the conversation before retrying.",
   "画布调用未被此客户端认领": "This client did not claim the canvas call",
   "画布结果未被接收，请先核对原画布，不要直接重试": "The canvas result was not accepted. Check the original canvas before retrying.",

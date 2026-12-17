@@ -131,6 +131,7 @@ import { useNodeGeneration } from "@vidora/node-shared/useNodeGeneration";
 import { useNodeReferences } from "@vidora/node-shared/useNodeReferences";
 import { useShotBindings } from "@vidora/node-shared/useShotBindings";
 import { getModelFormValues, useImageModelForm } from "@vidora/node-shared/useModelForm";
+import { getPromptText } from "@vidora/node-shared/promptText";
 import promptInput from "@vidora/node-shared/promptInput";
 import referenceItem from "@vidora/node-shared/referenceItem";
 import mediaHistory from "@vidora/node-shared/mediaHistory";
@@ -210,22 +211,25 @@ const modelMemory = useNodeModelMemory("image");
 const getPersistence = useNodePersistence();
 const { sizeOptions, ratioOptions } = useImageModelForm(data, selectedModel);
 const modelGroups = computed(() => groupNodeModels(models.value));
-const generationPrompt = computed(() =>
-  [
-    (editor.value?.mode === "inpaint" ? data.value.inpaintPrompt : data.value.prompt).trim(),
+const generationPrompt = computed(() => getGenerationPrompt(editor.value?.mode === "inpaint" ? data.value.inpaintPrompt : data.value.prompt));
+
+function getGenerationPrompt(prompt: string) {
+  return [
+    prompt.trim(),
     ...refList.value.flatMap((item, index) => (item.dataType === "STRING" && item.value?.trim() ? [`参考 ${index + 1}：\n${item.value.trim()}`] : [])),
   ]
     .filter(Boolean)
-    .join("\n\n")
-);
-const generationInput = computed<Omit<NodeImageRequest, "directory"> | undefined>(() => {
+    .join("\n\n");
+}
+
+function getGenerationInput(prompt: string): Omit<NodeImageRequest, "directory"> | undefined {
   const choice = selectedModel.value;
   if (!choice) return;
   const inpaint = data.value.inpaint;
   const references = refList.value.filter(item => !inpaint || item.dataType !== "IMAGE" || item.value?.url !== inpaint.source);
   const input = {
     ...getNodeModelIdentity(choice),
-    prompt: generationPrompt.value,
+    prompt,
     size: data.value.size,
     ratio: data.value.ratio,
     other: Object.keys(data.value.other).length ? { ...data.value.other } : undefined,
@@ -239,13 +243,26 @@ const generationInput = computed<Omit<NodeImageRequest, "directory"> | undefined
     if (mapping.length) input.prompt += `\n当前节点参考编号对应关系：${mapping.join("；")}。`;
   }
   return input;
-});
+}
 const priceInput = computed(() => {
-  const input = generationInput.value;
+  const input = getGenerationInput(generationPrompt.value);
   const inpaint = data.value.inpaint;
   if (!input || inpaint && !Array.isArray(inpaint.images)) return;
   return inpaint ? buildInpaintRequest(input, inpaint) : input;
 });
+
+function getSubmissionInput() {
+  // 与视频节点一致：执行时按引用 ID 解析，不能依赖提示词编辑器挂载并更新纯文本缓存。
+  const references = referenceMentions.value;
+  const text = data.value.promptModel.length ? getPromptText(data.value.promptModel, referenceId => {
+    const reference = references.find(item => item.id === referenceId);
+    if (!reference) throw new Error("提示词引用的素材已失效，请重新选择引用");
+    return reference.value;
+  }) : data.value.prompt;
+  const prompt = getGenerationPrompt(text);
+  if (!prompt) throw new Error("请输入生成提示词");
+  return getGenerationInput(prompt);
+}
 const outputFile = computed(() => outputs.value.image?.dataType === "IMAGE" ? outputs.value.image.value : undefined);
 const inpaintGuideUrl = files.useFileUrl(
   () => data.value.inpaint?.guide ? { url: data.value.inpaint.guide, mimeType: "image/png" } : undefined,
@@ -356,8 +373,7 @@ async function startGeneration(shotId?: string) {
     generation = generationState.resume().catch(error => showNodeError(error, "图片任务复查失败"));
     return { status: "generating" };
   }
-  let input = generationInput.value;
-  if (!generationPrompt.value) throw new Error("请输入生成提示词");
+  let input = getSubmissionInput();
   const references = refList.value.filter(item => !data.value.inpaint || item.dataType !== "IMAGE" || item.value?.url !== data.value.inpaint.source);
   if (references.some(item => item.value === undefined)) throw new Error("引用节点暂无内容，请先补充引用内容");
   if (!input) {
@@ -367,7 +383,7 @@ async function startGeneration(shotId?: string) {
       const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];
       if (choice) selectModel(getNodeModelKey(choice));
     }
-    input = generationInput.value;
+    input = getSubmissionInput();
   }
   if (!input) {
     const choices = models.value.map(item => `${item.label}（${item.providerLabel}）`);

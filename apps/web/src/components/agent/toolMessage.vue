@@ -1,14 +1,19 @@
 <template>
-  <component v-if="renderer" :is="renderer" :tool="tool" :directory="directory" :toolSessionId="toolSessionId" @copy="copyToolContent" />
+  <component v-if="renderer && (!activityRow || hideDetails)" :is="renderer" :tool="tool" :directory="directory" :toolSessionId="toolSessionId" @copy="copyToolContent" />
   <el-text v-if="rendererError" type="danger">工具界面加载失败，请停止后重试：{{ rendererError }}</el-text>
-  <chat-reasoning v-model:collapsed="collapsed" class="messageReasoning toolCall" expandIconPlacement="left">
+  <chatReasoning v-if="!hideDetails" v-model:collapsed="collapsed" class="messageReasoning toolCall" expandIconPlacement="left" :activityRow="activityRow">
     <template #expandIcon><component :is="collapsed ? IconChevronRight : IconChevronDown" :size="14" aria-hidden="true" /></template>
     <template #header>
-      <span class="toolHeader" :data-status="tool.status">
+      <span class="toolHeader" :class="{ activityToolHeader: activityRow }" :data-status="tool.status">
         <icon-tool :size="14" />
         <span class="toolName">{{ tool.name === "installMarketPlugin" ? "安装插件" : renderer ? "操作工具" : tool.name || "工具调用" }}</span>
         <span class="toolState">{{ tool.name === 'subAgent' && tool.status === 'success' ? '调用已返回' : toolStatusLabels[tool.status] }}</span>
       </span>
+    </template>
+    <template v-if="activityRow && renderer" #afterToggle>
+      <div class="activityRenderer">
+        <component :is="renderer" :tool="tool" :directory="directory" :toolSessionId="toolSessionId" @copy="copyToolContent" />
+      </div>
     </template>
     <div v-if="!collapsed" class="toolDetails">
       <template v-for="(data, index) in [args, result]" :key="index">
@@ -22,7 +27,7 @@
         </template>
       </template>
     </div>
-  </chat-reasoning>
+  </chatReasoning>
 </template>
 
 <script setup lang="ts">
@@ -34,7 +39,7 @@ import type { AgentToolCall } from "@vidora/server/agent/types";
 import messageMarkdown from "@/components/messageMarkdown.vue";
 import marketInstallApproval from "./marketInstallApproval.vue";
 
-const { tool, directory, toolSessionId } = defineProps<{ tool: AgentToolCall; directory?: string; toolSessionId?: string }>();
+const { tool, directory, toolSessionId, hideDetails, activityRow } = defineProps<{ tool: AgentToolCall; directory?: string; toolSessionId?: string; hideDetails?: boolean; activityRow?: boolean }>();
 const emit = defineEmits<{ copy: [content: string] }>();
 const renderer = shallowRef<Component>();
 const rendererError = ref("");
@@ -71,7 +76,7 @@ onErrorCaptured(error => {
 });
 const collapsed = defineModel<boolean>("collapsed", { default: true });
 const toolStatusLabels = { running: "调用中…", success: "已完成", error: "调用失败", interrupted: "已中断" };
-const toolCodeOptions = { maxHeight: 240, lineNumbers: false };
+const toolCodeOptions = { maxHeight: "var(--agentLogDetailMaxHeight, 240px)", lineNumbers: false };
 const args = computed(() => formatToolData(tool.args));
 const result = computed(() => formatToolData(tool.result));
 
@@ -114,7 +119,16 @@ function formatToolData(value: unknown) {
       font-size: 12px;
     }
 
+    &.activityToolHeader {
+      .toolName { color: var(--el-text-color-regular); }
+      .toolState { margin-inline-start: auto; }
+    }
     &[data-status="error"] .toolState { color: var(--el-color-danger); }
+  }
+
+  .activityRenderer {
+    min-width: 0;
+    padding-inline-start: 36px;
   }
 
   .toolDetails {
@@ -142,7 +156,8 @@ function formatToolData(value: unknown) {
       }
 
       :deep([data-stream-markdown="code-block-content"]) {
-        overscroll-behavior: contain;
+        overscroll-behavior-x: contain;
+        overscroll-behavior-y: var(--agentLogDetailOverscrollY, contain);
         pre {
           white-space: pre;
           overflow-wrap: normal;
@@ -154,10 +169,11 @@ function formatToolData(value: unknown) {
       &.toolPlain {
         min-width: 0;
         max-width: 100%;
-        max-height: 240px;
+        max-height: var(--agentLogDetailMaxHeight, 240px);
         padding: 12px;
         overflow: auto;
-        overscroll-behavior: contain;
+        overscroll-behavior-x: contain;
+        overscroll-behavior-y: var(--agentLogDetailOverscrollY, contain);
         white-space: pre;
         overflow-wrap: normal;
         font-family: ui-monospace, SFMono-Regular, Consolas, monospace;

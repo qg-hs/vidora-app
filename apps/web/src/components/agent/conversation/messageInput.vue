@@ -110,7 +110,8 @@ const selectedSkillTitle = computed(() => {
 const skillQuery = ref<string>();
 const mentionMenuRef = ref<InstanceType<typeof mentionMenu>>();
 const mentionQuery = ref<string>();
-let mentionPosition: { node: ReturnType<xSender["getCurrentNode"]>; remove: number } | undefined;
+type MentionPosition = { node: ReturnType<xSender["getCurrentNode"]>; token?: string };
+let mentionPosition: MentionPosition | undefined;
 let insertingMentions = false;
 const senderHeight = ref(44);
 const senderMaxHeight = ref(Math.max(44, window.innerHeight / 2));
@@ -184,18 +185,52 @@ function getDraftContent() {
   }).join("")).join("\n").replace(/[\ufeff\u200b]/g, "") ?? "";
 }
 
+function readMentionCaret(instance: xSender, range: Range): MentionPosition["node"] | undefined {
+  const { endContainer, endOffset } = range;
+  if (!instance.chatElement.richText.contains(endContainer)) return;
+  const current = instance.getCurrentNode()?.instance;
+  let tag = current?.type === "Write" && current.$el.contains(endContainer) ? current : undefined;
+  if (!tag) {
+    for (const line of instance.chatEditor.NODES) {
+      const found = line.children.find(item => item.type === "Write" && item.$el.contains(endContainer));
+      if (found?.type === "Write") { tag = found; break; }
+    }
+  }
+  if (!tag) return;
+  const node = tag.$el.firstElementChild?.firstChild;
+  if (!(node instanceof Text)) return;
+  if (endContainer === node) return { node, offset: endOffset, instance: tag };
+  if (endContainer === node.parentNode) return { node, offset: endOffset ? node.length : 0, instance: tag };
+}
+
 function captureMentionPosition() {
-  const node = sender?.getCurrentNode();
-  mentionPosition = node?.instance?.$el.isConnected ? { node: { ...node }, remove: mentionQuery.value === undefined ? 0 : mentionQuery.value.length + 1 } : undefined;
+  // 键入 @ 时已记录命中的光标，不要在菜单打开后用编辑器的缓存位置覆盖它。
+  if (mentionQuery.value === undefined) {
+    const instance = sender;
+    const selection = instance?.getSelection();
+    const node = instance && selection?.rangeCount ? readMentionCaret(instance, selection.getRangeAt(0)) : undefined;
+    mentionPosition = node ? { node } : undefined;
+  }
   skillQuery.value = undefined;
 }
 
 function updateMentionQuery() {
-  if (running.value || !sender || insertingMentions || sender.chatEditor.isComposition || !sender.chatElement.richText.contains(sender.getSelection().anchorNode)) return;
-  const current = sender.getCurrentNode();
-  const before = current?.instance?.type === "Write" ? current.instance.text.slice(0, current.offset) : "";
-  mentionQuery.value = /(?:^|[^\w@])@([^\s@]*)$/.exec(before)?.[1];
-  if (mentionQuery.value !== undefined) captureMentionPosition();
+  const instance = sender;
+  if (!instance || !props.active || locked.value || running.value || insertingMentions || instance.chatEditor.isComposition) return;
+  const selection = instance.getSelection();
+  if (!selection?.rangeCount || !instance.chatElement.richText.contains(selection.focusNode)) return;
+  const caret = selection.isCollapsed ? readMentionCaret(instance, selection.getRangeAt(0)) : undefined;
+  // 只跳过 XSender 的零宽占位符，用户输入的空格仍会结束搜索。
+  const before = caret?.node.textContent?.slice(0, caret.offset).replace(/[\ufeff\u200b]+$/, "") ?? "";
+  const match = /[@＠]([^\s@＠]*)$/.exec(before);
+  if (caret && match && (match.index === 0 ? caret.instance.context.children[0] === caret.instance : /\s/.test(before.charAt(match.index - 1)))) {
+    mentionPosition = { node: { ...caret, offset: before.length }, token: match[0] };
+    mentionQuery.value = match[1];
+    skillQuery.value = undefined;
+  } else if (mentionQuery.value !== undefined) {
+    mentionPosition = undefined;
+    mentionQuery.value = undefined;
+  }
 }
 
 function handleSenderKeydown(event: KeyboardEvent) {
@@ -217,16 +252,39 @@ function handleSenderKeydown(event: KeyboardEvent) {
   }
 }
 
-async function insertMentions(mentions: AgentMention[]) {
+function captureMentionInsertion() {
   const instance = sender;
-  if (!instance || locked.value || running.value || !props.active) return;
+  const editor = instance?.chatElement.richText;
+  const selection = instance?.getSelection();
+  // 按选区末端插入，不替换用户已经选中的文字。
+  const node = instance && props.active && editor?.contains(document.activeElement) && selection?.rangeCount
+    ? readMentionCaret(instance, selection.getRangeAt(0)) : undefined;
+  return async (mention: AgentMention) => {
+    if (running.value) throw new Error(translate("生成期间仅支持发送文字"));
+    if (!instance || sender !== instance || !props.active || locked.value || insertingMentions || instance.chatEditor.isComposition) {
+      throw new Error(translate("引用失败，请重试"));
+    }
+    mentionMenuRef.value?.closeMenu();
+    await insertMentions([mention], node ? { node } : null);
+  };
+}
+
+async function insertMentions(mentions: AgentMention[], position: MentionPosition | null = mentionPosition ?? null) {
+  const instance = sender;
+  if (!instance || locked.value || running.value || !props.active || insertingMentions) return;
   const currentIds = new Set(instance.getTagData().mention.map(item => item.id));
   if (currentIds.size + mentions.length > 20) return ElMessage.warning("每条消息最多提及 20 个输出或素材");
   insertingMentions = true;
   try {
-    if (mentionPosition?.node.instance.$el.isConnected) mentionPosition.node.instance.focus(mentionPosition.node.offset);
+    const caret = position?.node;
+    const token = position?.token;
+    const validCaret = caret && instance.chatElement.richText.contains(caret.node) && caret.offset <= (caret.node.textContent?.length ?? 0);
+    if (token && (!validCaret || caret.node.textContent?.slice(caret.offset - token.length, caret.offset) !== token)) {
+      throw new Error(translate("引用失败，请重试"));
+    }
+    if (validCaret) caret.instance.focus(caret.offset);
     else instance.focus("last");
-    if (mentionPosition?.remove) await instance.backspace(-mentionPosition.remove);
+    if (token) await instance.backspace(-token.length);
     for (const mention of mentions) {
       if (sender !== instance || locked.value || running.value || !props.active) break;
       draftMentions.value.push(mention);
@@ -513,7 +571,7 @@ watch(senderElement, (element, _previous, onCleanup) => {
       targets.push({ key: draftMentionTargets.value.find(target => target.element === element)?.key ?? Symbol(), element, mention });
     }
     draftMentionTargets.value = targets;
-    void instance.nextTick(() => { if (sender === instance) updateMentionQuery(); });
+    scheduleMentionQuery();
   });
   instance.bus.on("agentConversation", xSender.EventSet.EVENT_COMMON_TAG_CLICK, (tag: { type: string; id?: string }) => {
     if (tag.type === "Mention" && tag.id) draftMentionPreview.value?.preview(tag.id);
@@ -534,9 +592,20 @@ watch(senderElement, (element, _previous, onCleanup) => {
   window.addEventListener("dragend", resetAttachmentDrag, true);
   window.addEventListener("drop", resetAttachmentDrag, true);
   window.addEventListener("blur", resetAttachmentDrag);
-  const updateCursor = (event: Event) => { if (!(event instanceof KeyboardEvent) || event.key !== "Escape") updateMentionQuery(); };
+  let mentionUpdatePending = false;
+  function scheduleMentionQuery() {
+    if (mentionUpdatePending) return;
+    mentionUpdatePending = true;
+    // 等本次输入及 IME 提交更新 DOM 后，再读光标；同一帧的多个事件只重新检测一次。
+    void instance.nextTick(() => {
+      mentionUpdatePending = false;
+      updateMentionQuery();
+    });
+  }
+  const updateCursor = (event: KeyboardEvent) => { if (event.key !== "Escape" && !event.isComposing) updateMentionQuery(); };
   editor.addEventListener("keyup", updateCursor);
-  editor.addEventListener("compositionend", updateCursor);
+  editor.addEventListener("input", scheduleMentionQuery);
+  editor.addEventListener("compositionend", scheduleMentionQuery);
   onCleanup(() => {
     cancelVoiceInput();
     draftMentionTargets.value = [];
@@ -548,7 +617,8 @@ watch(senderElement, (element, _previous, onCleanup) => {
     window.removeEventListener("blur", resetAttachmentDrag);
     resetAttachmentDrag();
     editor.removeEventListener("keyup", updateCursor);
-    editor.removeEventListener("compositionend", updateCursor);
+    editor.removeEventListener("input", scheduleMentionQuery);
+    editor.removeEventListener("compositionend", scheduleMentionQuery);
     // ACT: XSender 1.4.6 的排队聚焦不会随 destroy 取消；保留回调所需字段，库修复后可恢复直接销毁。
     Object.assign(instance.chatEditor, { focusFirst: () => {}, focusLast: () => {}, focusMark: () => {}, cursorView: () => {} });
     for (const line of instance.chatEditor.NODES) for (const tag of line.children) {
@@ -576,7 +646,7 @@ async function clearDraft() {
   await sender?.reset();
 }
 
-defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restoreEditingDraft });
+defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restoreEditingDraft, captureMentionInsertion });
 </script>
 
 <style lang="scss">

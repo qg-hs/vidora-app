@@ -16,7 +16,7 @@
 
 按接收端 `data.referenceOrder[目标端口]` 匹配 `encodeURIComponent(JSON.stringify([source,sourceHandle]))`，未列项按入边顺序追加。跨媒体及文本共用画布引用顺序，N 从 1 开始。有上游空输出、截断或无法确认的引用时不按预想顺序提交。核实后才把 `{{ref N}}` 放进具体句子。修改绑定后重新编号并复查。
 
-已授权配置时成对写 providerId、modelId，按能力选择画幅与单张输出。正式词通过 `node:setPrompt` 填入并完整回读。生成获准后只提交一次，记录任务标识，后续只查询 `node:getGenerationStatus`。成功后查真实文件与版本。旧图和新候选分开保存。
+已授权配置时成对写 providerId、modelId，按能力选择画幅与单张输出。正式词通过 `node:setPrompt` 填入并完整回读。生成获准后只提交一次，记录原生成节点和可用任务标识。只在原节点 `getNodeTools` 确认存在 `node:getGenerationStatus` 时才调用；无该函数则只读核对原回执和本次新输出，不能归因就标为待核，不重提。成功后查真实文件与版本。旧图和新候选分开保存。
 
 ## 逐格验收与视频交接
 

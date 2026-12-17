@@ -72,7 +72,7 @@
         </el-tooltip>
       </div>
     </div>
-    <floatingAgent v-model="agentVisible" :inert="workspaceStore.projectLoadingVisible" @resize="agentWidth = $event" />
+    <floatingAgent ref="floatingAgentRef" v-model="agentVisible" :inert="workspaceStore.projectLoadingVisible" @resize="agentWidth = $event" />
     <settings ref="settingsDialog" v-model="settingsVisible" />
   </main>
 </template>
@@ -115,6 +115,7 @@ const panelOptions = [
   { label: "文档", value: "document", icon: IconFileText },
 ];
 const agentVisible = ref(true);
+const floatingAgentRef = ref<InstanceType<typeof floatingAgent>>();
 const agentWidth = ref(0);
 const settingsVisible = ref(false);
 const settingsDialog = ref<InstanceType<typeof settings>>();
@@ -139,6 +140,22 @@ function setDocumentPanel(value: Element | ComponentPublicInstance | null) {
 }
 provide("canvas", () => canvasPanelRef.value?.getCanvasContext());
 provide("mentionCanvas", () => canvasPanelRef.value?.mentionSource);
+provide("captureNodeReference", (nodeId: string) => {
+  const source = canvasPanelRef.value?.mentionSource;
+  const canvasId = source?.currentCanvasId();
+  const directory = workspaceStore.project?.directory;
+  const insert = floatingAgentRef.value?.captureMentionInsertion();
+  if (!source || !canvasId || !directory || !insert) return;
+  const current = () => directory === workspaceStore.project?.directory && activePanel.value === "canvas" && canvasId === source.currentCanvasId();
+  return async () => {
+    if (!current()) throw new Error(translate("画布已切换，请重新打开节点"));
+    const output = source.outputs(canvasId, nodeId)?.find(item => item.available);
+    if (!output) throw new Error(translate("这个输出暂无内容，请重新选择"));
+    const mention = await source.selectCanvas(canvasId, nodeId, output.id);
+    if (!mention || !current()) throw new Error(translate("画布已切换，请重新打开节点"));
+    await insert(mention);
+  };
+});
 provide("activateCanvasPanel", () => switchPanel("canvas"));
 provide("openWorkspaceCanvas", openWorkspaceCanvas);
 provide("openWorkspaceFile", openWorkspaceFile);

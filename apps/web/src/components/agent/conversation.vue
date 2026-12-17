@@ -24,11 +24,12 @@
       <el-icon class="is-loading" aria-hidden="true"><icon-loader-2 :size="14" /></el-icon>
       <span>正在压缩上下文…</span>
     </div>
-    <div v-if="workState?.active" class="workStatus">
+    <div v-if="workState?.active && (!messageView?.backgroundCollapsed || workState.question || workState.canvasPath !== undefined || reconnecting || waitingCanvasReceipt)" class="workStatus">
       <span class="workStatusLabel" role="status" :title="workState.canvasPath || workState.label">{{ workState.label }}</span>
       <div class="workStatusActions">
+        <el-button v-if="workState.question" text size="small" @click="emit('showQuestion')">{{ translate('查看待确认') }}</el-button>
         <el-button v-if="workState.canvasPath && openWorkspaceCanvas" text size="small" :loading="openingWaitingCanvas" @click="openWaitingCanvas(workState.canvasPath)">{{ translate('打开原画布') }}</el-button>
-        <el-button text size="small" @click="emit('background')">{{ translate('移至后台') }}</el-button>
+        <el-button v-if="messageView?.canMoveToBackground" text size="small" @click="messageView?.moveToBackground()">{{ translate('移至后台') }}</el-button>
       </div>
     </div>
     <section v-if="queuedMessages.length" class="messageQueue" aria-label="排队消息">
@@ -90,7 +91,7 @@ import messageList from "./conversation/messageList.vue";
 import messageInput from "./conversation/messageInput.vue";
 
 const props = defineProps<{ active: boolean; initialSession: AgentConversation | null; initialModel?: string; sessionFile?: string; disabled: boolean; branchingId?: string }>();
-const emit = defineEmits<{ session: [file: string]; sent: [prompt: string]; event: [event: AgentEvent]; branch: [message: AgentMessage]; snapshot: [session: AgentConversation]; background: []; workState: [state: AgentWorkState | undefined]; detached: [files: string[]] }>();
+const emit = defineEmits<{ session: [file: string]; sent: [prompt: string]; event: [event: AgentEvent]; branch: [message: AgentMessage]; snapshot: [session: AgentConversation]; showQuestion: []; workState: [state: AgentWorkState | undefined]; detached: [files: string[]] }>();
 const workspaceStore = useWorkspaceStore();
 const directory = workspaceStore.project?.directory;
 const createCanvasContext = inject<(() => CanvasContext | undefined) | undefined>("canvas", undefined);
@@ -287,7 +288,8 @@ function showRecoveredFailure(failure: NonNullable<AgentSessionStatus["recentFai
   messages.value.push({ id: failure.runId, role: "assistant", content: "", error: failure.message });
 }
 
-defineExpose({ receiveEvent, detachForwarded, showLatest, openWaitingCanvas, beginProjectStop, getRunId: () => runId, getSelectedModel: () => selectedModel.value });
+defineExpose({ receiveEvent, detachForwarded, showLatest, openWaitingCanvas, beginProjectStop, getRunId: () => runId, getSelectedModel: () => selectedModel.value,
+  captureMentionInsertion: () => input.value?.captureMentionInsertion() });
 
 const observedSessionFile = computed(() => (props.active || remoteRunning.value) && !props.disabled && directory === workspaceStore.project?.directory
   && !busy.value && !receivingForwardedStream.value && !stopping.value && !projectStops.value ? props.sessionFile : undefined);

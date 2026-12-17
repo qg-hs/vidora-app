@@ -2,7 +2,7 @@
 
 ## 第一次 · 能力与用途
 
-只读现有媒体目录，按类型筛选，普通视频排除 `retake.only`。外部 MCP 若公布应用管理，先发现 `listMediaProviders` 再按实际 schema 调用。仅有节点工具时，在已有同类空闲节点用 `getNodeTools` 发现 `node:getConfig`，从 `models` 提取候选。空画布且只选型，不为查询创建节点。区分查询失败、没权限和没有候选。
+优先用已暴露的 `listMediaModels({type:"video"})` 只读目录，按 `nextOffset` 翻页；查图片或音频用对应类型。外部 MCP 若公布应用管理，先发现 `listMediaProviders` 再按实际 schema 调用；普通视频排除 `retake.only`。仅有节点工具时，从已有同类节点的 `node:getConfig` 只读候选。缺入口或候选就记待选，不论画布是否为空，都不为查询建测试或占位节点。区分查询失败、没权限和没有候选。
 
 以 `providerId + modelId` 去重，保留同名不同提供方。内置 `askUser` 只用 `title`、`question` 和顶层 `options` 字符串数组。每项单行、唯一、最长 300 字符。超八项时一页七个加下一页，最后一页最多八个。用 `selectedOption` 精确匹配当页标签，`note` 只作说明；跳过、未选中、翻页或重名歧义时不代选。只传投影后的字段，不复制 SVG、组件或整棵规则对象。目录在返回前发生循环序列化错误时，保留失败阶段，换已有只读途径。
 

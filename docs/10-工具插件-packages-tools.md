@@ -58,16 +58,16 @@
 
 | 文件 | 行数 | 方法/导出 | 说明 |
 | --- | ---: | --- | --- |
-| `src/index.ts` | 32 | 默认 `ToolPlugin` | 把 `canvasOperations` 转为工具；每个操作调用 `canvas.call`；本轮初始画布 ID 作为提示。 |
+| `src/index.ts` | 70 | 默认 `ToolPlugin` | 把 `canvasOperations` 转为工具并调用 `canvas.call`。有媒体目录能力时另提供只读 `listMediaModels`，按 `type` 和 `nextOffset` 分页，不需要画布或节点；传 `providerId` 和 `modelId` 可查公开规格。 |
 | `src/runtime.ts` | 114 | `nodeToolPermissionsSchema`、`isNodeToolAllowed`、`canvasSchemas`、`canvasOperations` | 节点工具权限（图片/视频/音频生成与追加名称）；画布操作 schema：`getCanvas`、`findCanvasNodes`、`getCanvasNodes`、`getCanvasEdges`、`getNodeTools`、`addCanvas`、`switchCanvas`、`renameCanvas`、`addNode`、`deleteNodes`、`moveNodes`、`renameNodes`、`connectNodes`、`deleteEdges`、`selectNodes`、`arrangeCanvas`、`fitCanvas`、`nodeTools`。所有读取分页、单次 64KiB、游标失效重查。 |
 | `src/nodeFocusCard.vue` | 144 | `asRecord`、`toSummary`、`focusNode` | 工具消息中点击定位画布节点。 |
-| `build.ts` | 23 | 默认构建 | 构建配置（含客户端组件）。 |
+| `build.ts` | 26 | 默认构建 | 构建配置（含客户端组件）。 |
 
 ## 6. `ffmpeg` —— 媒体处理
 
 | 文件 | 方法/导出 | 说明 |
 | --- | --- | --- |
-| `src/index.ts` | 默认 `ToolPlugin` | `ffprobe`：读取工作区媒体信息；`ffmpeg`：把 fluent-ffmpeg 链式方法/参数原样传给宿主，支持 input/output、seek、frames、滤镜、多输入多输出、concat、能力查询。显式路径必须在工作区；输出目录须存在；不自动覆盖/重命名；不设固定超时。 |
+| `src/index.ts` | 默认 `ToolPlugin` | `ffprobe`：只读媒体信息；`ffmpeg`：把 fluent-ffmpeg 链式方法和参数原样传给宿主。执行前为 `output`、`save`、`concat` 及其别名显式指定的工作区文件创建缺失的父目录；不解析原始参数里的路径，查询不建目录。文件覆盖遵循原生规则，不重命名输出，不设固定超时。 |
 | `build.ts` | 默认构建 | 构建配置。 |
 
 ## 7. `pluginDeveloper` —— 插件开发

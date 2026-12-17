@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { chainMethods, queryMethods, runMethods } from "@vidora/ffmpeg/remote";
+import { dirname, resolve } from "node:path";
 import type { ToolPlugin } from "@vidora/tools-scaffold/runtime";
 
+const fileOutputMethods = new Set(["output", "addOutput", "save", "saveToFile", "concat", "concatenate", "mergeToFile"]);
+const queryNames = new Set<string>(queryMethods);
 const configSchema = z.strictObject({});
 const probeSchema = z.strictObject({
   path: z.string().min(1).describe("工作区媒体文件，相对路径或工作区内的绝对路径"),
@@ -44,6 +47,27 @@ const plugin: ToolPlugin = {
           throw new Error(`steps[${index}].${step.method} 必须在添加输入后调用，请先调用 input 或通过 options.source 指定输入。`);
         }
       }
+      if (!queryNames.has(request.operation.method)) {
+        const parents = new Set<string>();
+        for (const { method, args: [path], undefinedArgs } of [...request.steps, request.operation]) {
+          if (!fileOutputMethods.has(method) || typeof path !== "string" || !path || path === "-" || undefinedArgs?.includes(0)) continue;
+          if (/[\x00-\x1f]/.test(path) || (/^[a-z][a-z\d+.-]*:/i.test(path) && !/^[a-z]:[\\/]/i.test(path))) continue;
+          parents.add(dirname(resolve(context.cwd, path)));
+        }
+        const directories = new Set<string>();
+        for (const parent of parents) {
+          signal?.throwIfAborted();
+          directories.add(await context.resolvePath(parent));
+        }
+        for (const directory of directories) {
+          signal?.throwIfAborted();
+          try { await context.files.mkdir(directory, true); }
+          catch (error) {
+            throw new Error(`无法准备 FFmpeg 输出目录 ${directory}：${error instanceof Error ? error.message : String(error)}`, { cause: error });
+          }
+        }
+      }
+      signal?.throwIfAborted();
       let details: unknown;
       let error: Error | undefined;
       let filenames: unknown;
@@ -79,7 +103,7 @@ const plugin: ToolPlugin = {
     }, {
       name: "ffmpeg",
       label: "处理媒体",
-      description: "通过宿主 fluent-ffmpeg 处理工作区媒体。steps 原样传入链式方法及 args，支持全部宿主配置方法和别名、原始 inputOptions/outputOptions、复杂滤镜、多输入、多输出、文件序列及分片。operation 默认 run，也支持 save、screenshots、concat 和能力查询。不自动重命名输出、不限制执行时长；输出目录需已存在，文件覆盖遵循原生规则。",
+      description: "通过宿主 fluent-ffmpeg 处理工作区媒体。steps 原样传入链式方法及 args，支持全部宿主配置方法和别名、原始 inputOptions/outputOptions、复杂滤镜、多输入、多输出、文件序列及分片。operation 默认 run，也支持 save、screenshots、concat 和能力查询。自动创建 output、save、concat 及其别名显式指定的工作区文件父目录。不自动重命名输出、不限制执行时长，文件覆盖遵循原生规则。",
       promptSnippet: "使用 ffmpeg 处理本地媒体，ffprobe 查询媒体信息；按用户要求选择输出位置。",
       promptGuidelines: [
         '截帧示例：{"steps":[{"method":"input","args":["assets/input.mp4"]},{"method":"seekInput","args":[1]},{"method":"frames","args":[1]},{"method":"output","args":["assets/frame.png"]}]}。',

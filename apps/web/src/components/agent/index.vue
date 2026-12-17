@@ -36,7 +36,7 @@
       @event="receiveAgentEvent"
       @detached="files => detachConversations(files)"
       @workState="item.workState = $event"
-      @background="moveToBackground(item)"
+      @showQuestion="openBackground(item)"
       @sent="updateConversationName(item, $event)" />
     <teleport to="body">
       <div v-if="!visible && backgroundConversation" class="agentBackground" :aria-label="translate('后台对话')">
@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from "vue";
 import axios from "axios";
 import { translate } from "@vidora/i18n/vue";
 import { ElMessage } from "element-plus";
@@ -58,7 +58,7 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { stopAgent } from "@/lib/agentControl";
 import type { AgentConversation, AgentHistory, AgentMessage, AgentWorkState } from "./types";
-import type { AgentEvent, AgentSubAgent } from "@vidora/server/agent/types";
+import type { AgentEvent, AgentMention, AgentSubAgent } from "@vidora/server/agent/types";
 import agentMenu from "./menu.vue";
 import conversation from "./conversation.vue";
 
@@ -68,12 +68,8 @@ type OpenConversation = { key: number; name: string; file?: string; parentFile?:
 const conversations = ref<OpenConversation[]>([]);
 const conversationKey = ref(0);
 const selectedConversation = computed(() => conversations.value.find(item => item.key === conversationKey.value));
-const backgroundKey = ref<number>();
-const backgroundConversation = computed(() => {
-  const background = conversations.value.find(item => item.key === backgroundKey.value);
-  return background?.workState?.active ? background : conversations.value.find(item => item.workState?.question)
-    ?? conversations.value.find(item => item.workState?.active) ?? background;
-});
+const backgroundConversation = computed(() => conversations.value.find(item => item.workState?.question)
+  ?? conversations.value.find(item => item.workState?.active));
 const backgroundAction = computed(() => {
   const state = backgroundConversation.value?.workState;
   if (state?.question) return translate("查看待确认");
@@ -105,10 +101,20 @@ let nextConversationKey = 0;
 const conversationRefs = new Map<number, InstanceType<typeof conversation>>();
 const pendingEvents = new Map<number, AgentEvent[]>();
 
-function moveToBackground(item: OpenConversation) {
-  backgroundKey.value = item.key;
-  visible.value = false;
+function captureMentionInsertion() {
+  const key = conversationKey.value;
+  const directory = workspaceStore.project?.directory;
+  const insert = conversationRefs.get(key)?.captureMentionInsertion();
+  return async (mention: AgentMention) => {
+    if (!directory || directory !== workspaceStore.project?.directory || key !== conversationKey.value) throw new Error(translate("引用失败，请重试"));
+    visible.value = true;
+    await nextTick();
+    if (!insert || !visible.value || directory !== workspaceStore.project?.directory || key !== conversationKey.value) throw new Error(translate("引用失败，请重试"));
+    await insert(mention);
+  };
 }
+
+defineExpose({ captureMentionInsertion });
 
 async function openBackground(item: OpenConversation) {
   const question = item.workState?.question;
@@ -435,7 +441,6 @@ watch(() => workspaceStore.project?.directory, directory => {
   recoveringHistory.value = false;
   history.value = [];
   conversations.value = [];
-  backgroundKey.value = undefined;
   conversationRefs.clear();
   pendingEvents.clear();
   initialized.value = false;

@@ -1,7 +1,7 @@
 <template>
   <div v-if="documentTarget" class="nodeDocumentPlaceholder" :style="canvasSize" aria-hidden="true" />
   <teleport :to="documentTarget ?? 'body'" :disabled="!documentTarget">
-  <div ref="skeletonElement" v-bind="$attrs" class="nodeSkeleton" :class="{ documentNode: documentTarget, resized: !!resizedStyle.height, resizing: !!resize }" :style="resizedStyle" @wheel.capture="zoomCanvas" @dblclick.stop="focusNode" @contextmenu="documentTarget && openMenu($event)">
+  <div ref="skeletonElement" v-bind="$attrs" class="nodeSkeleton" :class="{ documentNode: documentTarget, resized: !!resizedStyle.height, resizing: !!resize }" :style="resizedStyle" @wheel.capture="zoomCanvas" @dblclick.stop="focusNode" @pointerdown.capture="prepareReference" @contextmenu="documentTarget && openMenu($event)">
     <el-dropdown
       v-if="!readOnly"
       ref="menu"
@@ -16,7 +16,8 @@
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item v-if="assetOutputs.length && saveNodeToAssets" command="saveAsset" :icon="IconFolderPlus">保存到素材库</el-dropdown-item>
-          <el-dropdown-item :divided="!!(assetOutputs.length && saveNodeToAssets)" command="copy" :icon="IconCopy">复制节点</el-dropdown-item>
+          <el-dropdown-item v-if="canReference" command="reference" :icon="IconAt">引用</el-dropdown-item>
+          <el-dropdown-item :divided="canReference || !!(assetOutputs.length && saveNodeToAssets)" command="copy" :icon="IconCopy">复制节点</el-dropdown-item>
           <el-dropdown-item command="duplicate" :icon="IconCopyPlus">创建副本</el-dropdown-item>
           <el-dropdown-item command="delete" :icon="IconTrash">删除节点</el-dropdown-item>
           <el-dropdown-item divided command="clipboard" :icon="IconCopy" :disabled="!copyNodeToClipboard || copyingToClipboard">
@@ -189,6 +190,7 @@ import {
   IconDownload,
   IconMaximize,
   IconBox,
+  IconAt,
   IconCircleDashed,
   IconCircleDot,
   IconLoader2,
@@ -491,6 +493,10 @@ async function openMenu(event: MouseEvent | TouchEvent) {
   if (props.readOnly) return;
   event.preventDefault();
   if (documentTarget.value) event.stopPropagation();
+  referenceAction = canReference.value
+    ? (pendingReference && event.timeStamp - pendingReference.time < 2000 ? pendingReference.action : captureNodeReference?.(nodeId))
+    : undefined;
+  pendingReference = undefined;
   menu.value?.handleClose();
   const point = "changedTouches" in event ? event.changedTouches[0] : event;
   if (!point) return;
@@ -520,9 +526,27 @@ const saveNodeToAssets = inject<((label: string, outputs: { label: string; outpu
   undefined
 );
 const assetOutputs = computed(() => getAssetOutputs(props));
+const captureNodeReference = inject<((nodeId: string) => (() => Promise<void>) | undefined) | undefined>("captureNodeReference", undefined);
+const canReference = computed(() => !props.readOnly && !documentTarget.value && !!captureNodeReference && assetOutputs.value.length > 0);
+let pendingReference: { time: number; action: (() => Promise<void>) | undefined } | undefined;
+let referenceAction: (() => Promise<void>) | undefined;
+
+function prepareReference(event: PointerEvent) {
+  // ACT: 右键按下时编辑器可能仍有光标，等 contextmenu 打开再读会丢失。
+  const opensMenu = event.button === 2 || (event.button === 0 && event.ctrlKey) || event.pointerType === "touch";
+  pendingReference = opensMenu && canReference.value ? { time: event.timeStamp, action: captureNodeReference?.(nodeId) } : undefined;
+}
 
 async function handleCommand(command: string) {
   if (props.readOnly) return;
+  if (command === "reference") {
+    const insert = referenceAction;
+    referenceAction = undefined;
+    if (!insert || !canReference.value || findNode(nodeId) !== node) return;
+    try { await insert(); }
+    catch (error) { ElMessage.error(error instanceof Error ? error.message : "引用失败，请重试"); }
+    return;
+  }
   if (command === "saveAsset") saveNodeToAssets?.(props.label, assetOutputs.value);
   if (command === "clipboard" && copyNodeToClipboard && !copyingToClipboard.value) {
     copyingToClipboard.value = true;

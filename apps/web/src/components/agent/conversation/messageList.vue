@@ -1,5 +1,15 @@
 <template>
   <div class="messageViewport">
+    <ul v-if="pinnedBlocks.length" ref="pinnedList" class="pinnedBlocks" :aria-label="translate('已展开的执行详情')">
+      <li v-for="block in pinnedBlocks" :key="block.key" class="pinnedBlock">
+        <span class="pinnedNumber">#{{ block.number }}</span>
+        <span class="pinnedTitle" :title="block.title">{{ block.title }}</span>
+        <button class="pinnedClose" type="button" :data-pinned-block="block.key"
+          :aria-label="translate('收起第 {number} 项：{title}', { number: block.number, title: block.title })" @click="closePinnedBlock(block.key)">
+          <icon-chevron-up :size="14" aria-hidden="true" />{{ translate('收起') }}
+        </button>
+      </li>
+    </ul>
     <div ref="messageList" class="messageList" role="region" aria-label="对话消息" tabindex="0">
       <chat-item v-if="!messages.length && !disabled" role="assistant" variant="text">
         <template #content>
@@ -29,7 +39,7 @@
       </chat-item>
       <div class="messageSpace" :style="{ height: `${messageVirtualizer.getTotalSize()}px` }">
         <div
-          v-for="{ item, row } in visibleMessages"
+          v-for="{ item, row, scopeId, activity, backgrounded, showBrowser } in visibleMessages"
           :key="item.id"
           :ref="measureMessage"
           :data-index="row.index"
@@ -40,35 +50,41 @@
           :class="{ userMessage: item.role === 'user', editingMessage: editingId === item.id }">
           <chat-item :role="item.role" :variant="item.role === 'user' ? 'base' : 'text'" :textLoading="!!item.streaming && !compacting && !item.parts?.some(part => part.type === 'tool' || part.content)" animation="moving" @vue:updated="measureMessage($event.el?.parentElement ?? null)">
             <template #content>
-              <div class="messageContent">
+              <div class="messageContent" :class="{ executionMessage: !!activity }">
                 <div v-if="item.report" class="reportHeader"><icon-users-group :size="14" />{{ item.report.name }} 上报</div>
                 <div v-if="item.agentMessage" class="reportHeader"><icon-users-group :size="14" />来自 {{ item.agentMessage.fromName }} 的消息</div>
-                <template v-for="part in messageParts(item.parts)" :key="part.id">
-                  <chat-reasoning v-if="part.type === 'thinking' && (part.content || part.streaming)" class="messageReasoning" :collapsed="part.collapsed ?? true" expandIconPlacement="left" @update:collapsed="part.collapsed = $event">
-                    <template #expandIcon><component :is="(part.collapsed ?? true) ? IconChevronRight : IconChevronDown" :size="14" aria-hidden="true" /></template>
-                    <template #header>
-                      <span class="reasoningHeader">
-                        <icon-atom :size="14" />
-                        <span>{{ part.streaming ? translate('思考中…') : translate('已思考') }}</span>
-                        <span v-if="part.duration !== undefined" class="thinkingDuration">{{ part.duration.toFixed(1) }} 秒</span>
-                      </span>
-                    </template>
-                    <messageMarkdown v-if="!(part.collapsed ?? true) && part.content" :content="part.content" :streaming="!!part.streaming" :directory="directory" />
-                  </chat-reasoning>
-                  <chat-reasoning v-else-if="part.type === 'activity'" class="messageReasoning" :collapsed="!openActivities.has(`${item.id}:${part.id}`)" @update:collapsed="$event ? openActivities.delete(`${item.id}:${part.id}`) : openActivities.add(`${item.id}:${part.id}`)">
-                    <template #expandIcon><component :is="openActivities.has(`${item.id}:${part.id}`) ? IconChevronDown : IconChevronRight" :size="14" aria-hidden="true" /></template>
+                <template v-for="part in messageParts(item.parts, backgrounded)" :key="part.id">
+                  <thinkingMessage v-if="part.type === 'thinking'" :part="part" :directory="directory"
+                    :collapsed="blockCollapsed(scopeId, `thinking:${part.id}`)" @update:collapsed="setBlockCollapsed(scopeId, `thinking:${part.id}`, $event)" />
+                  <chatReasoning v-else-if="part.type === 'activity'" class="messageReasoning" :collapsed="blockCollapsed(scopeId, part.id)" @update:collapsed="setBlockCollapsed(scopeId, part.id, $event)">
+                    <template #expandIcon><component :is="blockCollapsed(scopeId, part.id) ? IconChevronRight : IconChevronDown" :size="14" aria-hidden="true" /></template>
                     <template #header>{{ translate('使用了 {count} 个工具', { count: part.tools.length }) }}</template>
-                    <toolMessage v-for="entry in part.tools" :key="entry.id" v-model:collapsed="entry.collapsed" :tool="entry.tool" :directory="directory" @copy="emit('copy', $event)" />
-                  </chat-reasoning>
-                  <div v-else-if="part.type === 'tool' && part.tool.question && !isBrowserTool(part.tool)" :data-question-call-id="part.tool.question.callId" tabindex="-1">
-                    <toolMessage v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory" @copy="emit('copy', $event)" />
+                    <toolMessage v-for="entry in part.tools" :key="entry.id" :tool="entry.tool" :directory="directory" :collapsed="blockCollapsed(scopeId, `tool:${entry.tool.id}`)"
+                      @update:collapsed="setBlockCollapsed(scopeId, `tool:${entry.tool.id}`, $event)" @copy="emit('copy', $event)" />
+                  </chatReasoning>
+                  <div v-else-if="part.type === 'tool' && part.tool.question" :data-question-call-id="part.tool.question.callId" tabindex="-1">
+                    <toolMessage v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory" :hideDetails="backgrounded" @copy="emit('copy', $event)" />
                   </div>
-                  <toolMessage v-else-if="part.type === 'tool' && !isBrowserTool(part.tool)" v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory" @copy="emit('copy', $event)" />
+                  <toolMessage v-else-if="part.type === 'tool' && !isBrowserTool(part.tool)" :tool="part.tool" :directory="directory" :collapsed="blockCollapsed(scopeId, `tool:${part.tool.id}`)"
+                    @update:collapsed="setBlockCollapsed(scopeId, `tool:${part.tool.id}`, $event)" @copy="emit('copy', $event)" />
                   <messageMarkdown v-else-if="part.type === 'text' && part.content" :content="part.content" :streaming="!!item.streaming" :directory="directory" :openWorkspaceFile="openWorkspaceFile" />
                 </template>
                 <attachmentList v-if="item.attachments?.length" :attachments="item.attachments" :directory="directory" />
                 <div v-if="item.role === 'user'" class="messageText"><mentionContent :content="item.content" :mentions="item.mentions" :directory="directory" /></div>
                 <div v-if="item.error" class="messageError" role="alert">{{ item.error }}</div>
+                <chatReasoning v-if="activity && (activity.parts.length || activity.streaming)" compact :data-background-turn="activity.turnId" :collapsed="blockCollapsed(scopeId, 'background')" @update:collapsed="setBlockCollapsed(scopeId, 'background', $event)">
+                  <template #expandIcon><component :is="blockCollapsed(scopeId, 'background') ? IconChevronRight : IconChevronDown" :size="14" aria-hidden="true" /></template>
+                  <template #header>
+                    {{ activityTitle(activity) }}
+                    <span v-if="activity.failed" class="activityFailure"> · {{ translate('{count} 个失败', { count: activity.failed }) }}</span>
+                  </template>
+                  <div v-for="part in activity.parts" :key="part.id" class="executionEntry">
+                    <thinkingMessage v-if="part.type === 'thinking'" :part="part" :directory="directory" activityRow
+                      :collapsed="blockCollapsed(scopeId, `thinking:${part.id}`)" @update:collapsed="setBlockCollapsed(scopeId, `thinking:${part.id}`, $event)" />
+                    <toolMessage v-else :tool="part.tool" :directory="directory" activityRow :collapsed="blockCollapsed(scopeId, `tool:${part.tool.id}`)"
+                      @update:collapsed="setBlockCollapsed(scopeId, `tool:${part.tool.id}`, $event)" @copy="emit('copy', $event)" />
+                  </div>
+                </chatReasoning>
               </div>
             </template>
           </chat-item>
@@ -86,7 +102,7 @@
               <el-button v-if="!item.report && !item.agentMessage" class="messageAction" text circle :loading="deletingId === item.id" :disabled="locked || remoteRunning" aria-label="删除消息" title="删除消息" @click="emit('delete', item)"><icon-trash v-if="deletingId !== item.id" :size="14" /></el-button>
             </template>
           </div>
-          <browserPanel v-if="browserMessages.tools.has(item.id)" class="browserPreview" :tools="browserMessages.tools.get(item.id)!" :directory="directory" :active="active" :live="item.id === browserMessages.liveMessageId" />
+          <browserPanel v-if="browserMessages.tools.has(item.id)" v-show="showBrowser" class="browserPreview" :tools="browserMessages.tools.get(item.id)!" :directory="directory" :active="active && showBrowser" :live="item.id === browserMessages.liveMessageId" />
         </div>
       </div>
     </div>
@@ -98,12 +114,13 @@
 import { computed, inject, nextTick, onUpdated, reactive, ref, watch, type ComponentPublicInstance } from "vue";
 import { translate } from "@vidora/i18n/vue";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/vue-virtual";
-import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconAtom, IconChevronDown, IconChevronRight, IconCopy, IconMovie, IconPencil, IconPhoto, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
+import { IconArrowDown, IconArrowFork, IconArrowUpRight, IconChevronDown, IconChevronRight, IconCopy, IconMovie, IconPencil, IconPhoto, IconTrash, IconUsersGroup, IconVector, IconX } from "@tabler/icons-vue";
 import browserPanel from "@vidora/tool-browser/panel";
 import { isBrowserTool } from "@vidora/tool-browser/client";
 import type { AgentToolCall } from "@vidora/server/agent/types";
 import chatItem from "./chatItem.vue";
 import chatReasoning from "./chatReasoning.vue";
+import thinkingMessage from "./thinkingMessage.vue";
 import messageMarkdown from "@/components/messageMarkdown.vue";
 import attachmentList from "../attachmentList.vue";
 import mentionContent from "../mentionContent.vue";
@@ -114,11 +131,78 @@ import type { AgentMessage, AgentMessagePart } from "../types";
 const props = defineProps<{ messages: AgentMessage[]; directory?: string; active: boolean; disabled: boolean; locked: boolean; busy: boolean; remoteRunning: boolean; compacting: boolean; editingId?: string; deletingId?: string; branchingId?: string; voiceActive: boolean }>();
 const emit = defineEmits<{ fillPrompt: [prompt: string]; copy: [content: string]; edit: [message: AgentMessage]; branch: [message: AgentMessage]; delete: [message: AgentMessage]; cancelEdit: [] }>();
 const openWorkspaceFile = inject<((directory: string, href: string) => void) | undefined>("openWorkspaceFile", undefined);
-const openActivities = reactive(new Set<string>());
+// 展开状态不依赖虚拟行是否挂载；用对应的用户消息 ID 兼容实时消息换成快照。
+const expandedBlocks = reactive(new Map<string, { scopeId: string; number: number }>());
+const scopeOf = (message: AgentMessage) => message.replyTo ?? message.id;
+const blockKey = (scopeId: string, block: string) => `${scopeId}/${block}`;
+const blockCollapsed = (scopeId: string, block: string) => !expandedBlocks.has(blockKey(scopeId, block));
+let expansionNumber = 0;
+
+function setBlockCollapsed(scopeId: string, block: string, collapsed: boolean) {
+  const key = blockKey(scopeId, block);
+  if (collapsed) expandedBlocks.delete(key);
+  else if (!expandedBlocks.has(key)) expandedBlocks.set(key, { scopeId, number: ++expansionNumber });
+}
+
+const backgroundTurns = reactive(new Set<string>());
+const liveTurn = computed(() => props.messages.findLast(message => message.role === "assistant" && message.streaming)?.replyTo);
+const backgroundCollapsed = computed(() => !!liveTurn.value && backgroundTurns.has(liveTurn.value) && blockCollapsed(liveTurn.value, "background"));
+const canMoveToBackground = computed(() => !!liveTurn.value && !backgroundCollapsed.value);
+
+async function moveToBackground() {
+  const turnId = liveTurn.value;
+  if (!turnId) return;
+  backgroundTurns.add(turnId);
+  setBlockCollapsed(turnId, "background", true);
+  await nextTick();
+  if (!props.active || !atLatestMessage.value) return;
+  messageList.value?.querySelector<HTMLButtonElement>(`[data-background-turn="${CSS.escape(turnId)}"] button`)?.focus({ preventScroll: true });
+}
+
+type ExecutionPart = Exclude<AgentMessagePart, { type: "text" }>;
+function isExecutionPart(part: AgentMessagePart) {
+  return part.type === "thinking" || (part.type === "tool" && !part.tool.question);
+}
+
+type BackgroundActivity = { turnId: string; anchorId: string; parts: ExecutionPart[]; streaming: boolean; thinking: boolean; tools: number; running: number; failed: number };
+const backgroundActivities = computed(() => {
+  const groups = new Map<string, BackgroundActivity>();
+  if (!backgroundTurns.size) return groups;
+  for (const message of props.messages) {
+    const turnId = message.replyTo;
+    if (!turnId || !backgroundTurns.has(turnId)) continue;
+    let group = groups.get(turnId);
+    if (!group) {
+      group = { turnId, anchorId: message.id, parts: [], streaming: false, thinking: false, tools: 0, running: 0, failed: 0 };
+      groups.set(turnId, group);
+    }
+    group.anchorId = message.id;
+    group.streaming ||= !!message.streaming;
+    for (const part of message.parts ?? []) {
+      if (part.type === "text" || !isExecutionPart(part)) continue;
+      group.parts.push(part);
+      if (part.type === "thinking") group.thinking ||= !!part.streaming;
+      else {
+        group.tools++;
+        if (part.tool.status === "running") group.running++;
+        else if (part.tool.status === "error") group.failed++;
+      }
+    }
+  }
+  return new Map([...groups.values()].map(group => [group.anchorId, group]));
+});
+
+function activityTitle(activity: BackgroundActivity) {
+  if (activity.running) return translate("{count} 个工具运行中", { count: activity.running });
+  if (activity.tools) return translate("使用了 {count} 个工具", { count: activity.tools });
+  return translate(activity.thinking ? "思考中…" : activity.parts.length ? "已思考" : "工作中…");
+}
+
 // 只合并可确定不需要用户交互的成功工具记录；未知插件、失败和确认卡留在对话主流。
 const summaryTools = new Set(["skillOperator", "workspace", "getCanvas", "findCanvasNodes", "getCanvasNodes", "getCanvasEdges", "getNodeTools"]);
 type ToolPart = Extract<AgentMessagePart, { type: "tool" }>;
-function messageParts(parts: AgentMessagePart[] = []) {
+function messageParts(parts: AgentMessagePart[] = [], backgrounded = false) {
+  if (backgrounded) return parts.filter(part => !isExecutionPart(part));
   const rows: (AgentMessagePart | { type: "activity"; id: string; tools: ToolPart[] })[] = [];
   for (const part of parts) {
     if (part.type !== "tool" || part.tool.status !== "success" || part.tool.question || !summaryTools.has(part.tool.name)) {
@@ -127,10 +211,56 @@ function messageParts(parts: AgentMessagePart[] = []) {
     }
     const previous = rows.at(-1);
     if (previous?.type === "activity") previous.tools.push(part);
-    else rows.push({ type: "activity", id: `tools:${part.id}`, tools: [part] });
+    else rows.push({ type: "activity", id: `summary:${part.tool.id}`, tools: [part] });
   }
   return rows.map(row => row.type === "activity" && row.tools.length === 1 ? row.tools[0]! : row);
 }
+
+const pinnedList = ref<HTMLUListElement>();
+const pinnedBlocks = computed(() => {
+  if (!expandedBlocks.size) return [];
+  const scopes = new Set([...expandedBlocks.values()].map(block => block.scopeId));
+  const titles = new Map<string, string>();
+  for (const message of props.messages) {
+    const scopeId = scopeOf(message);
+    if (!scopes.has(scopeId)) continue;
+    for (const part of message.parts ?? []) {
+      if (part.type === "thinking" && !blockCollapsed(scopeId, `thinking:${part.id}`) && (part.streaming || part.content)) {
+        titles.set(blockKey(scopeId, `thinking:${part.id}`), translate(part.streaming ? "思考中…" : "已思考"));
+      } else if (part.type === "tool" && !part.tool.question && !blockCollapsed(scopeId, `tool:${part.tool.id}`)) {
+        titles.set(blockKey(scopeId, `tool:${part.tool.id}`), part.tool.name || translate("工具调用"));
+      }
+    }
+    if (!backgroundTurns.has(scopeId)) {
+      for (const part of messageParts(message.parts)) {
+        if (part.type === "activity" && !blockCollapsed(scopeId, part.id)) {
+          titles.set(blockKey(scopeId, part.id), translate("使用了 {count} 个工具", { count: part.tools.length }));
+        }
+      }
+    }
+  }
+  for (const activity of backgroundActivities.value.values()) {
+    if ((activity.parts.length || activity.streaming) && !blockCollapsed(activity.turnId, "background")) {
+      titles.set(blockKey(activity.turnId, "background"), activityTitle(activity));
+    }
+  }
+  return [...expandedBlocks].flatMap(([key, block]) => {
+    const title = titles.get(key);
+    return title ? [{ key, number: block.number, title }] : [];
+  });
+});
+
+async function closePinnedBlock(key: string) {
+  const blocks = pinnedBlocks.value;
+  const index = blocks.findIndex(block => block.key === key);
+  const nextKey = (blocks[index + 1] ?? blocks[index - 1])?.key;
+  expandedBlocks.delete(key);
+  await nextTick();
+  if (!props.active) return;
+  const next = nextKey && pinnedList.value?.querySelector<HTMLButtonElement>(`[data-pinned-block="${CSS.escape(nextKey)}"]`);
+  (next || messageList.value)?.focus({ preventScroll: true });
+}
+
 const browserMessages = computed(() => {
   const groups = new Map<string, { id: string; tools: AgentToolCall[] }>();
   let turnId: string | undefined;
@@ -160,8 +290,10 @@ const browserMessages = computed(() => {
   return { tools: new Map([...groups.values()].map(group => [group.id, group.tools])), liveMessageId };
 });
 // 同轮浏览器调用共用该轮首条浏览器消息底部的画面，原始工具记录仍完整保留。
-const displayedMessages = computed(() => props.messages.filter(message => browserMessages.value.tools.has(message.id) || message.role === "user" || message.error || message.report || message.agentMessage || message.attachments?.length ||
-  !message.parts?.length || message.parts.some(part => part.type !== "tool" || !isBrowserTool(part.tool))));
+const displayedMessages = computed(() => props.messages.filter(message => backgroundActivities.value.has(message.id) || browserMessages.value.tools.has(message.id)
+  || message.role === "user" || message.error || message.report || message.agentMessage || message.attachments?.length || !message.parts?.length
+  || (message.replyTo && backgroundTurns.has(message.replyTo) ? message.parts.some(part => !isExecutionPart(part))
+    : message.parts.some(part => part.type !== "tool" || part.tool.question || !isBrowserTool(part.tool)))));
 const messageList = ref<HTMLDivElement>();
 const atLatestMessage = ref(true);
 let messageListInitialized = false;
@@ -199,7 +331,13 @@ const messageVirtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>(comput
     },
   };
 }));
-const visibleMessages = computed(() => messageVirtualizer.value.getVirtualItems().map(row => ({ row, item: displayedMessages.value[row.index]! })));
+const visibleMessages = computed(() => messageVirtualizer.value.getVirtualItems().flatMap(row => {
+  const item = displayedMessages.value[row.index];
+  if (!item) return [];
+  const scopeId = scopeOf(item);
+  const backgrounded = backgroundTurns.has(scopeId);
+  return [{ row, item, scopeId, activity: backgroundActivities.value.get(item.id), backgrounded, showBrowser: !backgrounded || !blockCollapsed(scopeId, "background") }];
+}));
 async function showLatest(callId?: string) {
   if (!callId) { messageVirtualizer.value.scrollToEnd(); return true; }
   const index = displayedMessages.value.findIndex(message => message.parts?.some(part => part.type === "tool" && part.tool.question?.callId === callId));
@@ -218,7 +356,7 @@ async function showLatest(callId?: string) {
   }
   return false;
 }
-defineExpose({ showLatest });
+defineExpose({ showLatest, canMoveToBackground, backgroundCollapsed, moveToBackground });
 // Vue 适配层未在尺寸更新后调用此钩子；占位高度提交后补偿被浏览器截断的滚动。
 onUpdated(() => messageVirtualizer.value._willUpdate());
 let messageMeasurePending = false;
@@ -267,7 +405,63 @@ const welcomeSuggestions = [
     flex-direction: column;
     min-height: 0;
 
+    .pinnedBlocks {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      flex: 0 0 auto;
+      max-height: min(148px, 24vh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      margin: 0;
+      padding: 3px 12px;
+      border-bottom: 1px solid var(--el-border-color-lighter);
+      background: var(--el-bg-color);
+      list-style: none;
+
+      .pinnedBlock {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 30px;
+        font-size: 12px;
+
+        .pinnedNumber {
+          color: var(--el-text-color-secondary);
+          font-variant-numeric: tabular-nums;
+        }
+
+        .pinnedTitle {
+          flex: 1;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .pinnedClose {
+          display: inline-flex;
+          align-items: center;
+          gap: 2px;
+          flex-shrink: 0;
+          min-height: 28px;
+          padding: 0 6px;
+          border: 0;
+          border-radius: var(--ui-radius);
+          background: transparent;
+          color: var(--el-text-color-regular);
+          font: inherit;
+          cursor: pointer;
+
+          &:hover { background: var(--el-fill-color-light); }
+          &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -1px; }
+        }
+      }
+    }
+
     .messageList {
+      --agentLogDetailMaxHeight: none;
+      --agentLogDetailOverscrollY: auto;
       flex: 1;
       min-height: 0;
       overflow-y: auto;
@@ -426,6 +620,18 @@ const welcomeSuggestions = [
       overflow-wrap: anywhere;
       color: var(--el-text-color-primary);
 
+      &.executionMessage { flex: 1; }
+
+      .executionEntry {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        padding: 2px 0;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
       .messageReasoning {
         padding-top: 0;
 
@@ -457,16 +663,7 @@ const welcomeSuggestions = [
         }
       }
 
-      .reasoningHeader {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        color: var(--el-text-color-secondary);
-
-        .thinkingDuration {
-          font-variant-numeric: tabular-nums;
-        }
-      }
+      .activityFailure { color: var(--el-color-danger); }
 
       .messageText {
         white-space: pre-wrap;

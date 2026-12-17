@@ -27,7 +27,7 @@
         tabindex="0"
         @pointerdown.stop="startInteraction($event, handle.edge)"
         @keydown="resizeWithKeyboard($event, handle.edge)" />
-      <agent v-model="visible">
+      <agent ref="agentRef" v-model="visible">
         <template #menuActions>
           <el-button
             text
@@ -50,6 +50,8 @@ import { IconLayoutSidebarRight, IconAppWindowBottomRight } from "@tabler/icons-
 import agent from "@/components/agent/index.vue";
 
 const visible = defineModel<boolean>({ default: false });
+const agentRef = ref<InstanceType<typeof agent>>();
+defineExpose({ captureMentionInsertion: () => agentRef.value?.captureMentionInsertion() });
 const emit = defineEmits<{ resize: [width: number] }>();
 const docked = ref(false);
 const viewport = reactive({ width: window.innerWidth, height: window.innerHeight });

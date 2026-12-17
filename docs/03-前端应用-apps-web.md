@@ -76,11 +76,11 @@ graph TD
 
 | 文件 | 行数 | 主要方法 | 说明 |
 | --- | ---: | --- | --- |
-| `components/agent/index.vue` | 510 | `showConversation`、`openBackground`、`loadHistory`、`selectConversation`、`stopProject` | 后台入口可跳到待确认卡或打开等待中的原画布。其他页面已认领时显示等待回执，不提供重新执行入口。刷新遇到暂时断线时退避重试。 |
-| `components/agent/conversation.vue` | 1025 | `applyQueue`、`receiveEvent`、`submitMessage`、`sendQueuedMessage`、`stopMessage`、`sendCanvasResult` | 优先读原 NDJSON 流；重连时恢复会话及版本化文件变更，跨轮次或缺少记录时补一次完整文件树刷新。其他页面已认领时显示等待回执，不接管操作；回执可重传，操作不重跑。 |
+| `components/agent/index.vue` | 500 | `showConversation`、`openBackground`、`loadHistory`、`selectConversation`、`stopProject` | 手动关闭聊天窗口后，运行中的会话仍有恢复入口，可跳待确认卡或原画布。对话内「移至后台」不关闭窗口。 |
+| `components/agent/conversation.vue` | 1026 | `applyQueue`、`receiveEvent`、`submitMessage`、`sendQueuedMessage`、`stopMessage`、`sendCanvasResult` | 优先读原 NDJSON 流；重连时恢复会话及版本化文件变更，跨轮次或缺少记录时补一次完整文件树刷新。其他页面已认领时显示等待回执，不接管操作；回执可重传，操作不重跑。 |
 | `components/agent/replyStream.ts` | 197 | `createReplyStream(reply)`、`createConversationStream(messages)` | 归并 `text/thinking/tool/question/retry`；思考默认收起，保留手动展开状态。 |
-| `components/agent/conversation/messageInput.vue` | 742 | `submitDraft`、`fillPrompt`、`editMessage`、`restoreEditingDraft`、`cancelEdit` | 消息输入：XSender 富文本、`@` 提及、技能选择、附件（文件/粘贴/拖拽）、输入框高度拖拽、IME 处理。 |
-| `components/agent/conversation/messageList.vue` | 500 | `measureMessage`、`messageParts`、`showLatest` | 折叠思考、汇总相邻的普通成功工具记录；正文、错误和交互卡独立显示。后台入口按卡片 ID 定位，未找到时查询最新确认状态并提示。 |
+| `components/agent/conversation/messageInput.vue` | 909 | `submitDraft`、`fillPrompt`、`editMessage`、`restoreEditingDraft`、`cancelEdit`、`captureMentionInsertion` | 消息输入：XSender 富文本、`@` 提及、技能选择、附件（文件/粘贴/拖拽）、输入框高度拖拽。行首或空白后输入 `@`（也支持 `＠`）打开引用列表，中文输入法提交后按 DOM 光标检测。画布节点右键「引用」插入同款标签：有光标则原位插入，未聚焦则追加到末尾。 |
+| `components/agent/conversation/messageList.vue` | 697 | `measureMessage`、`messageParts`、`moveToBackground`、`showLatest` | 「移至后台」将本轮非交互执行过程收进胶囊；展开后整组共用浅色背景，无逐行分隔线。日志、思考和工具详情随消息列表纵向滚动；正文、错误和确认卡不收，展开项可按顺序吸顶、独立收起。 |
 | `components/agent/conversation/useVoiceInput.ts` | 247 | `useVoiceInput()` | AI 对话语音转文字。点麦克风开始，点麦克风或停止键结束；也支持长按输入框、松开结束。转写只回填草稿，需手动发送；Esc 取消。 |
 | `components/agent/menu.vue` | 394 | `selectConversation`、`selectSubAgent`、`editName`、`saveName`、`renameHistory` | 对话历史菜单：父/子会话、重命名、切换。 |
 | `components/agent/skillMenu.vue` | 213 | `closeMenu`、`selectSkill`、`handleKeydown` | 技能选择菜单：搜索、键盘导航、插入技能指令。 |
@@ -92,7 +92,7 @@ graph TD
 | `components/agent/attachmentList.vue` | 22 | — | 附件列表。 |
 | `components/agent/attachmentPreview.vue` | 220 | — | 附件预览（图片、文本、音频、视频）。 |
 | `components/agent/textAttachments.ts` | 19 | `createPastedTextFile`、`readTextAttachment` | 粘贴文本转附件、读取附件文本（工作区路径或 File）。 |
-| `components/agent/toolMessage.vue` | 171 | `formatToolData(value)` | 工具调用卡片：参数/结果格式化、错误态、浏览器截图。 |
+| `components/agent/toolMessage.vue` | 190 | `formatToolData(value)` | 工具调用卡片：参数/结果格式化、错误态和工具渲染组件。后台日志中的状态右对齐，工具渲染内容放在对应工具下方。 |
 | `components/agent/nodeToolsDialog.vue` | 214 | `fieldErrorMessage`、`updateToolNames`、`saveConfig` | 节点工具权限配置弹窗。 |
 | `components/agent/marketInstallApproval.vue` | 41 | `answer(approved)` | 市场安装审批卡片。 |
 | `components/agent/contextUsage.vue` | 83 | — | 上下文用量环。 |
