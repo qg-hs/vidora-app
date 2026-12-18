@@ -2,50 +2,91 @@
   "schemaVersion": 1,
   "projectId": "fixtureLastTrain",
   "episodeId": "E01",
+  "sceneId": "01",
   "scriptVersion": "v1",
-  "shot": {
-    "shotId": "S02",
-    "eventIds": ["A02"],
-    "dependsOn": ["A01"],
-    "timelineInMs": 4000,
-    "timelineOutMs": 8000,
-    "assetRefs": [
-      "R01@1",
-      "R02@1",
-      "L01Reverse@1",
-      "P01@1"
-    ],
-    "dialogueIds": [
-      "D02"
-    ],
-    "reviewOnlyFrames": []
-  },
-  "segment": {
-    "segmentId": "G02",
-    "shotIds": [
-      "S02"
-    ],
-    "model": {
-      "providerId": "fixtureProvider",
-      "modelId": "fixtureModel"
+  "storyboardVersion": "v1",
+  "board": { "boardId": "B01", "version": null, "rows": 2, "columns": 2, "state": "planned" },
+  "shots": [
+    {
+      "shotId": "S01",
+      "eventIds": ["A01"],
+      "dependsOn": [],
+      "timelineInMs": null,
+      "timelineOutMs": null,
+      "assetRefs": ["R01@1", "R02@1", "L01@1", "P01@1"],
+      "dialogueIds": ["D01"],
+      "reviewOnlyFrames": []
     },
-    "mode": "startEndRequired",
-    "requestedMs": 5000,
-    "orderedRefs": [
-      {
-        "frameId": "S02-F01",
-        "role": "start",
-        "fileRef": null
+    {
+      "shotId": "S02",
+      "eventIds": ["A02"],
+      "dependsOn": ["A01"],
+      "timelineInMs": null,
+      "timelineOutMs": null,
+      "assetRefs": ["R01@1", "R02@1", "L01@1", "P01@1"],
+      "dialogueIds": ["D02"],
+      "reviewOnlyFrames": [
+        { "frameId": "S02-F02", "cell": 3, "note": "仅供审阅：票已转向旅客，右手仍遮字，不接入视频。" }
+      ]
+    },
+    {
+      "shotId": "S03",
+      "eventIds": ["A03"],
+      "dependsOn": ["A01", "A02"],
+      "timelineInMs": null,
+      "timelineOutMs": null,
+      "assetRefs": ["R02@1", "L01@1", "P01@1"],
+      "dialogueIds": [],
+      "reviewOnlyFrames": []
+    }
+  ],
+  "segments": [
+    {
+      "segmentId": "G01",
+      "shotIds": ["S01"],
+      "model": null,
+      "mode": null,
+      "requestedMs": null,
+      "resolution": null,
+      "plannedEndpoints": [{ "frameId": "S01-F01", "cell": 1, "role": "start", "fileRef": null }],
+      "orderedRefs": [],
+      "actualExitDependency": null,
+      "state": "awaitingInputs"
+    },
+    {
+      "segmentId": "G02",
+      "shotIds": ["S02"],
+      "model": null,
+      "mode": null,
+      "requestedMs": null,
+      "resolution": null,
+      "plannedEndpoints": [{ "frameId": "S02-F01", "cell": 2, "role": "start", "fileRef": null }],
+      "orderedRefs": [],
+      "actualExitDependency": null,
+      "state": "awaitingInputs"
+    },
+    {
+      "segmentId": "G03",
+      "shotIds": ["S03"],
+      "model": null,
+      "mode": null,
+      "requestedMs": null,
+      "resolution": null,
+      "plannedEndpoints": [
+        { "frameId": "S03-F01", "cell": null, "role": "start", "fileRef": null, "note": "板外待补：等 S02 实际出点，起画仍遮字。" },
+        { "frameId": "S03-F02", "cell": 4, "role": "end", "fileRef": null, "note": "松手后露出 12 NOV，只作尾帧。" }
+      ],
+      "orderedRefs": [],
+      "actualExitDependency": {
+        "shotId": "S02",
+        "adoptedTakeId": null,
+        "exitMs": null,
+        "requiredState": "票已转向旅客，右手仍遮字。"
       },
-      {
-        "frameId": "S02-F02",
-        "role": "end",
-        "fileRef": null
-      }
-    ],
-    "specRevision": 1,
-    "state": "awaitingInputs"
-  },
+      "blockers": ["unverifiedPreviousExit"],
+      "state": "awaitingInputs"
+    }
+  ],
   "authorization": {
     "allowSubmit": false,
     "maxAttempts": 0,
@@ -53,6 +94,7 @@
   },
   "attempts": [],
   "blockers": [
+    "pendingModelAndSpecs",
     "missingAdoptedFrames",
     "unverifiedBinding",
     "noGenerationApproval"

@@ -1,50 +1,92 @@
 {
   "episodeId": "E01",
+  "sceneId": "01",
   "scriptVersion": "v1",
-  "cutVersion": "C01",
-  "fps": 24,
-  "targetMs": 12000,
+  "storyboardVersion": "v1",
+  "state": "paperPlan",
+  "note": "沿用原记录，只记纸面预案；null 表示待定，不代表实际时码。未剪辑、未导出。",
+  "sourceRecords": [
+    "../../generationPlan/examples/segmentPlan.json",
+    "../../shotReview/examples/continuityReview.md",
+    "../../shotRetake/examples/repair.md"
+  ],
+  "cutVersion": null,
+  "fps": null,
+  "targetMs": null,
   "storyCards": [
     {
       "eventId": "A01",
       "shotId": "S01",
       "text": "11 月 11 日 · 傍晚",
-      "timelineInMs": 0,
-      "timelineOutMs": 2000,
+      "plannedAnchor": "G01 开场叠加，G03 露字前让观众读清；无对白字幕的版本也保留。",
+      "timelineInMs": null,
+      "timelineOutMs": null,
       "requiredFor": ["A03"],
       "state": "planned"
     }
   ],
   "clips": [
     {
+      "segmentId": "G01",
       "shotId": "S01",
       "eventIds": ["A01"],
       "dialogueIds": ["D01"],
-      "takeId": "T01",
-      "sourceInMs": 250,
-      "sourceOutMs": 4250,
-      "timelineInMs": 0,
-      "timelineOutMs": 4000
+      "takeId": null,
+      "takeVersion": null,
+      "fileRef": null,
+      "sourceInMs": null,
+      "sourceOutMs": null,
+      "timelineInMs": null,
+      "timelineOutMs": null
     },
     {
+      "segmentId": "G02",
       "shotId": "S02",
       "eventIds": ["A02"],
       "dialogueIds": ["D02"],
-      "takeId": "T02",
-      "sourceInMs": 500,
-      "sourceOutMs": 4500,
-      "timelineInMs": 4000,
-      "timelineOutMs": 8000
+      "takeId": null,
+      "takeVersion": null,
+      "fileRef": null,
+      "sourceInMs": null,
+      "sourceOutMs": null,
+      "timelineInMs": null,
+      "timelineOutMs": null,
+      "plannedExit": "票已转向旅客，值班员右手仍遮字。"
     },
     {
+      "segmentId": "G03",
       "shotId": "S03",
       "eventIds": ["A03"],
       "dependsOn": ["A01", "A02"],
-      "takeId": "T03",
-      "sourceInMs": 750,
-      "sourceOutMs": 4750,
-      "timelineInMs": 8000,
-      "timelineOutMs": 12000
+      "takeId": null,
+      "takeVersion": null,
+      "fileRef": null,
+      "sourceInMs": null,
+      "sourceOutMs": null,
+      "timelineInMs": null,
+      "timelineOutMs": null,
+      "plannedAction": "接 S02 的持票状态，不重演转票；松手后才露出 12 NOV，留出可读时间。"
     }
-  ]
+  ],
+  "soundPlan": {
+    "dialogueSource": null,
+    "dialogue": [
+      { "dialogueId": "D01", "segmentId": "G01", "speaker": "旅客", "text": "我的票还在吗？", "plannedAnchor": "旅客抬眼问票。", "timelineInMs": null, "timelineOutMs": null },
+      { "dialogueId": "D02", "segmentId": "G02", "speaker": "值班员", "text": "你看日期。", "plannedAnchor": "值班员说完再转票。", "timelineInMs": null, "timelineOutMs": null }
+    ],
+    "rain": { "plannedAnchor": "雨声贯穿 G01–G03，跨切点连续。", "timelineInMs": null, "timelineOutMs": null },
+    "whistle": { "eventId": "A03", "segmentId": "G03", "plannedAnchor": "松手后露出 12 NOV，日期可读后才响汽笛。", "timelineInMs": null }
+  },
+  "retakeReplacement": {
+    "affectedSegments": ["G02", "G03"],
+    "approvedCandidate": null,
+    "approvedTimelineRange": null,
+    "actualReplacement": { "state": "notExecuted", "timelineRange": null, "note": "未执行" },
+    "rollback": {
+      "state": "pending",
+      "cutVersion": null,
+      "originalClipRefs": null,
+      "note": "回退引用待定；核实后保留原时间线、采用片入出点及对应字卡和声音位置。"
+    }
+  }
 }

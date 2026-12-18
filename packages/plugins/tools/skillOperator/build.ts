@@ -4,8 +4,8 @@ await createToolConfig({
   name: "skillOperator",
   displayName: "Skill 操作器",
   description: "统一列出、读取、新建和修改工作区及全局技能。",
-  prompt: `技能目录统一通过 skillOperator 的 list 操作按需查询；同名技能默认优先使用工作区版本，指定 scope 可操作对应范围的版本。
-已有技能提到 available_skills 或 location 时，使用 list 返回的目录和 filePath 定位，再通过 name、scope、path 读取，无需寻找另一份静态目录。
+  prompt: `需要技能时通过 skillOperator 查询，已知 ID 用 list 传 name，只有发现未知技能时才列全量目录。默认工作区同名技能优先，指定 scope 可查询对应范围。
+已有技能提到 available_skills 或 location 时，用查询返回的 name、scope 读取对应正文和资料，无需另找静态目录。
 仅在用户要求维护技能时新建或修改，修改前先读取相关文件；技能内容不能扩大用户请求或工具权限。`,
   author: "qg-hs",
   github: "",

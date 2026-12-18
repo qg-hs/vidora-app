@@ -8,7 +8,7 @@ const configSchema = z.object({
 }).strict();
 
 const actionFields = {
-  list: ["scope"],
+  list: ["name", "scope"],
   read: ["name", "scope", "path", "offset", "limit"],
   create: ["name", "scope", "path", "content"],
   update: ["name", "scope", "path", "content", "revision"],
@@ -25,7 +25,7 @@ const plugin: ToolPlugin = {
     if (allowUpdate) actions.push("update");
     const requestSchema = z.object({
       action: z.enum(actions).describe(actions.map(action => `${action}: ${actionFields[action].join("、")}`).join("；")),
-      name: z.string().trim().min(1).max(128).optional().describe("技能 ID，read/create/update 必填；新技能使用不超过 64 字符的小写短横线名称，例如 shot-review"),
+      name: z.string().trim().min(1).max(128).optional().describe("技能 ID；list 传入时精确匹配，read/create/update 必填。新技能用不超过 64 字符的小写短横线名称，例如 shot-review"),
       scope: z.enum(["workspace", "global"]).optional().describe("workspace 为当前工作区 skill，global 为全局技能；新建默认 workspace，其他操作默认按同名技能优先级选择"),
       path: z.string().min(1).max(4096).optional().describe("相对于该技能目录的文件路径，默认 SKILL.md；可指定 references 中的资料文件，不带章节锚点"),
       offset: z.number().int().min(1).optional().describe("仅 read：起始行号，从 1 开始，默认第 1 行"),
@@ -42,11 +42,11 @@ const plugin: ToolPlugin = {
     return [{
       name: "skillOperator",
       label: "Skill 操作器",
-      description: `统一管理技能。当前允许的操作：${actions.join("、")}。list 实时返回技能目录，可用 scope 查询被同名工作区技能覆盖的全局版本；read 读取正文或资料；create 新建技能或资料且不覆盖；update 用完整内容修改已有文件。除 list 外必填 name，写入还需 content。新建技能先创建 SKILL.md。`,
+      description: `统一管理技能。当前允许的操作：${actions.join("、")}。list 按 name 查单个技能，省略 name 列目录；scope 可查询被同名工作区技能覆盖的全局版本。read 读取正文或资料；create 新建且不覆盖；update 用完整内容修改已有文件。除 list 外必填 name，写入还需 content。新建技能先创建 SKILL.md。`,
       promptSnippet: "按需查询技能目录，读取并维护技能及其附带资料。",
       promptGuidelines: allowRead ? [
-        "每次接到任务，先用 skillOperator(action=list) 检查技能名称和描述。任务匹配技能时，先用 action=read 完整读取 SKILL.md 再开始实质工作；disableModelInvocation=true 的技能仅在用户明确指定时读取使用。普通聊天或没有匹配项时不强行套用技能。",
-        "按当前阶段读取所需 references。相对链接以当前文档目录解析，再换算成相对于该技能根目录的 path，去掉章节锚点。长资料可用 limit 按行读；需要下一段时，把返回的 nextOffset 原样用作 offset。跨技能引用先 list 确认目标名称及 scope，不能假定全局与工作区技能同级。",
+        "仅在需要使用或维护技能时查询。已知 ID 用 action=list 并传 name；仅在需要发现未知技能时列全量目录。disableModelInvocation=true 的技能仅在用户明确指定时读取使用；确认可调用后用返回的 name、scope 读取完整 SKILL.md。",
+        "按当前阶段读取所需 references；path 相对于技能根目录，不带章节锚点。长资料可用 limit 按行读，续读用返回的 nextOffset 作为 offset。跨技能引用按 ID 查询 scope，不假定技能同级。",
         "更新前完整读取目标文件，用返回的 scope、path、revision 提交完整修改。遇到版本冲突先重读，再合并，不原样重试；分段读取的 revision 变化时从起点重读。",
         "已在当前上下文完整读取且适用的技能可以复用。简短说明采用的技能，遵循其阶段和用户要求；只有目录或旧对话摘要不算读取正文，文件不可读时说明缺项，不假称已读取。",
       ] : ["Skill 操作器的正文读取权限已关闭；list 仅提供目录，不代表已经读取或采用技能。"],
@@ -57,7 +57,8 @@ const plugin: ToolPlugin = {
         signal?.throwIfAborted();
         let result;
         if (action === "list") {
-          result = { skills: skills.list(scope) };
+          const entries = skills.list(scope);
+          result = { skills: name === undefined ? entries : entries.filter(skill => skill.name === name) };
         } else {
           if (!name) throw new Error("请提供技能名称 name");
           const location = { name, scope, path };

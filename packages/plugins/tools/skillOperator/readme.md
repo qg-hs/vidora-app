@@ -6,7 +6,7 @@
 
 | action | 用途 | 参数 |
 | --- | --- | --- |
-| `list` | 实时列出技能名称、描述、来源及路径 | 可选 `scope` |
+| `list` | 按 ID 精确查询技能；省略 `name` 才列全量目录 | 可选 `name`、`scope` |
 | `read` | 读取技能正文或引用资料 | `name`，可选 `scope`、`path`、`offset`、`limit` |
 | `create` | 新建技能或资料文件，不覆盖已有文件 | `name`、`content`，可选 `scope`、`path` |
 | `update` | 校验读取版本后，用完整内容修改已有文件 | `name`、`content`、读取时返回的 `revision`，可选 `scope`、`path` |
