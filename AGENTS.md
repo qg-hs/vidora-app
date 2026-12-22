@@ -170,7 +170,7 @@ apps/server/
 - `conf` 只在 `src/utils/conf/index.ts` 初始化，通过 `src/utils.ts` 统一导出，接口使用 `u.conf`。不要在每个接口或每次请求中创建实例。
 - 配置统一存为数据目录下的 `settings.json`，保持 `configName: "settings"`、`configFileMode: 0o600`。开发环境使用仓库根目录 `vidoraData/`，该目录必须被 Git 忽略；生产桌面使用 Tauri `app_data_dir()` 下的 `vidoraData/`，不再使用安装目录或默认用户配置目录。
 - 启动入口通过 `initializeServer` 在路由加载前确定 `VIDORA_DATA_DIR`，读写必须使用同一目录。独立 server 从源码或 `build/server` 所在位置定位应用根目录；桌面开发脚本显式传入仓库根目录的 `vidoraData/`，不要依赖启动时的 `process.cwd()`。
-- 生产数据目录以 `apps/desktop/src-tauri/src/sidecar.rs` 的 `data_directory()` 为准：优先 `VIDORA_DATA_DIR`，否则使用 `app_data_dir()/vidoraData`。不要写入可被更新替换的程序资源或应用包内部。
+- 生产桌面在启动 sidecar 前解析数据目录：优先 `VIDORA_DATA_DIR`，否则使用用户已确认的路径。首次选择默认推荐用户主目录下的 `vidora`；`app_config_dir()/dataDirectory.json` 只记录路径，不读取或迁移旧数据。不要写入可被更新替换的程序资源或应用包内部。
 - 当前保存接口接收 `{ settings: { ... } }`，使用 `z.record(z.string(), z.json())` 校验设置对象；完整覆盖保存，读取时返回 `settings`，未保存时返回 `{}`。
 - 未经相关需求，不将完整覆盖改成部分合并。工具实例与文件占用状态是进程内单例，不支持多进程并发写入同一工作区。
 

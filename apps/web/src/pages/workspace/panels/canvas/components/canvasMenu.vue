@@ -37,6 +37,10 @@
         </el-popover>
       </div>
     </el-card>
+    <div v-if="draftNotice" class="canvasDraftNotice" role="status">
+      <span>{{ draftNotice.message }} 另存前暂停自动保存，请先另存再编辑。</span>
+      <el-button size="small" :loading="savingDraftCopy" @click="saveDraftCopy">另存草稿备份</el-button>
+    </div>
     <div class="menuExtension"><slot /></div>
   </panel>
   <panel v-if="providerBalances.length" class="balanceMenuPanel" position="top-right">
@@ -79,7 +83,8 @@ import { useVueFlow } from "../flowCompat";
 import { ElMessage, ElMessageBox, type DropdownInstance, type FilterNodeMethodFunction, type InputInstance, type LoadFunction, type TreeInstance } from "element-plus";
 import { IconVector, IconCheck, IconChevronDown, IconChevronUp, IconChevronRight, IconDots, IconFolder, IconFolderOpen, IconFolderPlus, IconPlus, IconSearch } from "@tabler/icons-vue";
 import { useWorkspaceStore } from "@/stores/workspace";
-import useWorkspaceFiles from "@/lib/workspaceFiles";
+import useWorkspaceFiles, { type TextSnapshot } from "@/lib/workspaceFiles";
+import { type CanvasDraft, clearCanvasDraft, readCanvasDraft, restoreCanvasDraft } from "../canvasDraft";
 import { getCanvasAssetDirectories, isCanvasFile } from "@/pages/workspace/canvasFile";
 import { findRemainingCanvas, normalizeCanvasNodes } from "../canvasFiles";
 import { providerBalances, refreshProviderBalance } from "@/lib/providerBilling";
@@ -89,6 +94,10 @@ const props = defineProps<{
   initialCanvasId?: string;
   activateCanvas?: (id: string, signal?: AbortSignal) => Promise<void>;
   flushSave: (action?: () => Promise<void>) => Promise<void>;
+}>();
+const emit = defineEmits<{
+  canvasLoaded: [directory: string, path: string, snapshot: Pick<TextSnapshot, "revision" | "encoding">, hasPendingDraft: boolean];
+  draftBackedUp: [directory: string, path: string];
 }>();
 const workspaceStore = useWorkspaceStore();
 const balanceFormat = computed(() => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 6 }));
@@ -119,6 +128,8 @@ const activeCanvasName = computed(() => canvases.value.find(canvas => canvas.id 
 const busy = ref(false);
 const initialized = ref(false);
 const loadError = ref("");
+const draftNotice = shallowRef<{ directory: string; path: string; draft: CanvasDraft; message: string }>();
+const savingDraftCopy = ref(false);
 const editingId = ref<string | null>(null);
 const newCanvasId = ref<string | null>(null);
 const nameInput = ref<InputInstance>();
@@ -284,6 +295,7 @@ watch(() => props.directory, async (directory, _previous, onCleanup) => {
   initialized.value = false;
   busy.value = true;
   loadError.value = "";
+  draftNotice.value = undefined;
   treeRequest++;
   if (props.initialCanvasId === undefined) { folders.value = []; loadedDirectories.value = []; }
   folderDraft.value = null;
@@ -378,17 +390,55 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
     checkCanvasDirectory(directory, signal);
     return;
   }
-  if (!nextCanvas.flow) {
-    const data = await useWorkspaceFiles(directory).readJson<Partial<NonNullable<Canvas["flow"]>> & { vidoraCanvas?: boolean } | null>(nextCanvas.id);
+  const files = useWorkspaceFiles(directory);
+  let snapshot: Awaited<ReturnType<typeof files.readTextSnapshot>> | undefined;
+  let notice: typeof draftNotice.value;
+  let restored = false;
+  await props.flushSave(async () => {
+    snapshot = await files.readTextSnapshot(canvasId, { signal });
     checkCanvasDirectory(directory, signal);
-    if (data?.vidoraCanvas !== true || !Array.isArray(data.nodes) || !Array.isArray(data.edges) || !data.viewport
-      || ![data.viewport.x, data.viewport.y, data.viewport.zoom].every(Number.isFinite) || data.viewport.zoom <= 0) throw new Error("画布文件格式无效");
-    // 旧画布可能保存了临时导出进度，重新打开时任务已不存在。
-    for (const node of data.nodes) if (node.type === "remote-videoNode" && node.data) delete node.data.exportProgress;
-    nextCanvas.flow = { nodes: normalizeCanvasNodes(data.nodes), edges: data.edges, viewport: data.viewport };
-  }
-  await props.flushSave();
+    let draft: CanvasDraft | undefined;
+    try { draft = readCanvasDraft(directory, canvasId); }
+    catch { ElMessage.warning("本地画布草稿无法读取，已保留原数据"); }
+    if (!draft) return;
+    const pending = draft;
+    const keep = (message: string) => { notice = { directory, path: canvasId, draft: pending, message }; };
+    if (draft.baseRevision !== snapshot.revision) {
+      keep("磁盘已有新版。旧草稿已保留，未覆盖当前画布。");
+      return;
+    }
+    let content: string | undefined;
+    try { content = restoreCanvasDraft(draft, snapshot); }
+    catch { keep("草稿格式无法验证，未恢复。可先另存草稿备份。"); return; }
+    if (content === undefined) {
+      keep("草稿涉及无法安全恢复的文本或生成节点，未覆盖画布。");
+      return;
+    }
+    checkCanvasDirectory(directory, signal);
+    try {
+      const revision = await files.writeTextSnapshot(canvasId, content, snapshot);
+      snapshot = { ...snapshot, text: content, revision };
+      restored = true;
+    } catch (error) {
+      // ACT: 即使打开时版本一致，恢复写入也必须在文件锁内重新校验，不能回退成无条件写入。
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
+        snapshot = await files.readTextSnapshot(canvasId, { signal });
+        keep("磁盘已有新版。旧草稿已保留，未覆盖当前画布。");
+      } else keep("草稿未能写回，已保留。可另存备份或重新打开画布再试。");
+      return;
+    }
+    try { clearCanvasDraft(directory, canvasId, draft); }
+    catch { ElMessage.warning("草稿已恢复，但本地备份未能清除"); }
+  });
   checkCanvasDirectory(directory, signal);
+  if (!snapshot) throw new Error("未能读取画布版本");
+  const loaded = snapshot;
+  const data = JSON.parse(loaded.text) as Partial<NonNullable<Canvas["flow"]>> & { vidoraCanvas?: boolean } | null;
+  if (data?.vidoraCanvas !== true || !Array.isArray(data.nodes) || !Array.isArray(data.edges) || !data.viewport
+    || ![data.viewport.x, data.viewport.y, data.viewport.zoom].every(Number.isFinite) || data.viewport.zoom <= 0) throw new Error("画布文件格式无效");
+  // 旧画布可能保存了临时导出进度，重新打开时任务已不存在。
+  for (const node of data.nodes) if (node.type === "remote-videoNode" && node.data) delete node.data.exportProgress;
+  nextCanvas.flow = { nodes: normalizeCanvasNodes(data.nodes), edges: data.edges, viewport: data.viewport };
   if (currentCanvas) currentCanvas.flow = toObject();
   // 应用画布数据时暂时清空文件名，避免初始化触发自动保存。
   activeCanvasId.value = "";
@@ -399,8 +449,33 @@ async function applyCanvas(canvasId: string, directory: string, signal?: AbortSi
   await nextTick();
   checkCanvasDirectory(directory);
   boundCanvas.value = nextCanvas;
+  emit("canvasLoaded", directory, nextCanvas.id, { revision: loaded.revision, encoding: loaded.encoding }, !!notice);
   activeCanvasId.value = nextCanvas.id;
+  draftNotice.value = notice;
+  if (restored) ElMessage.success("已恢复上次未保存的画布改动");
   signal?.throwIfAborted();
+}
+
+async function saveDraftCopy() {
+  const notice = draftNotice.value;
+  if (!notice || savingDraftCopy.value) return;
+  savingDraftCopy.value = true;
+  try {
+    checkCanvasDirectory(notice.directory);
+    const parent = notice.path.slice(0, notice.path.lastIndexOf("/") + 1);
+    const name = notice.path.slice(parent.length).replace(/\.json$/i, "");
+    const path = `${parent}${Array.from(name).slice(0, 40).join("")}-草稿-${Date.now()}.json`;
+    // 备份不注册为活动画布，避免重复节点 ID 或带出文本与生成任务上下文。
+    await useWorkspaceFiles(notice.directory).writeJson(path, { sourceCanvas: notice.path, ...notice.draft }, true);
+    try { clearCanvasDraft(notice.directory, notice.path, notice.draft); }
+    catch { ElMessage.warning("备份已另存，但浏览器中的草稿未能清除"); }
+    if (draftNotice.value === notice) {
+      draftNotice.value = undefined;
+      emit("draftBackedUp", notice.directory, activeCanvasId.value);
+    }
+    ElMessage.success(`草稿备份已另存：${path}`);
+  } catch (error) { ElMessage.error(errorMessage(error, "另存草稿备份失败")); }
+  finally { savingDraftCopy.value = false; }
 }
 
 async function switchCanvas(canvasId: string, signal?: AbortSignal) {
@@ -812,6 +887,21 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
 </script>
 
 <style lang="scss" scoped>
+.canvasDraftNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  max-width: min(420px, calc(100vw - 48px));
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--el-color-warning-light-5);
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-color-warning-light-9);
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+}
+
 .canvasMenuPanel.vue-flow__panel {
   left: 0;
   display: flex;

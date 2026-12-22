@@ -68,7 +68,8 @@
         :availableNodes="availableNodes"
         @create="createEmptyNode" />
       <canvasViewportHint v-if="active && !settingsVisible && project?.directory && canvasReady" :key="canvasId" />
-      <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave">
+      <canvasMenu ref="canvasMenuRef" v-model:canvasId="canvasId" :directory="project?.directory" :initialCanvasId="initialCanvasId" :activateCanvas="activateCanvas" :flushSave="flushCanvases ?? flushCanvasSave"
+        @canvasLoaded="setCanvasSaveBase" @draftBackedUp="resumeCanvasSave">
         <assetLibrary ref="assetLibraryRef" v-model="assetsVisible" :directory="project?.directory" />
       </canvasMenu>
       <canvasControls
@@ -146,6 +147,7 @@ import { loadNodeComponent } from "./loadNodeComponent";
 import { useCanvasHistory } from "./useCanvasHistory";
 import { copyNodeToClipboard, copyNodesToClipboard, nodeClipboardCommand, readClipboardNodes } from "./nodeClipboard";
 import { normalizeCanvasNodes, remapNodeReferences, serializeCanvasFile, serializeCanvasGraphPrefix } from "./canvasFiles";
+import { type CanvasDraft, clearCanvasDraft, createCanvasDraft, keepCanvasDraft } from "./canvasDraft";
 import { readClipboardFiles, readClipboardImage, readClipboardText, writeClipboardImage } from "@/lib/clipboard";
 import nodeMenu from "./components/nodeMenu.vue";
 import remoteNode from "./components/remoteNode.vue";
@@ -167,7 +169,7 @@ import { useNodeToolsContext } from "@vidora/nodes-scaffold/nodeTools";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { generalSettings, settingsStorage } from "@/stores/settings";
 import { getShortcutBindings, shortcutLabel, shortcutMatches, shortcutPressed } from "@/lib/canvasShortcuts";
-import useWorkspaceFiles from "@/lib/workspaceFiles";
+import useWorkspaceFiles, { type TextSnapshot } from "@/lib/workspaceFiles";
 import { createClipboardMediaFile, dropCanvasFiles, getCanvasFileType, getClipboardMediaFiles, importCanvasFiles, isCanvasFileDrag } from "./canvasDrop";
 import "@xyflow/vue/style.css";
 
@@ -734,6 +736,17 @@ let saveCancelled = false;
 let changedWhilePaused = false;
 let saveRevision = 0;
 let graphSnapshot: { directory: string; fileName: string; prefix: string } | undefined;
+let canvasSaveBase: { directory: string; fileName: string; snapshot: Pick<TextSnapshot, "revision" | "encoding">; requireRevision: boolean; draftPending: boolean; keptDraft?: CanvasDraft } | undefined;
+
+function setCanvasSaveBase(directory: string, fileName: string, snapshot: Pick<TextSnapshot, "revision" | "encoding">, draftPending: boolean) {
+  canvasSaveBase = { directory, fileName, snapshot, requireRevision: draftPending, draftPending };
+  canvasDirty.value = false;
+}
+
+function resumeCanvasSave(directory: string, fileName: string) {
+  const base = canvasSaveBase;
+  if (base && base.directory === directory && base.fileName === fileName) base.draftPending = false;
+}
 
 function captureCanvasSave(directory: string, fileName: string) {
   if (!graphSnapshot || graphSnapshot.directory !== directory || graphSnapshot.fileName !== fileName) {
@@ -745,6 +758,9 @@ function captureCanvasSave(directory: string, fileName: string) {
 }
 
 const saveCanvas = debounce((directory: string, fileName: string) => {
+  const base = canvasSaveBase;
+  // 初始化也可能触发保存监听。草稿未处理时禁止写盘；另存成功只解锁后续保存，不主动补写。
+  if (!base || base.draftPending || base.directory !== directory || base.fileName !== fileName) return;
   const revision = saveRevision;
   let content: string | undefined;
   let captureError: unknown;
@@ -753,30 +769,45 @@ const saveCanvas = debounce((directory: string, fileName: string) => {
   } catch (error) {
     captureError = error;
   }
-  // ACT: 同页保存按顺序完成，防止慢请求覆盖后续修改；不处理多个客户端的并发编辑。
+  // 冲突处理后继续使用条件写入，不能覆盖期间再次更新的磁盘版本。
   saving = saving.then(async () => {
     try {
       if (content === undefined) throw captureError;
-      await useWorkspaceFiles(directory).write(fileName, content);
+      const diskRevision = await useWorkspaceFiles(directory).writeTextSnapshot(fileName, content, base.requireRevision ? base.snapshot : undefined);
+      base.snapshot = { revision: diskRevision, encoding: base.requireRevision ? base.snapshot.encoding : "utf-8" };
       saveError = undefined;
       canvasSaveError.value = "";
-      if (revision === saveRevision) canvasDirty.value = false;
+      if (revision === saveRevision && canvasSaveBase === base) {
+        canvasDirty.value = false;
+        if (base.keptDraft) {
+          try { clearCanvasDraft(directory, fileName, base.keptDraft); }
+          catch { ElMessage.warning("画布已保存，但本地草稿未能清除"); }
+          base.keptDraft = undefined;
+        }
+      }
     } catch (err) {
       saveError = err;
       canvasSaveError.value = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data.message || err.message : err instanceof Error ? err.message : "画布保存失败";
-      ElMessage.error(
-        axios.isAxiosError<{ message?: string }>(err)
-          ? err.response?.data.message || "画布保存失败"
-          : err instanceof Error
-          ? err.message
-          : "画布保存失败"
-      );
+      let draftStatus = "";
+      if (content !== undefined) {
+        try {
+          const latest = canvasSaveBase === base && project.value?.directory === directory && canvasId.value === fileName
+            ? captureCanvasSave(directory, fileName)
+            : content;
+          const draft = createCanvasDraft(base.snapshot.revision, latest);
+          if (keepCanvasDraft(directory, fileName, draft, base.keptDraft)) {
+            base.keptDraft = draft;
+            draftStatus = "；改动已保留为本地草稿，可刷新后找回";
+          } else draftStatus = "；原草稿未覆盖，本次改动尚未写入草稿";
+        } catch { draftStatus = "；本地草稿未能保存，请保留当前页面"; }
+      }
+      ElMessage.error(canvasSaveError.value + draftStatus);
     }
   });
 }, 500);
 
 function scheduleCanvasSave() {
-  if (saveCancelled) return;
+  if (saveCancelled || canvasSaveBase?.draftPending) return;
   canvasDirty.value = true;
   saveRevision++;
   if (savePaused) {
@@ -903,6 +934,10 @@ watch(
     pointerPosition = undefined;
     resetCanvasKeys();
     // 同一实例只在重新装载画布时失效；重命名仅更新保存路径。
+    const base = canvasSaveBase;
+    if (base && directory === previousDirectory && fileName && previousFileName && base.directory === directory && base.fileName === previousFileName) {
+      base.fileName = fileName;
+    }
     if (directory !== previousDirectory || !fileName || !previousFileName) {
       canvasController.abort(new Error("画布已重新加载，本次画布调用已停止"));
       canvasController = new AbortController();

@@ -63,6 +63,7 @@ workspaces.get("/files/videoPoster", async c => {
 
 const writeQuerySchema = fileQuerySchema.extend({
   exclusive: z.enum(["true", "false"]).optional(),
+  returnRevision: z.enum(["true"]).optional(),
   expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   encoding: z.enum(["utf-8", "utf-8-bom", "utf-16le", "utf-16be"]).optional(),
 });
@@ -123,7 +124,7 @@ workspaces.put("/files/write", async c => {
       }
     }
     await u.workspaceFile.writeWorkspaceFile(path, bytes, parsed.data.exclusive === "true");
-    if (parsed.data.expectedRevision) revision = createHash("sha256").update(bytes).digest("hex");
+    if (parsed.data.expectedRevision || parsed.data.returnRevision) revision = createHash("sha256").update(bytes).digest("hex");
     return c.json(success(revision ? { revision } : undefined));
   } finally { release(); }
 });

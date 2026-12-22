@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[path = "dataDirectory.rs"]
+mod data_directory;
 mod sidecar;
 
 use base64::Engine as _;
@@ -7,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use std::time::Instant;
 use tauri::{Manager, RunEvent, State};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::process::CommandChild;
 
 #[derive(Clone, Serialize)]
@@ -154,6 +158,14 @@ fn open_desktop_logs(app: tauri::AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn open_data_directory(state: State<'_, data_directory::DataDirectory>, app: tauri::AppHandle) -> Result<(), String> {
+    if !state.0.is_dir() {
+        return Err("The data directory is unavailable.".into());
+    }
+    app.opener().open_path(state.0.to_string_lossy().into_owned(), None::<&str>).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn app_ready(app: tauri::AppHandle, timings: Option<FrontendStartupTimings>) {
     eprintln!("[vidora] app_ready");
     let shown = if let Some(main) = app.get_webview_window("main") {
@@ -193,6 +205,55 @@ fn startup_animation_enabled(app: &tauri::AppHandle) -> bool {
     settings.pointer("/settings/ui/startupAnimation").and_then(|value| value.as_bool()).unwrap_or(true)
 }
 
+fn start_desktop(app: &tauri::AppHandle) -> tauri::Result<()> {
+    if startup_animation_enabled(app) {
+        let splash = tauri::WebviewWindowBuilder::new(
+            app,
+            "splash",
+            tauri::WebviewUrl::App("splash.html".into()),
+        )
+        .title("Vidora")
+        .inner_size(520.0, 320.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .center()
+        .build()?;
+        let _ = splash.show();
+    }
+    sidecar::spawn(app.clone());
+    Ok(())
+}
+
+fn initialize_desktop(app: tauri::AppHandle) {
+    tauri::async_runtime::spawn_blocking(move || {
+        match data_directory::resolve(&app) {
+            Ok(Some(path)) => {
+                app.manage(data_directory::DataDirectory(path));
+                let desktop = app.clone();
+                if let Err(error) = app.run_on_main_thread(move || {
+                    if let Err(error) = start_desktop(&desktop) {
+                        eprintln!("[vidora] {error}");
+                        desktop.dialog().message(error.to_string()).title("Vidora").kind(MessageDialogKind::Error)
+                            .show(move |_| desktop.exit(1));
+                    }
+                }) {
+                    eprintln!("[vidora] {error}");
+                    app.exit(1);
+                }
+            }
+            Ok(None) => app.exit(0),
+            Err(error) => {
+                eprintln!("[vidora] {error}");
+                app.dialog().message(error).title("Vidora · 启动失败 / Startup failed")
+                    .kind(MessageDialogKind::Error).blocking_show();
+                app.exit(1);
+            }
+        }
+    });
+}
+
 fn main() {
     let startup_clock = sidecar::StartupClock(Instant::now());
     let builder = tauri::Builder::default()
@@ -206,25 +267,9 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .manage(DesktopState::default())
         .manage(startup_clock)
-        .invoke_handler(tauri::generate_handler![desktop_config, save_file, read_text_file, set_app_icon, open_devtools, app_ready, restart_app, quit_app, log_desktop_error, open_desktop_logs])
+        .invoke_handler(tauri::generate_handler![desktop_config, save_file, read_text_file, set_app_icon, open_devtools, app_ready, restart_app, quit_app, log_desktop_error, open_desktop_logs, open_data_directory])
         .setup(|app| {
-            if startup_animation_enabled(app.handle()) {
-                let splash = tauri::WebviewWindowBuilder::new(
-                    app,
-                    "splash",
-                    tauri::WebviewUrl::App("splash.html".into()),
-                )
-                .title("Vidora")
-                .inner_size(520.0, 320.0)
-                .decorations(false)
-                .transparent(true)
-                .shadow(false)
-                .resizable(false)
-                .center()
-                .build()?;
-                let _ = splash.show();
-            }
-            sidecar::spawn(app.handle().clone());
+            initialize_desktop(app.handle().clone());
             Ok(())
         });
 

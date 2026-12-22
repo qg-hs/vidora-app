@@ -151,10 +151,10 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     return data.data;
   }
 
-  async function writeTextSnapshot(path: string, text: string, snapshot: Pick<TextSnapshot, "revision" | "encoding">) {
+  async function writeTextSnapshot(path: string, text: string, snapshot?: Pick<TextSnapshot, "revision" | "encoding">) {
     const directory = getDirectory();
     const { data } = await client.put<{ data: { revision: string } }>("/write", text, {
-      params: { directory, path, expectedRevision: snapshot.revision, encoding: snapshot.encoding },
+      params: { directory, path, expectedRevision: snapshot?.revision, encoding: snapshot?.encoding, returnRevision: true },
       headers: { "Content-Type": "application/octet-stream" },
     });
     invalidateUrls(directory, path);

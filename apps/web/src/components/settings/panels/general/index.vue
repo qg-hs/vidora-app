@@ -1,6 +1,14 @@
 <template>
   <div class="general">
     <ui />
+    <section v-if="actualPlatform.isDesktop" class="settingSection" aria-labelledby="dataDirectoryTitle">
+      <div class="settingHeader">
+        <div class="settingInfo">
+          <h3 id="dataDirectoryTitle">应用数据目录</h3>
+        </div>
+        <el-button size="small" :loading="openingDataDirectory" @click="openDataDirectory">打开数据目录</el-button>
+      </div>
+    </section>
     <section class="settingSection" aria-labelledby="extensionAssociationsTitle">
       <div class="settingHeader">
         <div class="settingInfo">
@@ -128,10 +136,24 @@ import nodeMenuSettings from "./nodeMenuSettings.vue";
 import extensionAssociationsDialog from "./extensionAssociationsDialog.vue";
 
 const associationsVisible = ref(false);
+const openingDataDirectory = ref(false);
 const macNotifications = actualPlatform.isDesktop && actualPlatform.isMac;
 const notificationPermission = ref(macNotifications ? null : getNotificationPermission());
 const requestingPermission = ref(false);
 let permissionRead = 0;
+
+async function openDataDirectory() {
+  if (openingDataDirectory.value) return;
+  openingDataDirectory.value = true;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("open_data_directory");
+  } catch {
+    ElMessage.error("无法打开数据目录，请确认目录仍然可访问。");
+  } finally {
+    openingDataDirectory.value = false;
+  }
+}
 
 async function refreshNotificationPermission() {
   if (requestingPermission.value) return;

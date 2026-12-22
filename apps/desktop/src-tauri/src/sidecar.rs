@@ -9,7 +9,7 @@ use tauri_plugin_shell::ShellExt;
 use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
 
-use crate::{DesktopConfig, DesktopState};
+use crate::{data_directory::DataDirectory, DesktopConfig, DesktopState};
 
 pub struct StartupClock(pub Instant);
 
@@ -23,17 +23,7 @@ fn timestamp() -> String {
 }
 
 pub fn data_directory(app: &AppHandle) -> PathBuf {
-    if let Ok(value) = std::env::var("VIDORA_DATA_DIR") {
-        return PathBuf::from(value);
-    }
-    if cfg!(debug_assertions) {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../vidoraData")
-    } else {
-        app.path()
-            .app_data_dir()
-            .map(|path| path.join("vidoraData"))
-            .unwrap_or_else(|_| PathBuf::from("vidoraData"))
-    }
+    app.state::<DataDirectory>().0.clone()
 }
 
 pub fn log_path(app: &AppHandle) -> PathBuf {
