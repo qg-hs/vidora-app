@@ -43,6 +43,9 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: "../../build/web",
     emptyOutDir: true,
+    rolldownOptions: {
+      input: ["index.html", "dataDirectory.html"].map(file => fileURLToPath(new URL(`./${file}`, import.meta.url))),
+    },
   },
   plugins: [
     mfPluginAssets(),

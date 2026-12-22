@@ -12,6 +12,7 @@ use tauri::{Manager, RunEvent, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::process::CommandChild;
+use data_directory::{DataDirectory, DirectorySetup, DirectoryStartup, SetupAction, SetupResult, SetupView, SETUP_WINDOW};
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -175,6 +176,9 @@ fn app_ready(app: tauri::AppHandle, timings: Option<FrontendStartupTimings>) {
     } else {
         false
     };
+    if let Some(setup) = app.get_webview_window(SETUP_WINDOW) {
+        let _ = setup.close();
+    }
     if let Some(splash) = app.get_webview_window("splash") {
         let _ = splash.close();
         if let Some(timings) = timings.filter(|_| shown) {
@@ -226,36 +230,77 @@ fn start_desktop(app: &tauri::AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+fn startup_error(app: tauri::AppHandle, error: String) {
+    eprintln!("[vidora] {error}");
+    app.dialog().message(error).title("Vidora · 启动失败 / Startup failed")
+        .kind(MessageDialogKind::Error).show(move |_| app.exit(1));
+}
+
+fn start_with_directory(app: &tauri::AppHandle, path: std::path::PathBuf) -> Result<(), String> {
+    app.manage(DataDirectory(path));
+    let desktop = app.clone();
+    app.run_on_main_thread(move || {
+        // 主窗口或启动动画出现前保留窗口实例，避免关闭最后一个窗口导致应用退出。
+        if let Some(setup) = desktop.get_webview_window(SETUP_WINDOW) {
+            let _ = setup.hide();
+        }
+        if let Err(error) = start_desktop(&desktop) {
+            startup_error(desktop, error.to_string());
+        }
+    }).map_err(|error| error.to_string())
+}
+
 fn initialize_desktop(app: tauri::AppHandle) {
     tauri::async_runtime::spawn_blocking(move || {
-        match data_directory::resolve(&app) {
-            Ok(Some(path)) => {
-                app.manage(data_directory::DataDirectory(path));
+        let result = match data_directory::resolve(&app) {
+            Ok(DirectoryStartup::Ready(path)) => start_with_directory(&app, path),
+            Ok(DirectoryStartup::Choose(setup)) => {
+                app.manage(setup);
                 let desktop = app.clone();
-                if let Err(error) = app.run_on_main_thread(move || {
-                    if let Err(error) = start_desktop(&desktop) {
-                        eprintln!("[vidora] {error}");
-                        desktop.dialog().message(error.to_string()).title("Vidora").kind(MessageDialogKind::Error)
-                            .show(move |_| desktop.exit(1));
+                app.run_on_main_thread(move || {
+                    if let Err(error) = tauri::WebviewWindowBuilder::new(&desktop, SETUP_WINDOW, tauri::WebviewUrl::App("dataDirectory.html".into()))
+                        .title("Vidora")
+                        .inner_size(560.0, 390.0)
+                        .min_inner_size(350.0, 340.0)
+                        .maximizable(false)
+                        .center()
+                        .on_navigation(|url| url.path() == "/dataDirectory.html" && match (url.scheme(), url.host_str()) {
+                            ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost")) => true,
+                            ("http", Some("localhost")) => cfg!(debug_assertions),
+                            _ => false,
+                        })
+                        .build()
+                    {
+                        startup_error(desktop, error.to_string());
                     }
-                }) {
-                    eprintln!("[vidora] {error}");
-                    app.exit(1);
-                }
+                }).map_err(|error| error.to_string())
             }
-            Ok(None) => app.exit(0),
-            Err(error) => {
-                eprintln!("[vidora] {error}");
-                app.dialog().message(error).title("Vidora · 启动失败 / Startup failed")
-                    .kind(MessageDialogKind::Error).blocking_show();
-                app.exit(1);
-            }
+            Err(error) => Err(error),
+        };
+        if let Err(error) = result {
+            startup_error(app, error);
         }
     });
 }
 
+#[tauri::command]
+async fn data_directory_setup(window: tauri::WebviewWindow, action: SetupAction) -> Result<Option<SetupView>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let app = window.app_handle();
+        let setup = app.try_state::<DirectorySetup>().ok_or("Data directory setup is not active.")?;
+        match setup.perform(&window, action)? {
+            SetupResult::View(view) => Ok(Some(view)),
+            SetupResult::Start(path) => {
+                start_with_directory(app, path)?;
+                Ok(None)
+            }
+        }
+    }).await.map_err(|error| error.to_string())?
+}
+
 fn main() {
     let startup_clock = sidecar::StartupClock(Instant::now());
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![desktop_config, save_file, read_text_file, set_app_icon, open_devtools, app_ready, restart_app, quit_app, log_desktop_error, open_desktop_logs, open_data_directory, data_directory_setup];
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
@@ -267,7 +312,14 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .manage(DesktopState::default())
         .manage(startup_clock)
-        .invoke_handler(tauri::generate_handler![desktop_config, save_file, read_text_file, set_app_icon, open_devtools, app_ready, restart_app, quit_app, log_desktop_error, open_desktop_logs, open_data_directory])
+        .invoke_handler(move |invoke| {
+            let from_setup = invoke.message.webview_ref().label() == SETUP_WINDOW;
+            if from_setup != (invoke.message.command() == "data_directory_setup") {
+                invoke.resolver.reject("Command is not available in this window.");
+                return true;
+            }
+            commands(invoke)
+        })
         .setup(|app| {
             initialize_desktop(app.handle().clone());
             Ok(())
@@ -275,7 +327,7 @@ fn main() {
 
     #[cfg(not(debug_assertions))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-        if let Some(window) = app.get_webview_window("main") {
+        if let Some(window) = app.get_webview_window("main").or_else(|| app.get_webview_window(SETUP_WINDOW)) {
             let _ = window.show();
             let _ = window.set_focus();
         }
@@ -301,7 +353,7 @@ fn main() {
     app.run(|app_handle, event| {
         // ACT: 主窗口销毁后退出，避免前端未接管关闭事件时留下无窗口进程和 sidecar。
         if let RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } = &event {
-            if label == "main" {
+            if label == "main" || (label == SETUP_WINDOW && app_handle.try_state::<DataDirectory>().is_none()) {
                 app_handle.exit(0);
             }
         }

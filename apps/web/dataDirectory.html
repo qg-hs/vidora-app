@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vidora</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <main>
+      <header class="brand"><img src="/favicon.svg" width="32" height="32" alt="" />Vidora</header>
+      <h1 id="heading">选择数据目录</h1>
+      <p id="description">设置、插件和本地数据会保存在这里。</p>
+      <form id="directoryForm">
+        <div class="pathHeader">
+          <label id="pathLabel" for="directory">数据目录</label>
+          <button id="useDefault" class="textButton" type="button" hidden>恢复默认</button>
+        </div>
+        <div class="pathRow">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
+          </svg>
+          <input id="directory" type="text" readonly spellcheck="false" />
+          <button id="browse" class="browseButton" type="button" disabled>更改</button>
+        </div>
+        <p id="error" class="error" role="alert" hidden></p>
+        <footer>
+          <p id="hint">确认后，下次启动会沿用该目录。</p>
+          <button id="confirm" class="primaryButton" type="submit" disabled>确认并继续</button>
+        </footer>
+      </form>
+    </main>
+    <script type="module" src="/src/dataDirectory.ts"></script>
+  </body>
+</html>
