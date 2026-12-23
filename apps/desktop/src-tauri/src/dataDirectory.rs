@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::{ErrorKind, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, WebviewWindow};
@@ -19,6 +19,7 @@ pub struct DirectorySetup {
     config: PathBuf,
     home: PathBuf,
     problem: Option<String>,
+    appearance: Option<SetupAppearance>,
     selection: Mutex<Selection>,
 }
 
@@ -33,21 +34,28 @@ enum Selection {
 pub enum SetupAction {
     Read,
     Browse,
-    UseDefault,
     Confirm,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SetupAppearance {
+    theme: Option<String>,
+    primary_color: Option<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SetupView {
     path: String,
-    is_default: bool,
     problem: Option<String>,
+    appearance: Option<SetupAppearance>,
 }
 
 pub enum SetupResult {
     View(SetupView),
     Start(PathBuf),
+    Unchanged,
 }
 
 impl DirectorySetup {
@@ -55,52 +63,108 @@ impl DirectorySetup {
         &self,
         window: &WebviewWindow,
         action: SetupAction,
+        input: Option<&str>,
+        language: Option<&str>,
     ) -> Result<SetupResult, String> {
         let mut selection = self.selection.lock().map_err(|error| error.to_string())?;
         if matches!(*selection, Selection::Confirmed) {
             return Err("The data directory has already been confirmed.".into());
         }
         match action {
+            SetupAction::Read => {
+                let title = match language {
+                    Some("zh-CN") => "数据目录",
+                    Some("zh-TW") => "資料目錄",
+                    _ => "Data directory",
+                };
+                let _ = window.set_title(title);
+                let theme = match self
+                    .appearance
+                    .as_ref()
+                    .and_then(|appearance| appearance.theme.as_deref())
+                {
+                    Some("dark") => Some(tauri::Theme::Dark),
+                    Some("light") => Some(tauri::Theme::Light),
+                    _ => None,
+                };
+                if theme.is_some() {
+                    let _ = window.set_theme(theme);
+                }
+            }
             SetupAction::Browse => {
                 let initial = match &*selection {
                     Selection::Folder(path) => path,
                     _ => &self.home,
                 };
-                if let Some(folder) = window
+                let Some(folder) = window
                     .dialog()
                     .file()
                     .set_parent(window)
                     .set_directory(initial)
                     .blocking_pick_folder()
-                {
-                    *selection =
-                        Selection::Folder(folder.into_path().map_err(|error| error.to_string())?);
-                }
+                else {
+                    return Ok(SetupResult::Unchanged);
+                };
+                *selection =
+                    Selection::Folder(folder.into_path().map_err(|error| error.to_string())?);
             }
-            SetupAction::UseDefault => *selection = Selection::Default,
-            _ => {}
-        }
-        let (path, is_default) = match &*selection {
-            Selection::Folder(path) => (path.clone(), false),
-            _ => (self.home.join("vidora"), true),
-        };
-        if matches!(action, SetupAction::Confirm) {
-            // ACT: 前端不传路径。只有推荐目录或系统选择器返回的目录能在此确认。
-            validate(window.app_handle(), &path, is_default)?;
-            remember(&self.config, &path)?;
-            *selection = Selection::Confirmed;
-            return Ok(SetupResult::Start(path));
+            SetupAction::Confirm => {
+                let path = input_path(&self.home, input.unwrap_or_default())?;
+                // 保留原规则：只自动创建默认目录，手输的其他路径须已存在。
+                validate(window.app_handle(), &path, path == self.home.join("vidora"))?;
+                remember(&self.config, &path)?;
+                *selection = Selection::Confirmed;
+                return Ok(SetupResult::Start(path));
+            }
         }
         Ok(SetupResult::View(SetupView {
-            path: path.to_string_lossy().into_owned(),
-            is_default,
+            path: match &*selection {
+                Selection::Folder(path) => path.to_string_lossy().into_owned(),
+                _ if cfg!(windows) => "%USERPROFILE%\\vidora".into(),
+                _ => "~/vidora".into(),
+            },
             problem: if matches!(action, SetupAction::Read) {
                 self.problem.clone()
             } else {
                 None
             },
+            appearance: self.appearance.clone(),
         }))
     }
+}
+
+fn input_path(home: &Path, input: &str) -> Result<PathBuf, String> {
+    // Windows 的「复制为路径」会带外层引号；不裁掉未加引号的目录名自身包含的空格。
+    let input = input
+        .trim()
+        .strip_prefix('"')
+        .and_then(|path| path.strip_suffix('"'))
+        .unwrap_or(input);
+    if input.trim().is_empty() || input.contains('\0') {
+        return Err("Enter a data directory.".into());
+    }
+    if !cfg!(windows) {
+        if let Some(relative) = input.strip_prefix("~/") {
+            return Ok(home.join(relative.trim_start_matches('/')));
+        }
+    }
+    #[cfg(windows)]
+    {
+        let prefix = "%USERPROFILE%";
+        if let Some(relative) = input.get(prefix.len()..).filter(|relative| {
+            input[..prefix.len()].eq_ignore_ascii_case(prefix) && relative.starts_with(['\\', '/'])
+        }) {
+            let relative = relative.trim_start_matches(['\\', '/']);
+            if Path::new(relative)
+                .components()
+                .any(|part| matches!(part, std::path::Component::Prefix(_)))
+            {
+                return Err("Invalid user-profile path.".into());
+            }
+            return Ok(home.join(relative));
+        }
+    }
+    Ok(PathBuf::from(input))
 }
 
 fn create_directory(path: &Path) -> std::io::Result<()> {
@@ -190,6 +254,19 @@ fn read_saved(config: &Path) -> Result<Option<PathBuf>, String> {
     }
 }
 
+fn read_appearance(directory: &Path) -> Option<SetupAppearance> {
+    if !directory.is_absolute() {
+        return None;
+    }
+    let path = directory.join("settings.json");
+    if !fs::symlink_metadata(&path).ok()?.is_file() {
+        return None;
+    }
+    let file = fs::File::open(path).ok()?;
+    let settings: serde_json::Value = serde_json::from_reader(file.take(1024 * 1024)).ok()?;
+    serde_json::from_value(settings.pointer("/settings/ui")?.clone()).ok()
+}
+
 // ACT: 只读新路径记录；目录有效时直达主应用，不启动选择窗口。
 pub fn resolve(app: &AppHandle) -> Result<DirectoryStartup, String> {
     if let Some(override_path) = std::env::var_os("VIDORA_DATA_DIR") {
@@ -208,19 +285,23 @@ pub fn resolve(app: &AppHandle) -> Result<DirectoryStartup, String> {
         .app_config_dir()
         .map_err(|error| error.to_string())?
         .join("dataDirectory.json");
-    let problem = match read_saved(&config) {
+    let (problem, appearance) = match read_saved(&config) {
         Ok(Some(path)) => match validate(app, &path, false) {
             Ok(()) => return Ok(DirectoryStartup::Ready(path)),
-            Err(error) => Some(format!("{}\n{error}", path.display())),
+            Err(error) => (
+                Some(format!("{}\n{error}", path.display())),
+                read_appearance(&path),
+            ),
         },
-        Ok(None) => None,
-        Err(error) => Some(error),
+        Ok(None) => (None, None),
+        Err(error) => (Some(error), None),
     };
     let home = app.path().home_dir().map_err(|error| error.to_string())?;
     Ok(DirectoryStartup::Choose(DirectorySetup {
         config,
         home,
         problem,
+        appearance,
         selection: Mutex::new(Selection::Default),
     }))
 }

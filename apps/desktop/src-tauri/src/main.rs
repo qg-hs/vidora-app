@@ -260,8 +260,8 @@ fn initialize_desktop(app: tauri::AppHandle) {
                 app.run_on_main_thread(move || {
                     if let Err(error) = tauri::WebviewWindowBuilder::new(&desktop, SETUP_WINDOW, tauri::WebviewUrl::App("dataDirectory.html".into()))
                         .title("Vidora")
-                        .inner_size(560.0, 390.0)
-                        .min_inner_size(350.0, 340.0)
+                        .inner_size(520.0, 154.0)
+                        .min_inner_size(370.0, 154.0)
                         .maximizable(false)
                         .center()
                         .on_navigation(|url| url.path() == "/dataDirectory.html" && match (url.scheme(), url.host_str()) {
@@ -284,12 +284,13 @@ fn initialize_desktop(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
-async fn data_directory_setup(window: tauri::WebviewWindow, action: SetupAction) -> Result<Option<SetupView>, String> {
+async fn data_directory_setup(window: tauri::WebviewWindow, action: SetupAction, path: Option<String>, language: Option<String>) -> Result<Option<SetupView>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let app = window.app_handle();
         let setup = app.try_state::<DirectorySetup>().ok_or("Data directory setup is not active.")?;
-        match setup.perform(&window, action)? {
+        match setup.perform(&window, action, path.as_deref(), language.as_deref())? {
             SetupResult::View(view) => Ok(Some(view)),
+            SetupResult::Unchanged => Ok(None),
             SetupResult::Start(path) => {
                 start_with_directory(app, path)?;
                 Ok(None)

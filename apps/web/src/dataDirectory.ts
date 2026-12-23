@@ -1,72 +1,104 @@
 import { invoke } from "@tauri-apps/api/core";
+import "element-plus/theme-chalk/base.css";
+import "element-plus/theme-chalk/dark/css-vars.css";
 import "./dataDirectory.css";
 
 const messages = {
-  zhCn: {
-    heading: "选择数据目录", description: "设置、插件和本地数据会保存在这里。", pathLabel: "数据目录", useDefault: "恢复默认",
-    browse: "更改", hint: "确认后，下次启动会沿用该目录。", confirm: "确认并继续", starting: "正在启动…",
-    unavailable: "原数据目录不可用，请确认新位置。", failed: "无法使用该目录，请检查权限或另选一个文件夹。",
-  },
-  zhTw: {
-    heading: "選擇資料目錄", description: "設定、外掛和本機資料會儲存在這裡。", pathLabel: "資料目錄", useDefault: "還原預設",
-    browse: "更改", hint: "確認後，下次啟動會沿用此目錄。", confirm: "確認並繼續", starting: "正在啟動…",
-    unavailable: "原資料目錄無法使用，請確認新位置。", failed: "無法使用這個目錄，請檢查權限或選擇其他資料夾。",
-  },
-  en: {
-    heading: "Choose a data directory", description: "Vidora will store settings, plugins, and local data here.", pathLabel: "Data directory", useDefault: "Use default",
-    browse: "Change", hint: "Vidora will use this location next time.", confirm: "Confirm and continue", starting: "Starting Vidora…",
-    unavailable: "The previous location is unavailable. Confirm a new one.", failed: "This directory cannot be used. Check its permissions or choose another folder.",
-  },
+  zhCn: { title: "数据目录", description: "设置和本地数据会保存在这里。", browse: "浏览", confirm: "继续",
+    unavailable: "已保存的数据目录无法使用。", failed: "无法使用此目录。" },
+  zhTw: { title: "資料目錄", description: "設定和本機資料會儲存在這裡。", browse: "瀏覽", confirm: "繼續",
+    unavailable: "已儲存的資料目錄無法使用。", failed: "無法使用此目錄。" },
+  en: { title: "Data directory", description: "Settings and local data will be stored here.", browse: "Browse", confirm: "Continue",
+    unavailable: "The saved data directory is unavailable.", failed: "This directory cannot be used." },
 };
-// 首启不读取工作区设置，也不加载主应用和完整语言字典。
+// 首启不加载主应用；使用系统语言和 Element Plus 的同一套主题变量。
 const language = navigator.languages.find(value => /^(zh|en)(-|$)/i.test(value))?.toLowerCase() ?? "en";
-const copy = language.startsWith("zh") ? (/-hant|-tw|-hk|-mo/.test(language) ? messages.zhTw : messages.zhCn) : messages.en;
-document.documentElement.lang = copy === messages.zhTw ? "zh-TW" : copy === messages.zhCn ? "zh-CN" : "en";
-for (const key of ["heading", "description", "pathLabel", "useDefault", "browse", "hint", "confirm"] as const) {
-  document.getElementById(key)!.textContent = copy[key];
-}
+const locale = language.startsWith("zh") ? (/-hant|-tw|-hk|-mo/.test(language) ? "zhTw" : "zhCn") : "en";
+const copy = messages[locale];
+const root = document.documentElement;
+root.lang = locale === "zhTw" ? "zh-TW" : locale === "zhCn" ? "zh-CN" : "en";
+document.title = copy.title;
+for (const key of ["description", "browse", "confirm"] as const) document.getElementById(key)!.textContent = copy[key];
 
 const form = document.querySelector<HTMLFormElement>("#directoryForm")!;
 const directory = document.querySelector<HTMLInputElement>("#directory")!;
 const browse = document.querySelector<HTMLButtonElement>("#browse")!;
-const useDefault = document.querySelector<HTMLButtonElement>("#useDefault")!;
 const confirm = document.querySelector<HTMLButtonElement>("#confirm")!;
 const error = document.getElementById("error")!;
+directory.setAttribute("aria-label", copy.title);
+
+type SetupAppearance = { theme?: string; primaryColor?: string };
+type SetupView = { path: string; problem?: string; appearance?: SetupAppearance };
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+let appearance: SetupAppearance | undefined;
 let busy = false;
 let ready = false;
 
-async function selectDirectory(action: "read" | "browse" | "useDefault" | "confirm") {
-  if (busy) return;
+function applyAppearance() {
+  const theme = appearance?.theme;
+  const dark = theme === "dark" || (theme !== "light" && systemDark.matches);
+  root.classList.toggle("dark", dark);
+  root.style.colorScheme = dark ? "dark" : "light";
+  const savedPrimary = appearance?.primaryColor;
+  if (typeof savedPrimary === "string" && /^#[\da-f]{6}$/i.test(savedPrimary)) {
+    root.style.setProperty("--el-color-primary", savedPrimary);
+  } else {
+    root.style.removeProperty("--el-color-primary");
+  }
+  // 保留背景色原值，按实际生效的主色选择对比度更高的文字色。
+  const primary = getComputedStyle(root).getPropertyValue("--el-color-primary").trim();
+  if (!/^#[\da-f]{6}$/i.test(primary)) return;
+  const luminance = [1, 3, 5].map(offset => parseInt(primary.slice(offset, offset + 2), 16) / 255)
+    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  root.style.setProperty("--primaryInk", luminance[0]! * 0.2126 + luminance[1]! * 0.7152 + luminance[2]! * 0.0722 > 0.179 ? "#000" : "#fff");
+}
+systemDark.addEventListener("change", applyAppearance);
+applyAppearance();
+
+function setError(message: string, invalid = false) {
+  error.textContent = message;
+  error.hidden = !message;
+  if (invalid) directory.setAttribute("aria-invalid", "true");
+  else directory.removeAttribute("aria-invalid");
+}
+
+async function selectDirectory(action: "read" | "browse" | "confirm") {
+  if (busy || (action !== "read" && !ready)) return;
   busy = true;
-  error.hidden = true;
-  browse.disabled = useDefault.disabled = confirm.disabled = true;
-  if (action === "confirm") confirm.textContent = copy.starting;
+  directory.disabled = browse.disabled = confirm.disabled = true;
+  form.setAttribute("aria-busy", "true");
+  let starting = false;
   try {
-    const result = await invoke<{ path: string; isDefault: boolean; problem?: string } | null>("data_directory_setup", { action });
-    if (!result) return; // 确认成功后，桌面端接管窗口和启动流程。
-    directory.value = directory.title = result.path;
-    useDefault.hidden = result.isDefault;
-    if (result.problem) {
-      error.textContent = `${copy.unavailable} ${result.problem}`;
-      error.hidden = false;
+    const result = await invoke<SetupView | null>("data_directory_setup", {
+      action,
+      path: action === "confirm" ? directory.value : undefined,
+      language: action === "read" ? root.lang : undefined,
+    });
+    if (action === "confirm") {
+      starting = true; // 保持禁用，直到桌面端交接给主窗口。
+    } else if (result) {
+      directory.value = result.path;
+      ready = true;
+      appearance = result.appearance;
+      applyAppearance();
+      setError(result.problem ? `${copy.unavailable} ${result.problem}` : "");
     }
-    ready = true;
   } catch (cause) {
-    error.textContent = `${copy.failed} ${String(cause)}`;
-    error.hidden = false;
+    setError(`${copy.failed} ${String(cause)}`, action === "confirm");
   } finally {
-    if (action !== "confirm" || !error.hidden) {
+    if (!starting) {
       busy = false;
-      browse.disabled = useDefault.disabled = confirm.disabled = !ready;
-      confirm.textContent = copy.confirm;
+      directory.disabled = browse.disabled = confirm.disabled = !ready;
+      form.removeAttribute("aria-busy");
+      if (ready) directory.focus({ preventScroll: true });
     }
   }
 }
 
+directory.addEventListener("input", () => setError(""));
 browse.addEventListener("click", () => void selectDirectory("browse"));
-useDefault.addEventListener("click", () => void selectDirectory("useDefault"));
 form.addEventListener("submit", event => {
   event.preventDefault();
-  if (ready) void selectDirectory("confirm");
+  void selectDirectory("confirm");
 });
 void selectDirectory("read");

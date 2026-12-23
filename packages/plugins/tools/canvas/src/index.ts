@@ -37,7 +37,7 @@ const plugin: ToolPlugin = {
     if (media) tools.push({
       name: "listMediaModels",
       label: "查询媒体模型",
-      description: "只读查询本机已安装的图片、视频或音频模型，不需要画布或节点。按 type 分页，默认 7 个；普通视频目录不含仅限重拍的模型。同时传 providerId 和 modelId 可精确读取规格。按返回的 nextOffset 继续；无候选时暂停选型，不创建测试节点。",
+      description: "只读查询本机已安装的图片、视频或音频模型，不需要画布或节点。按 type 分页，默认 7 个；普通视频目录不含仅限重拍的模型。同时传 providerId 和 modelId 可精确读取规格。视频画幅只用返回的 videoRatios，缺失就标待定，不用默认值。按返回的 nextOffset 继续；无候选时暂停选型，不创建测试节点。",
       parameters: z.toJSONSchema(modelQuery, { io: "input", target: "draft-07" }),
       async execute(_id, params, signal) {
         const { type, providerId, modelId, offset, limit } = modelQuery.parse(params);
@@ -53,6 +53,7 @@ const plugin: ToolPlugin = {
           ...(exact ? {
             durationResolutionMap: model.durationResolutionMap?.map(({ duration, resolution }) => ({ duration, resolution })),
             imageSizes: model.imageSizes, imageRatios: model.imageRatios, retake: model.retake,
+            videoRatios: model.videoRatios?.length ? model.videoRatios : undefined,
           } : {}),
         }));
         const hasMore = offset + page.length < models.length;

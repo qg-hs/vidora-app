@@ -8,26 +8,17 @@
   </head>
   <body>
     <main>
-      <header class="brand"><img src="/favicon.svg" width="32" height="32" alt="" />Vidora</header>
-      <h1 id="heading">选择数据目录</h1>
-      <p id="description">设置、插件和本地数据会保存在这里。</p>
+      <div class="description">
+        <img src="/favicon.svg" width="24" height="24" alt="Vidora" />
+        <p id="description">设置和本地数据会保存在这里。</p>
+      </div>
       <form id="directoryForm">
-        <div class="pathHeader">
-          <label id="pathLabel" for="directory">数据目录</label>
-          <button id="useDefault" class="textButton" type="button" hidden>恢复默认</button>
-        </div>
         <div class="pathRow">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
-          </svg>
-          <input id="directory" type="text" readonly spellcheck="false" />
-          <button id="browse" class="browseButton" type="button" disabled>更改</button>
+          <input id="directory" type="text" dir="ltr" aria-label="数据目录" aria-describedby="error" spellcheck="false" autocomplete="off" autocapitalize="off" disabled />
+          <button id="browse" class="browseButton" type="button" disabled>浏览</button>
+          <button id="confirm" class="primaryButton" type="submit" disabled>继续</button>
         </div>
         <p id="error" class="error" role="alert" hidden></p>
-        <footer>
-          <p id="hint">确认后，下次启动会沿用该目录。</p>
-          <button id="confirm" class="primaryButton" type="submit" disabled>确认并继续</button>
-        </footer>
       </form>
     </main>
     <script type="module" src="/src/dataDirectory.ts"></script>

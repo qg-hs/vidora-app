@@ -67,6 +67,10 @@ export async function listMediaModels(): Promise<MediaModel[]> {
         imageSizes: imageOptions(model.imageSizes, /^[^\u0000-\u001f\u007f]+$/),
         imageRatios: imageOptions(model.imageRatios, /^[1-9]\d{0,3}:[1-9]\d{0,3}$/),
       } : {}),
+      ...(model.type === "video" ? {
+        // 供应商沿用 imageRatios 声明视频画幅，允许显式声明 adaptive。
+        videoRatios: imageOptions(model.imageRatios, /^(?:adaptive|[1-9]\d{0,3}:[1-9]\d{0,3})$/),
+      } : {}),
     } as MediaModel];
   }));
 }
