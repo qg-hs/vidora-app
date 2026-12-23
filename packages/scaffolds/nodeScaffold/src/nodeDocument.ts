@@ -13,6 +13,9 @@ export function useNodePersistence() {
   return inject<(() => NodePersistenceContext | undefined) | undefined>("nodePersistence", undefined);
 }
 
+/** 通过 nodeSaveFile 注入宿主保存能力；用户取消时返回 false。 */
+export type NodeSaveFile = (file: File) => Promise<boolean>;
+
 /**
  * 节点作为独立项目全屏打开（如白模预演），不在画布里；画布中为 undefined。
  * 支持此模式的节点须在 defineOptions 中声明 `nodeProject: true`，挂载后自行打开编辑界面，结束或失败时调用 close。

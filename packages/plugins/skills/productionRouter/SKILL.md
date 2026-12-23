@@ -30,4 +30,5 @@ metadata:
 
 - 有 `skillOperator` 时，已知接手 Skill 的 ID 就用 `action: "list"` 并传该 ID 的 `name`，确认 `scope` 与限制后再 `read`；只有要发现未知 Skill 才列全量目录。附属文件 `path` 相对技能根目录，不带锚点，分页用 `nextOffset`。否则用宿主目录和读取入口，不猜路径。
 - 跨专项或续做时按[交接约定](references/skillRoutes.md#交接)回到原流程。沿用范围、版本、节点粒度、权限和停止点。单项文字在对话交接；连续制作的完整剧本先落内容画布再确认，资产与内容按交接约定分放。
+  默认短剧接续或核对视频提示词时，接手 ID 已知为 `cinematic-direction`，不适用未知 Skill 的目录发现。需要查交接约定时直接 `read` 路由表，不在读表前或同批列全量目录。查专项时只用 `{ action: "list", name: "cinematic-direction" }`，按返回的 `name/scope` 读取；空命中则标缺，不扫目录找替代项。
 - 技能缺失、禁用、限显式调用或不可读时不绕过。说明缺口，用主流程已有规则核对；必要依据不足就暂停，不跳过核验或暗换主流程。

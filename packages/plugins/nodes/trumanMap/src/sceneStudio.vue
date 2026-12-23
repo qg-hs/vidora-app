@@ -333,7 +333,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCheckbox, ElIcon, ElPopover, ElProgress, ElSlider, ElSwitch } from "element-plus";
 import { IconTableExport, IconCut, IconX, IconSparkles, IconPackage, IconArrowUp, IconArrowBackUp, IconArrowForwardUp, IconPlayerPause, IconCopy, IconTrash, IconLoader2, IconFocusCentered, IconChevronUp, IconChevronDown, IconChevronLeft, IconChevronRight, IconRotate, IconTiltShift, IconArrowsDiagonal, IconArrowBarDown, IconFeather, IconEye, IconEyeOff } from "@tabler/icons-vue";
 import { IconMountain, IconRipple, IconSun, IconDiamond, IconSnowflake, IconBrush, IconCloud, IconCloudRain, IconMist, IconWind, IconWorld, IconClock, IconBolt, IconRainbow, IconMeteor } from "@tabler/icons-vue";
@@ -352,6 +352,7 @@ import { summarizeScene, type StudioEventFile, type StudioEventInput, type Studi
 import { createOccupancy, faceRotation, measureAssetFootprint, rectFor, rectsOverlap, replaceObjectsAsset } from "./setDressing";
 import { buildSetTemplate, findSetTemplateSpot, getWorldHalf, matchSetTemplate, setTemplates, type SetTemplate } from "./setTemplates";
 import { createBrowserAsr, isBrowserAsrSupported, type BrowserAsrState, type NodeAiModel } from "@vidora/nodes-scaffold/runtime";
+import type { NodeSaveFile } from "@vidora/nodes-scaffold/nodeDocument";
 import { answerAgentQuestion, type AgentSteering, type CreationImage, type CreationProgress, type ThinkingLevel } from "./singleAgent";
 import agentModelPicker from "./agentConversation/agentModelPicker.vue";
 import agentPromptMenu, { type PromptMenuItem } from "./agentConversation/agentPromptMenu.vue";
@@ -1119,13 +1120,24 @@ function fail(error: unknown) { for (const sink of failureSinks) sink(error); if
 const failureSinks = new Set<(error: unknown) => void>();
 // 外部总Agent导出镜头表、剪辑表时，文件交给节点存进工作区，不弹浏览器下载。
 let fileSink: ((file: File) => void) | undefined;
-function deliverFile(file: File) {
-  if (fileSink) { fileSink(file); return; }
+const saveExportFile = inject<NodeSaveFile>("nodeSaveFile");
+async function deliverFile(file: File, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (fileSink) { fileSink(file); return true; }
+  if (saveExportFile) {
+    // 桌面端交给系统保存对话框后，由用户在对话框里取消。
+    exportProgress.value = undefined;
+    busy.value = "正在保存导出文件";
+    return saveExportFile(file);
+  }
+  // 兼容未提供保存能力的旧宿主和独立预览。
   const link = window.document.createElement("a");
-  link.href = URL.createObjectURL(file);
+  const url = URL.createObjectURL(file);
+  link.href = url;
   link.download = file.name;
   window.document.body.append(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return true;
 }
 function clearSceneAnchor() { sceneAnchor.value = null; viewport?.setSceneAnchor(null); }
 function rememberPerformanceContext(objectId = subjectId.value, trackId = selectedTrackId.value, clipId = selectedPerformanceClipId.value) {
@@ -2153,10 +2165,12 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
           };
         }).filter(shot => shot.frame || shot.views || shot.clip),
       }, signal, () => advanceExport("在画布上建节点", 0.5));
-      for (const file of [shotList, edl]) if (file) deliverFile(file);
-      const downloaded = [shotList && "镜头表", edl && "剪辑表"].filter(Boolean).join("、");
-      notice.value = `已在画布上建了 ${nodes} 个节点${downloaded ? `，${downloaded}已${fileSink ? "存进工作区" : "下载"}` : ""}${issues}`;
-      return { nodes, fileCount: [shotList, edl].filter(Boolean).length };
+      const downloaded: string[] = [];
+      for (const [file, label] of [[shotList, "镜头表"], [edl, "剪辑表"]] as const) {
+        if (file && await deliverFile(file, signal)) downloaded.push(label);
+      }
+      notice.value = `已在画布上建了 ${nodes} 个节点${downloaded.length ? `，${downloaded.join("、")}已${fileSink ? "存进工作区" : "下载"}` : ""}${issues}`;
+      return { nodes, fileCount: downloaded.length };
     }
     // 打包：整场的放最外层，每镜一个文件夹（第01镜/分镜图.jpg、四视图.jpg、白模视频.mp4）。
     const pad = (value: number) => String(value).padStart(segments.length >= 100 ? 3 : 2, "0");
@@ -2187,9 +2201,16 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
       return { fileCount: entries.length };
     }
     // 外部总Agent：每个文件单独存进工作区；只有一个文件直接下载；多个打成ZIP。
-    if (fileSink) for (const entry of entries) deliverFile(entry.file);
-    else if (entries.length === 1) deliverFile(entries[0]!.file);
-    else { advanceExport("打包", 0); deliverFile(new File([await createZip(entries, date, () => advanceExport("打包", 0.5))], `分镜包${sceneName}-${stamp}.zip`, { type: "application/zip" })); }
+    if (fileSink) {
+      for (const entry of entries) await deliverFile(entry.file, signal);
+    } else {
+      let file = entries[0]!.file;
+      if (entries.length > 1) {
+        advanceExport("打包", 0);
+        file = new File([await createZip(entries, date, () => advanceExport("打包", 0.5))], `分镜包${sceneName}-${stamp}.zip`, { type: "application/zip" });
+      }
+      if (!(await deliverFile(file, signal))) { notice.value = "已取消导出"; return; }
+    }
     notice.value = `已导出${entries.length === 1 ? ` ${entries[0]!.file.name}` : ` ${segments.length} 个镜头 · ${entries.length} 个文件${fileSink ? "" : "（ZIP）"}`} · ${megabytes} MB${edlNote}${issues}`;
     return { fileCount: entries.length };
   } catch (error) { if (!disposed) fail(error); return undefined; }
