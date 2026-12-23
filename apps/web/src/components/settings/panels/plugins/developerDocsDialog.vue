@@ -8,6 +8,9 @@
     appendToBody
     destroyOnClose
     class="developerDocsDialog">
+    <template #header>
+      <div class="developerDocsHeading"><icon-book :size="17" aria-hidden="true" /><span>{{ translate('开发者文档') }}</span></div>
+    </template>
     <div class="developerDocsLayout">
       <nav class="developerDocsNav" aria-label="开发者文档目录">
         <button
@@ -21,9 +24,9 @@
         </button>
       </nav>
       <el-scrollbar ref="contentScrollbar" class="developerDocsContent" maxHeight="68vh">
-        <div @click.capture="handleContentClick">
+        <article class="developerDocsArticle" @click.capture="handleContentClick">
           <messageMarkdown :content="current.content" />
-        </div>
+        </article>
       </el-scrollbar>
     </div>
   </el-dialog>
@@ -32,6 +35,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from "vue";
 import { ElMessage } from "element-plus";
+import { IconBook } from "@tabler/icons-vue";
 import { translate } from "@vidora/i18n/vue";
 import messageMarkdown from "@/components/messageMarkdown.vue";
 import { developerDocByPath, developerDocs, type DeveloperDoc } from "@/lib/developerDocs";
@@ -93,61 +97,86 @@ function handleContentClick(event: MouseEvent) {
 </script>
 
 <style lang="scss" scoped>
+.developerDocsHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--el-text-color-primary);
+  font-size: 15px;
+  font-weight: 600;
+
+  > svg { color: var(--vidora-accent-text, var(--el-color-primary)); }
+}
+
 .developerDocsLayout {
   display: flex;
-  gap: 18px;
+  gap: 12px;
   min-height: 0;
-}
 
-.developerDocsNav {
-  display: flex;
-  flex: 0 0 210px;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 68vh;
-  padding-right: 8px;
-  overflow-y: auto;
-  border-right: 1px solid var(--el-border-color-lighter);
-}
+  .developerDocsNav {
+    display: flex;
+    flex: 0 0 196px;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 68vh;
+    box-sizing: border-box;
+    padding: 5px;
+    overflow-y: auto;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 9px;
+    background: var(--el-fill-color-extra-light);
 
-.developerDocsNavItem {
-  padding: 7px 9px;
-  border: 0;
-  border-radius: var(--el-border-radius-base);
-  background: transparent;
-  color: var(--el-text-color-regular);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+    .developerDocsNavItem {
+      padding: 7px 9px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--el-text-color-regular);
+      font: inherit;
+      font-size: 12px;
+      line-height: 1.45;
+      text-align: start;
+      cursor: pointer;
 
-  &:hover { background: var(--el-fill-color-light); }
-  &[aria-current="page"] {
-    background: var(--el-color-primary-light-9);
-    color: var(--el-color-primary);
-    font-weight: 600;
+      &:hover { background: var(--el-fill-color-light); }
+      &[aria-current="page"] {
+        background: var(--el-color-primary-light-9);
+        color: var(--vidora-accent-text, var(--el-color-primary));
+        font-weight: 600;
+      }
+      &:focus-visible {
+        outline: 2px solid var(--el-color-primary);
+        outline-offset: -2px;
+      }
+    }
   }
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: -2px;
-  }
-}
 
-.developerDocsContent {
-  flex: 1;
-  min-width: 0;
+  .developerDocsContent {
+    flex: 1;
+    min-width: 0;
+
+    .developerDocsArticle {
+      max-width: 780px;
+      margin-inline: auto;
+      padding: 4px 12px 16px;
+    }
+  }
 }
 
 @media (max-width: 720px) {
-  .developerDocsLayout { flex-direction: column; }
-  .developerDocsNav {
-    flex: none;
-    flex-direction: row;
-    max-height: none;
-    padding: 0 0 8px;
-    overflow-x: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+  .developerDocsLayout {
+    flex-direction: column;
+
+    .developerDocsNav {
+      flex: none;
+      flex-direction: row;
+      max-height: none;
+      overflow-x: auto;
+
+      .developerDocsNavItem { white-space: nowrap; }
+    }
+
+    .developerDocsContent .developerDocsArticle { padding-inline: 2px; }
   }
-  .developerDocsNavItem { white-space: nowrap; }
 }
 </style>

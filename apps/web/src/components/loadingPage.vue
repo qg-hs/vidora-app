@@ -82,9 +82,9 @@ function finishFilling() {
     content: "";
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(var(--el-border-color) 1px, transparent 1px);
+    background-image: radial-gradient(var(--el-border-color-light) 0.7px, transparent 0.9px);
     background-position: center;
-    background-size: 20px 20px;
+    background-size: 19px 19px;
     animation: gridZoom 1.2s cubic-bezier(0.33, 1, 0.68, 1) both;
 
     @media (prefers-reduced-motion: reduce) { animation: none; }
@@ -94,11 +94,11 @@ function finishFilling() {
     position: absolute;
     top: 50%;
     left: 50vw;
-    width: 96px;
+    width: 92px;
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
 
-    .dark & { filter: drop-shadow(0 0 8px rgb(255 255 255 / 12%)); }
+    .dark & { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--el-color-primary) 20%, transparent)); }
 
     .logoOutline {
       width: 100%;

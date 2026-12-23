@@ -1018,13 +1018,13 @@ function loadChildren(item: FileTreeItem): Promise<void> {
     align-items: center;
     justify-content: space-between;
     flex-shrink: 0;
-    padding: 8px 10px 6px;
+    padding: 6px 8px 4px;
     font-size: 12px;
 
     .treeTitle {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 5px;
       color: var(--el-text-color-primary);
       font-weight: 600;
     }
@@ -1052,7 +1052,8 @@ function loadChildren(item: FileTreeItem): Promise<void> {
     flex-wrap: wrap;
     align-items: center;
     gap: 2px;
-    padding: 4px 8px 8px;
+    padding: 3px 7px 6px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
     :deep(.el-input) { flex: 1 1 100%; min-width: 0; margin-bottom: 3px; }
     :deep(.el-button) { margin-left: 0; flex-shrink: 0; }
   }
@@ -1070,7 +1071,7 @@ function loadChildren(item: FileTreeItem): Promise<void> {
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 0 4px 6px;
+    padding: 4px 4px 6px;
     overscroll-behavior: contain;
     outline: none;
 
@@ -1086,9 +1087,10 @@ function loadChildren(item: FileTreeItem): Promise<void> {
       height: 28px;
       box-sizing: border-box;
       cursor: pointer;
+      border-radius: var(--ui-radius-small);
       user-select: none;
       &:hover { background: var(--el-fill-color-light); }
-      &.current { background: var(--el-color-primary-light-9); }
+      &.current { background: var(--el-color-primary-light-9); color: var(--vidora-accent-text, var(--el-color-primary)); }
       :deep(.el-checkbox) { height: 28px; margin-right: 7px; }
       .expandIcon {
         display: flex;
@@ -1107,11 +1109,11 @@ function loadChildren(item: FileTreeItem): Promise<void> {
     .fileItem {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       flex: 1;
       min-width: 0;
       padding-right: 6px;
-      font-size: 13px;
+      font-size: 12px;
       &.cutItem { opacity: 0.5; }
 
       svg {

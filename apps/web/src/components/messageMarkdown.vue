@@ -145,7 +145,7 @@ const chunks = computed(() => {
     }
 
     :deep(.messageLink) {
-      color: var(--el-color-primary);
+      color: var(--vidora-accent-text, var(--el-color-primary));
       text-decoration: underline;
       overflow-wrap: anywhere;
 

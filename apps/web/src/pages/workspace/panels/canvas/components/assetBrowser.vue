@@ -42,11 +42,15 @@
             <el-button class="uploadButton" type="primary" :icon="IconUpload" :loading="uploading" :disabled="newFolderParent !== undefined || loading || selecting" @click="emit('upload')">本地上传</el-button>
           </div>
         </div>
-        <div class="filterRow" role="group" aria-label="素材类型">
+        <div class="filterToolbar"><div class="filterRow" role="group" aria-label="素材类型">
           <button v-for="item in filters" :key="item.value" class="filterButton" :class="{ active: selectedKind === item.value }" type="button" :aria-pressed="selectedKind === item.value" @click="selectedKind = item.value">
             {{ item.label }}<span>{{ item.count }}</span>
           </button>
         </div>
+        <div class="viewSwitch" role="group" aria-label="显示方式">
+          <button type="button" :class="{ active: viewMode === 'grid' }" :aria-pressed="viewMode === 'grid'" aria-label="网格视图" title="网格视图" @click="viewMode = 'grid'"><icon-layout-grid :size="17" /></button>
+          <button type="button" :class="{ active: viewMode === 'list' }" :aria-pressed="viewMode === 'list'" aria-label="列表视图" title="列表视图" @click="viewMode = 'list'"><icon-list :size="17" /></button>
+        </div></div>
       </header>
 
       <form v-if="newFolderParent !== undefined" class="newFolderRow" @submit.prevent="emit('saveFolder')">
@@ -56,10 +60,10 @@
         <el-button text :disabled="folderSaving" @click="emit('cancelFolder')">取消</el-button>
       </form>
 
-      <el-scrollbar v-loading="loading" class="assetScroll" aria-label="素材列表">
-        <div v-if="displayEntries.length" class="assetGrid">
-          <article v-for="entry in displayEntries" :key="entry.path" class="assetCard" :draggable="!canSelect && entry.type === 'file'" @dragstart="emit('drag', $event, entry)" @contextmenu.prevent.stop="emit('menu', $event, entry)">
-            <component :is="canSelect || entry.type === 'directory' || mediaKind(entry) ? 'button' : 'div'" class="assetOpen" :type="canSelect || entry.type === 'directory' || mediaKind(entry) ? 'button' : undefined" :disabled="entry.type === 'directory' ? navigationLocked : canSelect && (selecting || !canSelect(entry))" :aria-label="entry.type === 'directory' ? '打开文件夹 ' + entry.name : canSelect ? '引用素材 ' + entry.name : mediaKind(entry) ? '预览素材 ' + entry.name : undefined" @click="openEntry(entry)">
+      <div class="assetContent"><el-scrollbar v-loading="loading" class="assetScroll" aria-label="素材列表">
+        <div v-if="displayEntries.length" class="assetGrid" :class="{ listView: viewMode === 'list' }">
+          <article v-for="entry in displayEntries" :key="entry.path" class="assetCard" :class="{ selected: selectedPath === entry.path }" :draggable="!canSelect && entry.type === 'file'" @dragstart="emit('drag', $event, entry)" @contextmenu.prevent.stop="emit('menu', $event, entry)">
+            <button type="button" class="assetOpen" :disabled="entry.type === 'directory' ? navigationLocked : selecting" :aria-pressed="entry.type === 'file' ? selectedPath === entry.path : undefined" :aria-label="entry.type === 'directory' ? '打开文件夹 ' + entry.name : entry.name" @click="openEntry(entry)" @dblclick.stop="confirmEntry(entry)">
               <span class="assetVisual" :class="entry.type === 'directory' ? 'folderVisual' : mediaKind(entry) + 'Visual'">
                 <mentionThumbnail v-if="mediaKind(entry) === 'image'" class="assetImage" :thumbnail="{ url: entry.path, mimeType: getMediaMimeType({ name: entry.path, type: '' }) }" globalAsset><span class="imageError"><icon-photo :size="38" aria-hidden="true" /></span></mentionThumbnail>
                 <icon-folder v-else-if="entry.type === 'directory'" :size="58" stroke="1.25" aria-hidden="true" />
@@ -69,7 +73,7 @@
                 <span v-if="mediaKind(entry)" class="mediaBadge">{{ typeLabel(entry) }}</span>
               </span>
               <span class="assetName" :title="entry.name">{{ entry.name }}</span>
-            </component>
+            </button>
             <div class="cardFooter">
               <span class="assetDetails" :title="entry.path">{{ entry.type === 'directory' ? `${entry.children?.length ?? 0} 个项目` : folder === '.' && entry.path.includes('/') ? entry.path.slice(0, entry.path.lastIndexOf('/')) : typeLabel(entry) }}</span>
               <el-button class="moreButton" text :icon="IconDots" :aria-label="'更多 ' + entry.name" title="更多操作" @click="emit('menu', $event, entry)" />
@@ -77,11 +81,35 @@
           </article>
         </div>
         <div v-else-if="!loading" class="emptyState">
-          <icon-search v-if="searchQuery.trim()" :size="40" stroke="1.25" aria-hidden="true" />
-          <icon-folder v-else :size="44" stroke="1.25" aria-hidden="true" />
-          <span>{{ searchQuery.trim() ? '没有找到匹配的素材' : '暂无素材' }}</span>
+          <icon-search v-if="filtered" :size="38" stroke="1.35" aria-hidden="true" />
+          <icon-folder v-else :size="42" stroke="1.35" aria-hidden="true" />
+          <strong>{{ filtered ? '没有找到匹配的素材' : '暂无素材' }}</strong>
+          <span v-if="!filtered">上传本地文件，或从项目中保存素材。</span>
+          <el-button v-if="filtered" @click="searchQuery = ''; selectedKind = 'all'">清除筛选</el-button>
+          <el-button v-else type="primary" :icon="IconUpload" :loading="uploading" :disabled="newFolderParent !== undefined || selecting" @click="emit('upload')">本地上传</el-button>
         </div>
       </el-scrollbar>
+      <aside v-if="selectedEntry" class="assetInspector">
+        <header><strong>素材详情</strong><el-button text :icon="IconX" aria-label="关闭详情" @click="selectedPath = ''" /></header>
+        <div class="inspectorContent">
+          <div class="inspectorVisual">
+            <mentionThumbnail v-if="mediaKind(selectedEntry) === 'image' || mediaKind(selectedEntry) === 'video'" :thumbnail="{ url: selectedEntry.path, mimeType: getMediaMimeType({ name: selectedEntry.path, type: '' }) }" globalAsset><icon-photo :size="34" /></mentionThumbnail>
+            <icon-music v-else-if="mediaKind(selectedEntry) === 'audio'" :size="36" />
+            <icon-file v-else :size="36" />
+          </div>
+          <h3>{{ selectedEntry.name }}</h3>
+          <dl><dt>类型</dt><dd>{{ typeLabel(selectedEntry) }}</dd><dt>位置</dt><dd>{{ selectedEntry.path }}</dd></dl>
+          <div class="inspectorActions">
+            <el-button v-if="mediaKind(selectedEntry)" :icon="IconEye" @click="emit('preview', selectedEntry)">预览素材</el-button>
+            <el-button :icon="IconDots" @click="emit('menu', $event, selectedEntry)">更多操作</el-button>
+            <span v-if="canSelect && !canSelect(selectedEntry)" class="unavailableHint">当前节点不支持此素材类型</span>
+          </div>
+        </div>
+      </aside></div>
+      <footer v-if="canSelect" class="pickerFooter">
+        <span>{{ selectedEntry?.name ?? '请选择素材' }}</span>
+        <el-button type="primary" :loading="selecting" :disabled="!selectedEntry || !canSelect(selectedEntry)" @click="selectedEntry && confirmEntry(selectedEntry)">确认引用</el-button>
+      </footer>
     </section>
   </div>
 </template>
@@ -91,7 +119,7 @@ import { getMediaMimeType } from "@vidora/node-shared/mediaTypes";
 import { computed, nextTick, ref, watch } from "vue";
 import { t, translate } from "@vidora/i18n/vue";
 import type { InputInstance } from "element-plus";
-import { IconChevronRight, IconDots, IconFile, IconFolder, IconFolderOpen, IconFolderPlus, IconLayoutGrid, IconMusic, IconPhoto, IconPlayerPlay, IconSearch, IconUpload, IconVideo } from "@tabler/icons-vue";
+import { IconChevronRight, IconDots, IconEye, IconFile, IconFolder, IconFolderOpen, IconFolderPlus, IconLayoutGrid, IconMusic, IconPhoto, IconPlayerPlay, IconSearch, IconUpload, IconVideo, IconX } from "@tabler/icons-vue";
 import { mentionAssetType } from "@vidora/server/agent/mentionSources";
 import mentionThumbnail from "@/components/agent/mentionThumbnail.vue";
 import { generalSettings } from "@/stores/settings";
@@ -129,6 +157,8 @@ const emit = defineEmits<{
 }>();
 
 const folderInput = ref<InputInstance>();
+const viewMode = ref<"grid" | "list">("grid");
+const selectedPath = ref("");
 const selectedKind = ref<"all" | MediaKind | "other">("all");
 const navigationLocked = computed(() => props.folderSaving || props.newFolderParent !== undefined);
 const allEntries = computed(() => {
@@ -171,6 +201,9 @@ const displayEntries = computed(() => {
   }).toSorted((left, right) => Number(right.type === "directory") - Number(left.type === "directory") || left.name.localeCompare(right.name, "zh-CN", { numeric: true }));
 });
 
+const filtered = computed(() => !!searchQuery.value.trim() || selectedKind.value !== "all");
+const selectedEntry = computed(() => displayEntries.value.find(entry => entry.type === "file" && entry.path === selectedPath.value));
+
 function selectDirectory(entry: DirectoryEntry) {
   navigateTo(entry.path);
 }
@@ -178,15 +211,20 @@ function selectDirectory(entry: DirectoryEntry) {
 function navigateTo(path: string) {
   if (navigationLocked.value) return;
   folder.value = path;
+  selectedPath.value = "";
   selectedKind.value = "all";
 }
 
 function openEntry(entry: AssetEntry) {
   if (entry.type === "directory") navigateTo(entry.path);
-  else if (props.canSelect) {
-    if (!props.selecting && props.canSelect(entry)) emit("select", entry);
-  }
-  else if (props.mediaKind(entry)) emit("preview", entry);
+  else selectedPath.value = entry.path;
+}
+
+function confirmEntry(entry: AssetEntry) {
+  if (entry.type !== "file" || props.selecting) return;
+  if (props.canSelect) {
+    if (props.canSelect(entry)) emit("select", entry);
+  } else if (props.mediaKind(entry)) emit("preview", entry);
 }
 
 function typeLabel(entry: AssetEntry) {
@@ -229,10 +267,10 @@ watch(folder, path => {
 
   .browserSidebar {
     display: flex;
-    flex: 0 0 210px;
+    flex: 0 0 166px;
     flex-direction: column;
     min-width: 0;
-    padding: 2px 12px 2px 2px;
+    padding: 2px 10px 2px 2px; border-right: 1px solid var(--el-border-color-lighter);
 
     .allAssets {
       display: flex;
@@ -249,7 +287,7 @@ watch(folder, path => {
       cursor: pointer;
 
       &.active {
-        color: var(--el-color-primary);
+        color: var(--vidora-accent-text, var(--el-color-primary));
         background: var(--el-color-primary-light-9);
       }
 
@@ -286,7 +324,7 @@ watch(folder, path => {
         }
 
         :deep(.el-tree-node.is-current > .el-tree-node__content) {
-          color: var(--el-color-primary);
+          color: var(--vidora-accent-text, var(--el-color-primary));
           background: var(--el-color-primary-light-9);
         }
 
@@ -307,6 +345,7 @@ watch(folder, path => {
   }
 
   .browserMain {
+    container-type: inline-size;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -314,7 +353,7 @@ watch(folder, path => {
     min-height: 0;
 
     .browserHeader {
-      padding: 0 20px;
+      padding: 0 14px;
 
       .breadcrumb {
         display: flex;
@@ -340,7 +379,7 @@ watch(folder, path => {
           white-space: nowrap;
           cursor: pointer;
 
-          &:hover { color: var(--el-color-primary); }
+          &:hover { color: var(--vidora-accent-text, var(--el-color-primary)); }
           &[aria-current="page"] { color: var(--el-text-color-primary); }
         }
       }
@@ -380,9 +419,9 @@ watch(folder, path => {
           display: flex;
           flex-shrink: 0;
           align-items: center;
-          gap: 12px;
+          gap: 8px;
 
-          .searchInput { width: 230px; }
+          .searchInput { width: clamp(125px, 17vw, 210px); }
           .createButton, .uploadButton { margin-left: 0; }
         }
       }
@@ -392,7 +431,7 @@ watch(folder, path => {
         gap: 8px;
         overflow-x: auto;
         scrollbar-width: none;
-        margin-top: 20px;
+        margin-top: 12px;
         padding-bottom: 0;
 
         &::-webkit-scrollbar { display: none; }
@@ -402,7 +441,7 @@ watch(folder, path => {
           flex-shrink: 0;
           align-items: center;
           gap: 8px;
-          padding: 9px 12px;
+          padding: 7px 9px;
           border: 0;
           border-radius: var(--ui-radius-large);
           color: var(--el-text-color-secondary);
@@ -413,7 +452,7 @@ watch(folder, path => {
 
           span { opacity: 0.6; font-size: 12px; font-variant-numeric: tabular-nums; }
           &:hover { color: var(--el-text-color-primary); }
-          &.active { color: var(--el-text-color-primary); background: var(--el-fill-color); font-weight: 600; }
+          &.active { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); font-weight: 600; }
         }
       }
     }
@@ -434,25 +473,45 @@ watch(folder, path => {
       :deep(.el-button + .el-button) { margin-left: 0; }
     }
 
+    .filterToolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .viewSwitch {
+      display: flex; align-items: center; gap: 2px; flex: none; margin-top: 12px; padding: 3px; border: 1px solid var(--el-border-color-lighter); border-radius: var(--ui-radius);
+      button { display: grid; place-items: center; width: 25px; height: 25px; border: 0; border-radius: var(--ui-radius-small); background: transparent; color: var(--el-text-color-secondary); cursor: pointer; &.active { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-fill-color); } }
+    }
+    .pickerFooter { display: flex; flex: none; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 14px 0; border-top: 1px solid var(--el-border-color-lighter); color: var(--el-text-color-secondary); font-size: 12px; span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+    .assetContent { display: flex; flex: 1; min-height: 0; min-width: 0; }
+    .assetInspector {
+      display: flex; flex-direction: column; flex: 0 0 228px; min-width: 0; margin: 14px 0 0; overflow: auto; border-left: 1px solid var(--el-border-color-lighter); background: var(--el-bg-color-overlay);
+      > header { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--el-border-color-lighter); font-size: 13px; }
+      .inspectorContent {
+        padding: 12px;
+        .inspectorVisual { display: grid; place-items: center; aspect-ratio: 16/10; border-radius: var(--ui-radius); overflow: hidden; background: var(--el-fill-color); color: var(--el-text-color-secondary); > :deep(.mentionThumbnail) { width: 100%; height: 100%; } }
+        h3 { margin: 12px 0; font-size: 14px; overflow-wrap: anywhere; }
+        dl { margin: 0 0 14px; display: grid; gap: 5px; dt { font-size: 12px; color: var(--el-text-color-secondary); } dd { margin: 0 0 7px; font-size: 13px; overflow-wrap: anywhere; } }
+        .inspectorActions { display: grid; gap: 6px; .el-button { width: 100%; margin: 0; } .unavailableHint { font-size: 12px; color: var(--el-text-color-secondary); } }
+      }
+    }
     .assetScroll {
       flex: 1;
       min-height: 0;
+      :deep(.el-scrollbar__view) { min-height: 100%; display: flex; flex-direction: column; }
 
       .assetGrid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 16px;
-        padding: 20px;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+        gap: 10px;
+        padding: 14px;
 
         .assetCard {
           min-width: 0;
           overflow: hidden;
           border: 1px solid var(--el-border-color-lighter);
-          border-radius: var(--ui-radius-large);
+          border-radius: var(--ui-radius);
           background: var(--el-bg-color-overlay);
           transition: border-color 0.15s;
 
           &:hover { border-color: var(--el-border-color); }
+          &.selected { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
           &:focus-within { border-color: var(--el-color-primary-light-5); }
 
           .assetOpen {
@@ -474,7 +533,7 @@ watch(folder, path => {
               display: flex;
               align-items: center;
               justify-content: center;
-              aspect-ratio: 4 / 3;
+              aspect-ratio: 16 / 10;
               overflow: hidden;
               color: var(--el-text-color-placeholder);
               background: var(--el-fill-color-light);
@@ -528,7 +587,7 @@ watch(folder, path => {
             .assetName {
               display: block;
               overflow: hidden;
-              padding: 13px 13px 0;
+              padding: 8px 9px 0;
               font-size: 14px;
               font-weight: 500;
               line-height: 20px;
@@ -542,7 +601,7 @@ watch(folder, path => {
             align-items: center;
             justify-content: space-between;
             gap: 6px;
-            padding: 1px 7px 7px 13px;
+            padding: 0 5px 5px 9px;
 
             .assetDetails { min-width: 0; overflow: hidden; color: var(--el-text-color-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
             .moreButton { flex-shrink: 0; width: 27px; height: 27px; padding: 4px; color: var(--el-text-color-secondary); }
@@ -550,7 +609,15 @@ watch(folder, path => {
         }
       }
 
+      .assetGrid.listView {
+        display: flex; flex-direction: column; gap: 5px;
+        .assetCard { display: flex; align-items: center; min-height: 52px; }
+        .assetOpen { display: flex; align-items: center; flex: 1; min-width: 0; gap: 9px; padding: 5px; .assetVisual { flex: 0 0 62px; border-radius: var(--ui-radius-small); > svg { width: 26px; height: 26px; } .mediaBadge, .playButton { display: none; } } .assetName { padding: 0; flex: 1; } }
+        .cardFooter { flex: 0 0 30%; padding: 0 7px 0 0; }
+      }
+
       .emptyState {
+        flex: 1;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -558,8 +625,9 @@ watch(folder, path => {
         gap: 14px;
         min-height: 250px;
         padding: 40px 20px;
-        color: var(--el-text-color-placeholder);
+        color: var(--el-text-color-secondary);
         font-size: 13px;
+        strong { color: var(--el-text-color-primary); font-size: 16px; }
       }
     }
   }
@@ -567,10 +635,10 @@ watch(folder, path => {
 
 @media (max-width: 1000px) {
   .assetBrowser {
-    .browserSidebar { flex-basis: 180px; }
+    .browserSidebar { flex-basis: 145px; }
     .browserMain {
       .browserHeader {
-        padding: 0 20px;
+        padding: 0 14px;
         .headingRow {
           align-items: flex-start;
           flex-direction: column;
@@ -607,5 +675,8 @@ watch(folder, path => {
       .assetScroll .assetGrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; padding: 16px 14px; }
     }
   }
+}
+@container (max-width: 650px) {
+  .assetBrowser .browserMain .assetContent { flex-direction: column; .assetInspector { flex: 0 1 auto; max-height: 40%; margin: 0; border-left: 0; border-top: 1px solid var(--el-border-color-lighter); .inspectorContent { display: grid; grid-template-columns: minmax(60px, 120px) minmax(0, 1fr); gap: 7px 12px; h3 { margin: 0; } dl { grid-column: 2; margin: 0; } .inspectorVisual { grid-row: 1 / 3; } .inspectorActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; .el-button { width: auto; } } } } }
 }
 </style>

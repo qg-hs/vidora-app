@@ -438,17 +438,18 @@ function handleMentionKey(event: KeyboardEvent) {
 <style scoped lang="scss">
 .promptInputWrap {
   position: relative;
-  margin: 12px 0 16px;
+  margin: 8px 0 10px;
 
   .expandButton {
     position: absolute;
     top: 2px;
-    right: 10px;
+    right: 6px;
     z-index: 11;
     width: 24px;
     height: 24px;
     padding: 4px;
     color: var(--el-text-color-secondary);
+    &:hover { color: var(--vidora-accent-text, var(--el-color-primary)); }
   }
 
   &:has(.expandButton) .promptInput {
@@ -460,7 +461,9 @@ function handleMentionKey(event: KeyboardEvent) {
 :global(.promptEditorDialog) {
   display: flex;
   flex-direction: column;
-  height: 80vh;
+  height: min(80dvh, 760px);
+  max-width: 960px;
+  max-height: calc(100dvh - 24px);
 }
 
 :global(.promptEditorDialog .el-dialog__body) { flex: 1; min-height: 0; }

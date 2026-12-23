@@ -603,8 +603,8 @@ onBeforeUnmount(() => { lifetime.abort(new Error("编辑器已关闭")); editor.
       align-items: center;
       flex-shrink: 0;
       gap: 4px;
-      min-height: 36px;
-      padding: 2px 12px;
+      min-height: 33px;
+      padding: 2px 8px;
       border-bottom: 1px solid var(--el-border-color-lighter);
 
       :deep(.el-button) { margin-left: 0; }
@@ -643,7 +643,7 @@ onBeforeUnmount(() => { lifetime.abort(new Error("编辑器已关闭")); editor.
       flex-shrink: 0;
       align-items: center;
       flex-wrap: wrap;
-      padding: 8px;
+      padding: 4px 6px;
       border-bottom: 1px solid var(--el-border-color-lighter);
 
       :deep(.el-button) {
@@ -660,7 +660,7 @@ onBeforeUnmount(() => { lifetime.abort(new Error("编辑器已关闭")); editor.
         flex-shrink: 0;
         align-items: center;
         gap: 2px;
-        padding: 0 7px;
+        padding: 0 5px;
 
         + .toolbarGroup {
           border-left: 1px solid var(--el-border-color-lighter);
@@ -673,17 +673,17 @@ onBeforeUnmount(() => { lifetime.abort(new Error("编辑器已关闭")); editor.
 
       .toolButton,
       .dropdownButton {
-        height: 32px;
-        border-radius: 7px;
+        height: 28px;
+        border-radius: var(--ui-radius-small, 5px);
 
         &.active {
-          color: var(--el-color-primary);
+          color: var(--vidora-accent-text, var(--el-color-primary));
           background: var(--el-color-primary-light-9);
         }
       }
 
       .toolButton {
-        width: 30px;
+        width: 28px;
         padding: 0;
       }
 
@@ -697,11 +697,13 @@ onBeforeUnmount(() => { lifetime.abort(new Error("编辑器已关闭")); editor.
       flex: 1;
       min-height: 0;
       overflow: auto;
-      padding: 32px clamp(24px, 5vw, 64px) 48px;
+      padding: 26px clamp(18px, 4vw, 58px) 42px;
 
       :deep(.tiptap) {
         box-sizing: border-box;
         width: 100%;
+        max-width: 860px;
+        margin-inline: auto;
         min-height: 100%;
         cursor: text;
         outline: none;
@@ -748,7 +750,7 @@ onBeforeUnmount(() => { lifetime.abort(new Error("编辑器已关闭")); editor.
           margin: 0.2em 0;
         }
         a {
-          color: var(--el-color-primary);
+          color: var(--vidora-accent-text, var(--el-color-primary));
           text-decoration: underline;
         }
         mark {

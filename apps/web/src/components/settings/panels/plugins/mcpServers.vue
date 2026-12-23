@@ -1,65 +1,44 @@
 <template>
-  <div class="mcpServers">
-    <div class="mcpToolbar">
-      <el-text size="small" type="info">{{ localSupported ? "连接本地或远程 MCP 服务，供 Agent 调用工具。" : "连接远程 MCP 服务，供 Agent 调用工具。" }}</el-text>
-      <el-button v-if="canManage" size="small" type="primary" :icon="IconPlus" :disabled="loading" @click="openEditor()">添加 MCP</el-button>
-    </div>
-    <el-alert v-if="listError" class="listError" :title="listError" type="error" :closable="false" showIcon>
-      <el-button size="small" @click="refreshKey++">重试</el-button>
-    </el-alert>
-    <div v-loading="loading" class="serverList" :aria-busy="loading">
-      <el-card v-for="server in servers" :key="server.id" class="serverCard" shadow="never">
-        <div class="serverHeader">
-          <h3 class="serverName">{{ server.name }}</h3>
-          <el-tag size="small" type="info">{{ transportLabels[server.transport] }}</el-tag>
+  <div class="providerWorkspace mcpServers">
+    <aside class="providerBrowser" aria-label="MCP 服务">
+      <header class="browserHeader">
+        <div class="browserActions">
+          <span>{{ servers.length }} 个服务</span>
+          <el-button v-if="canManage" size="small" type="primary" :icon="IconPlus" :disabled="loading || saving || changing" @click="openEditor()">添加 MCP</el-button>
         </div>
-        <p v-if="canManage" class="serverAddress">{{ server.transport === "stdio" ? server.command : server.url }}</p>
-        <el-text v-if="server.transport === 'stdio' && !localSupported" type="warning" size="small">当前平台不支持本地 MCP。</el-text>
-        <el-text v-else-if="server.loadError" type="danger" size="small">{{ server.loadError }}</el-text>
-        <div class="serverFooter">
-          <label v-if="canManage" class="serverToggle">
-            <span>{{ server.enabled ? "已启用" : "已禁用" }}</span>
-            <el-switch
-              :modelValue="server.enabled"
-              size="small"
-              :loading="pendingServers.has(server.id)"
-              :disabled="loading || pendingServers.has(server.id) || (server.transport === 'stdio' && !localSupported)"
-              :aria-label="`启用 ${server.name}`"
-              @change="setEnabled(server, $event === true)" />
-          </label>
-          <el-text v-else size="small" type="info">{{ server.enabled ? "已启用" : "已禁用" }}</el-text>
-          <div v-if="canManage" class="serverActions">
-            <el-button size="small" :disabled="loading || pendingServers.has(server.id)" @click="openEditor(server)">编辑</el-button>
-            <el-popconfirm
-              :title="`确定删除“${server.name}”吗？`"
-              width="240"
-              confirmButtonText="删除"
-              cancelButtonText="取消"
-              confirmButtonType="danger"
-              hideIcon
-              @confirm="removeServer(server)">
-              <template #reference>
-                <el-button size="small" :loading="pendingServers.has(server.id)" :disabled="loading || pendingServers.has(server.id)">删除</el-button>
-              </template>
+      </header>
+      <div v-loading="loading" class="browserScroll" :aria-busy="loading">
+        <el-alert v-if="listError" class="listError" :title="listError" type="error" :closable="false" showIcon><el-button size="small" @click="refreshKey++">重试</el-button></el-alert>
+        <div v-for="server in servers" :key="server.id" class="serverItem">
+          <button type="button" class="providerTreeRow" :class="{ active: selectedId === server.id }" :aria-pressed="selectedId === server.id"
+            :disabled="loading || changing || saving || pendingServers.has(server.id)" @click="openEditor(server)">
+            <span class="providerMark"><icon-plug-connected :size="16" aria-hidden="true" /></span>
+            <span class="treeLabel"><strong>{{ server.name }}</strong><small>{{ transportLabels[server.transport] }}</small></span>
+          </button>
+          <el-switch v-if="canManage" size="small" :modelValue="server.enabled" :loading="pendingServers.has(server.id)"
+            :disabled="loading || saving || pendingServers.has(server.id) || (server.transport === 'stdio' && !localSupported)" :aria-label="'启用 ' + server.name" @change="setEnabled(server, $event === true)" />
+        </div>
+        <div v-if="editorVisible && !form.id" class="providerTreeRow active"><span class="providerMark"><icon-plus :size="16" aria-hidden="true" /></span><span class="treeLabel"><strong>新建 MCP</strong></span></div>
+        <div v-if="!servers.length && !editorVisible && !loading" class="browserEmpty"><icon-plug-connected :size="22" aria-hidden="true" /><span>暂无 MCP 服务</span></div>
+      </div>
+    </aside>
+    <section class="providerDetail" aria-label="MCP 配置">
+      <div v-if="editorVisible && canManage" class="inlineEditor">
+        <header class="editorHeading">
+          <div class="editorIdentity">
+            <div class="editorBreadcrumb">插件管理 / MCP</div>
+            <h3>{{ form.name || '添加 MCP' }}</h3>
+            <span v-if="form.id" class="editorSubtitle">{{ transportLabels[form.transport] }}</span>
+          </div>
+          <div class="editorActions">
+            <el-button v-if="creationMode === 'quick'" size="small" :loading="testing" :disabled="saving || (form.transport === 'stdio' && !localSupported)" @click="testConnection">{{ testing ? "连接中…" : "测试连接" }}</el-button>
+            <el-popconfirm v-if="selectedServer" :title="'确定删除“' + selectedServer.name + '”吗？'" width="240" confirmButtonText="删除" cancelButtonText="取消" confirmButtonType="danger" hideIcon @confirm="removeServer(selectedServer!)">
+              <template #reference><el-button size="small" text type="danger" :loading="pendingServers.has(selectedServer.id)" :disabled="loading || saving || testing || pendingServers.has(selectedServer.id)">删除</el-button></template>
             </el-popconfirm>
           </div>
-        </div>
-      </el-card>
-    </div>
-
-    <el-dialog
-      v-model="editorVisible"
-      :title="form.id ? '编辑 MCP' : '添加 MCP'"
-      width="min(680px, calc(100vw - 32px))"
-      alignCenter
-      appendToBody
-      destroyOnClose
-      :closeOnClickModal="false"
-      :closeOnPressEscape="!saving"
-      :showClose="!saving"
-      @close="testController?.abort()">
-      <el-scrollbar maxHeight="min(62dvh, calc(100dvh - 240px))">
-        <div class="dialogContent">
+        </header>
+        <div class="editorScroll">
+<div class="dialogContent">
           <el-form v-if="!form.id" labelPosition="top" :disabled="saving" @submit.prevent>
             <el-form-item class="methodField" label="添加方式">
               <el-segmented v-model="creationMode" :options="creationMethods" block ariaLabel="添加 MCP 的方式">
@@ -132,9 +111,8 @@
             @busy="saving = $event"
             @saved="finishImport" />
         </div>
-      </el-scrollbar>
-      <template #footer>
-        <div class="editorFooter">
+
+          <div class="editorFooter">
           <div v-if="feedbackVisible" class="connectionStatus" :class="{ hasError: !!editorError && !testing }" role="status" aria-live="polite" :aria-busy="testing">
             <template v-if="testing">
               <icon-loader-2 class="loadingIcon" :size="16" aria-hidden="true" />
@@ -161,17 +139,21 @@
               </el-popover>
             </template>
           </div>
-          <div class="editorActions">
-            <el-button :disabled="saving" @click="editorVisible = false">取消</el-button>
-            <template v-if="creationMode === 'quick'">
-              <el-button :loading="testing" :disabled="saving || (form.transport === 'stdio' && !localSupported)" @click="testConnection">{{ testing ? "连接中…" : "测试连接" }}</el-button>
-              <el-button type="primary" :loading="saving" :disabled="testing || (form.transport === 'stdio' && !localSupported)" @click="saveServer">保存</el-button>
-            </template>
-            <el-button v-else type="primary" :loading="saving" :disabled="!importForm?.ready" @click="importForm?.importServers()">导入</el-button>
+
           </div>
         </div>
-      </template>
-    </el-dialog>
+        <draftFooter :dirty="dirty" :creating="!form.id" :saving="saving" :confirming="leavePending" :canSave="creationMode === 'quick' ? !testing && (form.transport !== 'stdio' || localSupported) : !!importForm?.ready"
+          :saveLabel="creationMode === 'quick' ? (form.id ? '保存修改' : '添加 MCP') : '导入'" @save="saveCurrent" @discard="discardChanges" @continue="finishLeave(false)" />
+      </div>
+      <div v-else-if="selectedServer" class="inlineEditor">
+        <header class="editorHeading"><div class="editorIdentity"><h3>{{ selectedServer.name }}</h3><span class="editorSubtitle">{{ transportLabels[selectedServer.transport] }}</span></div></header>
+        <div class="editorScroll">
+          <el-text>{{ selectedServer.enabled ? '已启用' : '已禁用' }}</el-text>
+          <el-alert v-if="selectedServer.loadError" :title="selectedServer.loadError" type="error" :closable="false" showIcon />
+        </div>
+      </div>
+      <div v-else class="detailEmpty"><icon-plug-connected :size="30" aria-hidden="true" /><strong>未选择 MCP 服务</strong><p>添加 MCP 后可在此编辑连接配置。</p></div>
+    </section>
   </div>
 </template>
 
@@ -181,6 +163,8 @@ import { t, translate } from "@vidora/i18n/vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { IconPlus, IconFileCode, IconPackage, IconCircleCheck, IconAlertCircle, IconLoader2 } from "@tabler/icons-vue";
+import draftFooter from "../../draftFooter.vue";
+import useSettingsDraft from "../../useSettingsDraft";
 import mcpImportForm from "./mcpImportForm.vue";
 
 type McpServerConfig = {
@@ -213,6 +197,9 @@ const listError = ref("");
 const refreshKey = ref(0);
 const pendingServers = ref(new Set<string>());
 const editorVisible = ref(false);
+const selectedId = ref("");
+const selectedServer = computed(() => servers.value.find(server => server.id === selectedId.value));
+const changing = ref(false);
 const creationMode = ref<"quick" | "json" | "dxt">("quick");
 const expandedSettings = ref<string[]>([]);
 const importForm = ref<InstanceType<typeof mcpImportForm>>();
@@ -225,6 +212,9 @@ const form = ref({
   id: undefined as string | undefined, name: "", transport: "stdio" as McpServerConfig["transport"],
   enabled: true, command: "", args: "", cwd: "", env: "", url: "", headers: "",
 });
+const baseline = ref("");
+const dirty = computed(() => editorVisible.value && (JSON.stringify(form.value) !== baseline.value || !!importForm.value?.dirty));
+const { leavePending, requestLeave, finishLeave } = useSettingsDraft(dirty, computed(() => saving.value || testing.value));
 const settingsSummary = computed(() => {
   const local = form.value.transport === "stdio";
   const parts = local && form.value.cwd.trim() ? [translate("已配置工作目录")] : [];
@@ -277,6 +267,12 @@ watch(
       servers.value = data.data.servers;
       canManage.value = data.data.canManage === true;
       localSupported.value = data.data.localSupported === true;
+      const current = servers.value.find(server => server.id === selectedId.value) ?? servers.value[0];
+      if (!dirty.value) selectServer(current);
+      else if (!current) {
+        editorVisible.value = false;
+        selectedId.value = "";
+      }
     } catch (cause) {
       if (!listController.signal.aborted) listError.value = errorMessage(cause);
     } finally {
@@ -290,8 +286,10 @@ function errorMessage(cause: unknown) {
   return axios.isAxiosError(cause) ? cause.response?.data?.message || cause.message : cause instanceof Error ? cause.message : translate("操作失败");
 }
 
-function openEditor(server?: McpServerConfig) {
-  if (!canManage.value || loading.value || (server?.id && pendingServers.value.has(server.id))) return;
+function fillEditor(server?: McpServerConfig) {
+  testController?.abort();
+  selectedId.value = server?.id ?? "";
+
   originalArgs = [...(server?.args ?? [])];
   form.value = {
     id: server?.id, name: server?.name ?? "", transport: server?.transport ?? (localSupported.value ? "stdio" : "http"),
@@ -304,10 +302,50 @@ function openEditor(server?: McpServerConfig) {
   expandedSettings.value = [];
   testResult.value = undefined;
   editorVisible.value = true;
+  baseline.value = JSON.stringify(form.value);
 }
+
+function selectServer(server?: McpServerConfig) {
+  selectedId.value = server?.id ?? "";
+  if (server && canManage.value) fillEditor(server);
+  else editorVisible.value = false;
+}
+
+async function openEditor(server?: McpServerConfig) {
+  if (loading.value || changing.value || (server?.id && pendingServers.value.has(server.id))) return;
+  if (!canManage.value) {
+    if (server) selectServer(server);
+    return;
+  }
+  if (editorVisible.value && server?.id && server.id === selectedId.value) return;
+  changing.value = true;
+  try {
+    if (!await requestLeave()) return;
+    fillEditor(server);
+  } finally { changing.value = false; }
+}
+
+async function beforeLeave() {
+  if (changing.value) return false;
+  return requestLeave();
+}
+
+function discardChanges() {
+  if (selectedServer.value) fillEditor(selectedServer.value);
+  else selectServer(servers.value[0]);
+  finishLeave(true);
+}
+
+async function saveCurrent() {
+  if (creationMode.value === "quick") await saveServer();
+  else await importForm.value?.importServers();
+}
+
+defineExpose({ beforeLeave });
 
 function finishImport(count: number) {
   editorVisible.value = false;
+  finishLeave(true);
   refreshKey.value++;
   ElMessage.success(`已导入 ${count} 个 MCP 服务`);
 }
@@ -351,7 +389,12 @@ async function saveServer() {
     const { data } = await axios.put("/api/mcp/servers/save", { server }, { headers: requestHeaders, signal: controller.signal });
     if (controller.signal.aborted) return;
     if (data.code !== 200) throw new Error(data.message || "保存 MCP 服务失败");
-    editorVisible.value = false;
+    const saved = data.data as McpServerConfig & { id: string };
+    const index = servers.value.findIndex(item => item.id === saved.id);
+    if (index < 0) servers.value.push(saved);
+    else servers.value.splice(index, 1, saved);
+    fillEditor(saved);
+    finishLeave(true);
     refreshKey.value++;
     ElMessage.success("MCP 服务已保存");
   } catch (cause) {
@@ -389,7 +432,14 @@ async function setEnabled(server: McpServerConfig, enabled: boolean) {
     const { data } = await axios.post("/api/mcp/servers/setEnabled", { id: server.id, enabled }, { headers: requestHeaders, signal: controller.signal });
     if (controller.signal.aborted) return;
     if (data.code !== 200) throw new Error(data.message || "更新 MCP 状态失败");
+    const previous = server.enabled;
     server.enabled = enabled;
+    if (form.value.id === server.id && editorVisible.value) {
+      if (form.value.enabled === previous) form.value.enabled = enabled;
+      const saved = JSON.parse(baseline.value) as typeof form.value;
+      saved.enabled = enabled;
+      baseline.value = JSON.stringify(saved);
+    }
   } catch (cause) {
     if (!controller.signal.aborted) ElMessage.error(errorMessage(cause));
   } finally { pendingServers.value.delete(server.id); }
@@ -403,6 +453,7 @@ async function removeServer(server: McpServerConfig) {
     if (controller.signal.aborted) return;
     if (data.code !== 200) throw new Error(data.message || "删除 MCP 服务失败");
     servers.value = servers.value.filter(item => item.id !== server.id);
+    if (selectedId.value === server.id) selectServer(servers.value[0]);
     ElMessage.success("MCP 服务已删除");
   } catch (cause) {
     if (!controller.signal.aborted) {
@@ -413,53 +464,12 @@ async function removeServer(server: McpServerConfig) {
 }
 </script>
 
-<style scoped lang="scss">
-.mcpServers {
-  .mcpToolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-  .listError { margin-bottom: 12px; }
-  .serverList {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-    gap: 12px;
-    min-height: 48px;
-    .serverCard {
-      min-width: 0;
-      :deep(.el-card__body) { padding: 16px; }
-      .serverHeader {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 12px;
-        .serverName { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
-        .el-tag { flex-shrink: 0; }
-      }
-      .serverAddress { color: var(--el-text-color-secondary); font-size: 12px; overflow-wrap: anywhere; }
-      .serverFooter {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-top: 16px;
-        .serverToggle {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 12px;
-          color: var(--el-text-color-secondary);
-        }
-        .serverActions { display: flex; gap: 8px; .el-button { margin-left: 0; } }
-      }
-    }
-  }
-}
+
+<style lang="scss" scoped src="../../providerList.scss"></style>
+<style lang="scss" scoped src="../../providerEditor.scss"></style>
+<style lang="scss" scoped>
+.serverItem { display: flex; align-items: center; gap: 4px; padding-inline-end: 4px; .providerTreeRow { flex: 1; } }
+.listError { margin-bottom: 10px; }
 .dialogContent {
   padding: 8px 4px;
   .methodField {

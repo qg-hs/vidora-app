@@ -390,6 +390,10 @@ defineExpose({ operate, startDragCopy, busy });
   position: absolute;
   z-index: 6;
   width: max-content;
+  max-width: calc(100% - 16px);
+  border-radius: var(--ui-radius);
+  background: color-mix(in srgb, var(--el-bg-color-overlay) 90%, transparent);
+  backdrop-filter: blur(12px);
   transform: translate(-50%, -100%);
 
   .toolbarActions {
@@ -397,12 +401,13 @@ defineExpose({ operate, startDragCopy, busy });
     align-items: center;
     justify-content: center;
     gap: 2px;
+    flex-wrap: wrap;
     white-space: nowrap;
 
     .el-button {
       height: 28px;
       margin: 0;
-      padding: 0 8px;
+      padding: 0 6px;
     }
 
     .colorButton {
@@ -428,7 +433,7 @@ defineExpose({ operate, startDragCopy, busy });
 .groupColors {
   display: grid;
   grid-template-columns: repeat(6, 28px);
-  gap: 16px;
+  gap: 12px;
 
   :deep(.customColor) {
     width: 28px;

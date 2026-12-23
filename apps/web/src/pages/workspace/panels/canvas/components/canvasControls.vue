@@ -19,16 +19,16 @@
             :aria-pressed="assetsVisible"
             aria-label="素材库"
             @click="assetsVisible = !assetsVisible">
-            <icon-folders :size="18" />
+            <icon-folders :size="16" />
           </el-button>
         </el-tooltip>
         <!-- trigger 用 contextmenu 是为了让整理按钮只由 arrangeNodes 控制显隐，同时仍保留点击外部自动关闭 -->
         <el-tooltip :showArrow="false" content="整理画布" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]" :disabled="undoPopoverVisible">
           <span class="toolTrigger">
-            <el-popover trigger="contextmenu" placement="top-start" :width="180" v-model:visible="undoPopoverVisible">
+            <el-popover trigger="contextmenu" placement="top-start" :showArrow="false" :width="180" v-model:visible="undoPopoverVisible">
               <template #reference>
                 <el-button class="toolButton" text :disabled="!canArrange" aria-label="整理画布" @click="arrangeNodes">
-                  <icon-sitemap :size="18" />
+                  <icon-sitemap :size="16" />
                 </el-button>
               </template>
               <div class="zoomMenu">
@@ -45,7 +45,7 @@
             :aria-pressed="showMap"
             aria-label="显示或隐藏地图"
             @click="showMap = !showMap">
-            <icon-map :size="18" />
+            <icon-map :size="16" />
           </el-button>
         </el-tooltip>
         <el-tooltip :showArrow="false" :content="snapEnabled ? '关闭网格吸附' : '开启网格吸附'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
@@ -56,7 +56,7 @@
             :aria-pressed="snapEnabled"
             aria-label="网格吸附"
             @click="snapEnabled = !snapEnabled">
-            <icon-magnet :size="18" />
+            <icon-magnet :size="16" />
           </el-button>
         </el-tooltip>
         <el-tooltip :showArrow="false" :content="showEdges ? '隐藏连线' : '显示连线'" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
@@ -67,12 +67,12 @@
             :aria-pressed="showEdges"
             aria-label="显示或隐藏连线"
             @click="showEdges = !showEdges">
-            <icon-arrow-guide :size="18" />
+            <icon-arrow-guide :size="16" />
           </el-button>
         </el-tooltip>
         <el-tooltip :showArrow="false" content="适应视图" placement="top" :hideAfter="0" :enterable="false" :triggerKeys="[]">
           <el-button class="toolButton" text aria-label="适应视图" @click="fitView({ duration: 250 })">
-            <icon-focus-centered :size="18" />
+            <icon-focus-centered :size="16" />
           </el-button>
         </el-tooltip>
         <el-tooltip :showArrow="false"
@@ -83,7 +83,7 @@
           :triggerKeys="[]"
           :disabled="zoomMenuVisible">
           <span class="toolTrigger">
-            <el-popover v-model:visible="zoomMenuVisible" trigger="click" placement="top-start" :width="216">
+            <el-popover v-model:visible="zoomMenuVisible" trigger="click" placement="top-start" :showArrow="false" :width="188">
               <template #reference>
                 <el-button
                   class="toolButton zoomButton"
@@ -96,7 +96,7 @@
               <div class="zoomMenu">
                 <el-input-number
                   class="zoomInput"
-                  :model-value="zoomPercent"
+                  :modelValue="zoomPercent"
                   :min="20"
                   :max="800"
                   :controls="false"
@@ -211,7 +211,7 @@ async function undoArrange() {
 <style lang="scss" scoped>
 .canvasMiniMap.vue-flow__minimap { bottom: 46px; }
 
-@container canvasWorkspace (max-width: 1040px) {
+@container canvasWorkspace (max-width: 620px) {
   .canvasControlsPanel.vue-flow__panel { bottom: 46px; }
   .canvasMiniMap.vue-flow__minimap { bottom: 92px; }
 }
@@ -228,7 +228,7 @@ async function undoArrange() {
   }
 
   .toolButton {
-    width: 28px;
+    width: 27px;
     height: 28px;
     flex-shrink: 0;
     margin-left: 0;
@@ -263,6 +263,8 @@ async function undoArrange() {
   .zoomInput {
     width: 100%;
   }
+
+  gap: 3px;
 
   .zoomAction {
     justify-content: flex-start;

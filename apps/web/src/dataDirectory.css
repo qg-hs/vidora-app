@@ -1,52 +1,98 @@
 :root {
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --controlRadius: 8px;
-  --primaryInk: #000;
+  --surface: var(--el-bg-color);
+  --panel: var(--el-bg-color-overlay);
+  --ink: var(--el-text-color-primary);
+  --muted: var(--el-text-color-secondary);
+  --line: var(--el-border-color);
+  --accent: var(--el-color-primary);
+  --focus: var(--el-color-primary);
+  --danger: var(--el-color-danger);
+  --primaryInk: #151515;
+  --primaryHoverMix: #fff;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--el-bg-color); color: var(--el-text-color-primary); }
-main { max-width: 720px; margin-inline: auto; padding: 18px 22px; }
-.description { display: flex; align-items: center; gap: 9px; margin-bottom: 13px; }
-.description img { display: block; flex: none; }
-.description p { margin: 0; color: var(--el-text-color-regular); }
-.pathRow { display: flex; align-items: center; gap: 8px; }
+[hidden] { display: none !important; }
+body { display: grid; grid-template-columns: 54fr 46fr; margin: 0; min-height: 100vh; background: var(--surface); color: var(--ink); }
+.filmPane { position: relative; isolation: isolate; overflow: hidden; background: #0d1110; min-height: 100%; }
+.filmPane::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, #060b0a25, transparent 35%, #060b0a45 59%, #060b0aee 100%),
+    linear-gradient(90deg, #060b0a24, transparent 40%, #060b0a60);
+}
+.filmWall { position: absolute; top: -14%; left: -13%; width: 126%; height: 128%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; transform: rotate(-11deg); }
+.reel { min-width: 0; }
+.reelTrack { display: flex; flex-direction: column; animation: filmRoll 32s linear infinite; }
+.reel:nth-child(1) .reelTrack { animation-delay: -11s; }
+.reel:nth-child(2) .reelTrack { animation-direction: reverse; animation-duration: 37s; animation-delay: -22s; }
+.reel:nth-child(3) .reelTrack { animation-duration: 28s; animation-delay: -17s; }
+.reelGroup { display: flex; flex-direction: column; flex: none; gap: 11px; padding-bottom: 11px; }
+.frame { width: 100%; flex: none; aspect-ratio: 16/9; border-radius: 7px; background: #252d2c url("./assets/setupFilmAtlas.jpg") no-repeat; background-size: 300% 300%; box-shadow: 0 3px 8px #0004; }
+@keyframes filmRoll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+.brand { position: absolute; z-index: 2; left: 32px; bottom: 32px; display: flex; align-items: center; gap: 12px; color: #fff; font-size: 32px; font-weight: 650; letter-spacing: -.035em; }
+main { display: grid; place-items: center; min-width: 0; padding: 46px clamp(24px, 4vw, 52px); }
+.formContent { width: 100%; max-width: 377px; }
+h1 { margin: 0 0 9px; font-size: 29px; line-height: 1.2; font-weight: 680; letter-spacing: -.035em; }
+p { margin: 0; color: var(--muted); }
+form { margin-top: 24px; }
+.pathHeader { display: flex; align-items: center; justify-content: space-between; min-height: 25px; margin-bottom: 6px; }
+label { font-size: 12px; font-weight: 650; }
+.pathRow {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 7px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+}
+.pathRow svg { flex: 0 0 19px; width: 19px; color: var(--muted); }
+.pathRow:focus-within { border-color: var(--focus); }
+.pathRow:has(input[aria-invalid="true"]) { border-color: var(--danger); }
 .pathRow input {
   flex: 1;
   min-width: 0;
-  padding: 0 10px;
-  background: var(--el-fill-color-blank);
-  color: var(--el-text-color-primary);
-  font: 13px ui-monospace, "SFMono-Regular", Consolas, monospace;
+  border: 0;
+  padding: 5px 2px;
+  background: transparent;
+  color: var(--ink);
+  font: 13px/1.45 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  text-overflow: ellipsis;
 }
-.pathRow input, button {
-  height: 34px;
-  border: 1px solid var(--el-border-color);
-  border-radius: var(--controlRadius);
-}
-.pathRow input:focus { border-color: var(--el-color-primary); outline: none; }
-.pathRow input[aria-invalid="true"] { border-color: var(--el-color-danger); }
+.pathRow input:focus { outline: none; text-overflow: clip; }
 button {
   flex: none;
-  padding-inline: 13px;
-  color: var(--el-text-color-primary);
-  background: var(--el-fill-color-light);
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--controlRadius);
+  background: transparent;
+  color: var(--ink);
   font: inherit;
-  font-weight: 550;
+  font-weight: 620;
+  white-space: nowrap;
   cursor: pointer;
 }
-button:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button:disabled { opacity: .58; cursor: default; }
+.browseButton { border-color: var(--line); }
 .browseButton:not(:disabled):hover { background: var(--el-fill-color); }
-.primaryButton {
-  border-color: transparent;
-  background: var(--el-color-primary);
-  color: var(--primaryInk);
+.textButton { padding: 1px 3px; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.error { margin-top: 10px; color: var(--danger); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+footer { display: grid; gap: 24px; margin-top: 12px; }
+footer p { font-size: 12px; }
+.primaryButton { width: 100%; min-height: 42px; padding-inline: 16px; background: var(--accent); color: var(--primaryInk); }
+.primaryButton:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 88%, var(--primaryHoverMix)); }
+@media (prefers-reduced-motion: reduce) {
+  .reelTrack { animation: none; transform: translateY(-12%); }
 }
-.error {
-  margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--el-color-danger);
-  overflow-wrap: anywhere;
+@media (max-width: 720px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  .filmPane { min-height: 225px; }
+  .filmWall { top: -37%; height: 174%; width: 112%; left: -6%; }
+  .brand { left: 22px; bottom: 18px; font-size: 26px; }
+  .brand img { width: 36px; height: 36px; }
+  main { padding: 30px 24px 36px; }
 }

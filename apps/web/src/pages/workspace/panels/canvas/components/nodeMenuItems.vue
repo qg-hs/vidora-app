@@ -199,12 +199,12 @@ defineExpose({ focusFirst, hasKeyboardFocus });
       max-width: 300px;
       margin: 0;
       border: 0;
-      border-radius: 0;
-      padding: 5px 16px;
+      border-radius: var(--ui-radius-small);
+      padding: 4px 12px;
       background: transparent;
       color: var(--el-text-color-regular);
       font: inherit;
-      font-size: var(--el-font-size-base);
+      font-size: 13px;
       line-height: 22px;
       text-align: left;
       cursor: pointer;
@@ -214,7 +214,7 @@ defineExpose({ focusFirst, hasKeyboardFocus });
       &.expanded {
         outline: none;
         background: var(--el-color-primary-light-9);
-        color: var(--el-color-primary);
+        color: var(--vidora-accent-text, var(--el-color-primary));
       }
 
       &:disabled {

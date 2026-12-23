@@ -94,7 +94,7 @@ async function openLink(event: MouseEvent) {
   pre { padding: 12px; overflow: auto; background: var(--el-fill-color-light); white-space: pre; }
   code { font-family: Consolas, monospace; background: var(--el-fill-color-light); padding: 0.1em 0.25em; }
   pre code { padding: 0; background: transparent; }
-  a { color: var(--el-color-primary); text-decoration: underline; }
+  a { color: var(--vidora-accent-text, var(--el-color-primary)); text-decoration: underline; }
   img { max-width: 100%; height: auto; }
   table { border-collapse: collapse; width: 100%; margin: 0.7em 0; }
   td, th { border: 1px solid var(--el-border-color); padding: 6px 10px; min-width: 40px; vertical-align: top; }
@@ -103,7 +103,7 @@ async function openLink(event: MouseEvent) {
   hr { border: 0; border-top: 1px solid var(--el-border-color); margin: 1.2em 0; }
   li[data-item-type="task"] { list-style: none; position: relative; }
   li[data-item-type="task"]::before { content: "☐"; position: absolute; left: -1.4em; }
-  li[data-item-type="task"][data-checked="true"]::before { content: "☑"; color: var(--el-color-primary); }
+  li[data-item-type="task"][data-checked="true"]::before { content: "☑"; color: var(--vidora-accent-text, var(--el-color-primary)); }
   li[data-item-type="task"]:has(> input[type="checkbox"], > label input[type="checkbox"])::before { content: none; }
 }
 </style>

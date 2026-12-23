@@ -45,6 +45,7 @@ if (isTauri()) {
       confirmButtonText: "重启应用",
       cancelButtonText: "稍后",
       type: "error",
+      customClass: "serviceExitDialog",
       showClose: false,
       closeOnClickModal: false,
       closeOnPressEscape: false,
@@ -86,6 +87,19 @@ onBeforeUnmount(registerAppearance());
 html {
   background-color: var(--el-bg-color);
   color: var(--el-text-color-primary);
+}
+
+.serviceExitDialog {
+  --el-messagebox-width: 392px;
+  --el-messagebox-border-radius: 12px;
+  --el-messagebox-padding-primary: 16px;
+  --el-messagebox-font-size: 15px;
+
+  .el-message-box__btns {
+    border-top: 1px solid var(--el-border-color-lighter);
+    margin-top: 14px;
+    padding-top: 12px;
+  }
 }
 
 // ACT: RTL 只改变界面阅读方向，画布坐标、代码和技术值保留从左到右。

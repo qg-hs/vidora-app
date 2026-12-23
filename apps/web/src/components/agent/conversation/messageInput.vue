@@ -50,7 +50,7 @@
       <el-button class="voiceButton" :class="{ voiceActive }" text circle :disabled="!voiceSupported || voiceState === 'stopping' || (!voiceActive && locked)" :aria-label="voiceButtonLabel" :aria-pressed="voiceActive" :title="voiceButtonLabel" @click="voiceActive ? stopVoiceInput() : startVoiceInput()"><icon-microphone :size="18" /></el-button>
       <contextUsagePopover v-model:visible="contextMenuVisible" :usage="contextUsage" :stats="stats" :contextWindow="contextWindow" :disabled="voiceActive" />
       <el-button v-if="running" class="stopButton" text circle :disabled="stopping" aria-label="停止生成" title="停止生成" @click="emit('stop')"><icon-player-stop-filled :size="14" /></el-button>
-      <el-button class="sendButton" type="primary" circle :disabled="voiceActive ? voiceState === 'stopping' : locked || (running && !!editingId)" :aria-label="voiceActive ? voiceButtonLabel : sendLabel" :title="voiceActive ? voiceButtonLabel : sendTitle" @click="voiceActive ? stopVoiceInput() : submitDraft()">
+      <el-button class="sendButton" type="primary" circle :disabled="voiceActive ? voiceState === 'stopping' : locked || (running && !!editingId) || (!running && !modelAvailable)" :aria-label="voiceActive ? voiceButtonLabel : sendLabel" :title="voiceActive ? voiceButtonLabel : sendTitle" @click="voiceActive ? stopVoiceInput() : submitDraft()">
         <icon-player-stop-filled v-if="voiceActive" :size="14" />
         <icon-arrow-up v-else :size="16" />
       </el-button>
@@ -80,7 +80,7 @@ import useVoiceInput from "./useVoiceInput";
 import xSender, { type AnyTagProps } from "x-sender";
 import "x-sender/lib/XSender.css";
 
-const props = defineProps<{ active: boolean; disabled: boolean; busy: boolean; remoteRunning: boolean; stopping: boolean; submitting: boolean; deletingId?: string; directory?: string; contextUsage?: AgentContext; stats?: AgentStats; contextWindow: number }>();
+const props = defineProps<{ active: boolean; modelAvailable: boolean; disabled: boolean; busy: boolean; remoteRunning: boolean; stopping: boolean; submitting: boolean; deletingId?: string; directory?: string; contextUsage?: AgentContext; stats?: AgentStats; contextWindow: number }>();
 const emit = defineEmits<{ submit: [mode?: "steer" | "followUp"]; stop: [] }>();
 const selectedModel = defineModel<string>("selectedModel", { required: true });
 const reasoningEffort = defineModel<string>("reasoningEffort", { required: true });
@@ -163,6 +163,7 @@ watch(running, value => {
 
 function submitDraft(mode: "steer" | "followUp" = "followUp") {
   if (locked.value || !props.active || (running.value && editingId.value)) return;
+  if (!running.value && !props.modelAvailable) return ElMessage.warning("请先选择模型");
   if (selectedSkill.value) {
     const command = skillCommand.exec(getDraftContent());
     if (command && command[1] !== selectedSkill.value.name) {
@@ -760,15 +761,15 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
   .messageInput {
     --chat-text: var(--el-text-color-primary);
     --chat-text-placeholder: var(--el-text-color-placeholder);
-    --chat-rect-padding: 12px;
+    --chat-rect-padding: 10px;
     --chat-mention-text: var(--el-color-primary);
     position: relative;
     flex-shrink: 0;
-    margin: 0 12px 8px;
+    margin: 0 9px 6px;
     border: 1px solid var(--el-border-color-light);
-    border-radius: calc(var(--ui-radius) * 2.75);
+    border-radius: var(--ui-radius-large);
     background: var(--el-bg-color);
-    box-shadow: 0 4px 16px rgb(0 0 0 / 8%);
+    box-shadow: none;
 
     &:focus-within {
       border-color: var(--el-color-primary-light-5);
@@ -798,7 +799,7 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
         z-index: 12;
         overflow: auto;
         padding: 12px;
-        border-radius: calc(var(--ui-radius) * 2.75);
+        border-radius: var(--ui-radius-large);
         background: var(--el-bg-color);
         color: var(--el-text-color-placeholder);
         font-size: 14px;
@@ -812,7 +813,7 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
           align-items: center;
           gap: 10px;
           min-height: 24px;
-          color: var(--el-color-primary);
+          color: var(--vidora-accent-text, var(--el-color-primary));
 
           .voiceWave {
             display: inline-flex;
@@ -886,17 +887,17 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
     }
 
     .draftAttachments {
-      padding: 12px 12px 0;
+      padding: 8px 9px 0;
     }
 
     .selectedSkill {
       display: flex;
       align-items: center;
       gap: 4px;
-      padding: 8px 12px 0;
-      color: var(--el-color-primary);
-      font-size: 14px;
-      font-weight: 600;
+      padding: 6px 9px 0;
+      color: var(--vidora-accent-text, var(--el-color-primary));
+      font-size: 12px;
+      font-weight: 550;
 
       > span {
         overflow: hidden;
@@ -938,7 +939,7 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
       vertical-align: middle;
       border-radius: var(--el-border-radius-small);
       background: var(--el-color-primary-light-9);
-      color: var(--el-color-primary);
+      color: var(--vidora-accent-text, var(--el-color-primary));
       white-space: normal;
       overflow-wrap: anywhere;
       cursor: pointer;
@@ -956,8 +957,9 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
       display: flex;
       justify-content: flex-end;
       align-items: center;
-      gap: 4px;
-      padding: 2px 8px 6px;
+      gap: 2px;
+      padding: 3px 6px 6px;
+      flex-wrap: wrap;
 
       > .el-button {
         margin-left: 0;
@@ -965,6 +967,7 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
 
       .modelPopover {
         flex: 1;
+        min-width: 84px;
         margin-right: auto;
       }
 
@@ -989,7 +992,7 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
 
         &.voiceActive {
           background-color: var(--el-color-primary);
-          color: white;
+          color: var(--vidora-primary-ink, var(--el-color-white));
           box-shadow: 0 0 0 4px var(--el-color-primary-light-8);
         }
       }
@@ -1003,11 +1006,13 @@ defineExpose({ getDraft, clearDraft, fillPrompt, editMessage, cancelEdit, restor
       }
 
       .sendButton {
-        width: 34px;
-        height: 34px;
+        width: 30px;
+        height: 30px;
         flex-shrink: 0;
         margin: 0;
         border: none;
+        border-radius: var(--ui-radius);
+        color: var(--vidora-primary-ink, var(--el-color-white));
       }
     }
   }

@@ -308,7 +308,7 @@ function mediaError(event: Event) {
     align-items: center;
     gap: 10px;
     padding: 10px 2px 0;
-    .playButton { width: 30px; height: 30px; color: var(--el-color-primary); border-color: var(--el-color-primary-light-8); background: var(--el-color-primary-light-9); }
+    .playButton { width: 30px; height: 30px; color: var(--vidora-accent-text, var(--el-color-primary)); border-color: var(--el-color-primary-light-8); background: var(--el-color-primary-light-9); }
     .timeLabel { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--el-text-color-secondary); > span:first-child { color: var(--el-text-color-primary); } .timeSeparator { opacity: 0.5; } }
     .volumeControl {
       display: flex;

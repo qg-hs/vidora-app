@@ -57,6 +57,7 @@ import { ElMessage } from "element-plus";
 import { useWorkspaceStore } from "@/stores/workspace";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { stopAgent } from "@/lib/agentControl";
+import { waitForControlValue } from "@/lib/mcpControl";
 import type { AgentConversation, AgentHistory, AgentMessage, AgentWorkState } from "./types";
 import type { AgentEvent, AgentMention, AgentSubAgent } from "@vidora/server/agent/types";
 import agentMenu from "./menu.vue";
@@ -104,13 +105,17 @@ const pendingEvents = new Map<number, AgentEvent[]>();
 function captureMentionInsertion() {
   const key = conversationKey.value;
   const directory = workspaceStore.project?.directory;
-  const insert = conversationRefs.get(key)?.captureMentionInsertion();
+  const ready = initialized.value;
+  const insert = ready ? conversationRefs.get(key)?.captureMentionInsertion() : undefined;
   return async (mention: AgentMention) => {
-    if (!directory || directory !== workspaceStore.project?.directory || key !== conversationKey.value) throw new Error(translate("引用失败，请重试"));
+    if (!directory || directory !== workspaceStore.project?.directory || (ready && key !== conversationKey.value)) throw new Error(translate("引用失败，请重试"));
     visible.value = true;
+    // 首次从画布引用时，等待 Agent 恢复历史会话，避免写入尚未初始化的临时会话。
+    if (!ready) await waitForControlValue(() => initialized.value ? conversationKey.value : undefined, AbortSignal.timeout(20_000));
     await nextTick();
-    if (!insert || !visible.value || directory !== workspaceStore.project?.directory || key !== conversationKey.value) throw new Error(translate("引用失败，请重试"));
-    await insert(mention);
+    const target = ready ? insert : conversationRefs.get(conversationKey.value)?.captureMentionInsertion();
+    if (!target || !visible.value || directory !== workspaceStore.project?.directory || (ready && key !== conversationKey.value)) throw new Error(translate("引用失败，请重试"));
+    await target(mention);
   };
 }
 
@@ -448,7 +453,7 @@ watch(() => workspaceStore.project?.directory, directory => {
   branchingId.value = undefined;
   historyLoading.value = false;
   showConversation(null);
-  if (visible.value && directory) void loadHistory(true);
+  if (directory) void loadHistory(true);
 }, { immediate: true, flush: "sync" });
 watch(visible, active => {
   if (active && !initialized.value) void loadHistory(true);
@@ -478,7 +483,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   box-sizing: border-box;
-  padding-bottom: 8px;
+  padding-bottom: 4px;
   overflow: hidden;
   font-size: 13px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;

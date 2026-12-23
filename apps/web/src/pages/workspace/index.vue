@@ -25,8 +25,16 @@
         :fileAction="performFileAction"
         :saveNode="saveDocumentNode" />
     </keep-alive>
-    <workspaceMenu class="workspaceMenu" @openSettings="settingsVisible = true" />
+    <workspaceMenu v-model:agentVisible="agentVisible" class="workspaceMenu" @openSettings="settingsVisible = true" />
     <div class="workspaceTools">
+      <div v-if="activePanel === 'document'" class="documentProject">
+        <icon-folder :size="15" aria-hidden="true" />
+        <span class="projectName" :title="workspaceStore.project?.name">{{ workspaceStore.project?.name }}</span>
+        <el-divider direction="vertical" />
+        <el-button class="documentCanvasButton" text aria-label="切换画布" :disabled="settingsVisible" @click="openCanvasPicker">
+          <span>{{ currentCanvasName }}</span><icon-chevron-down :size="14" aria-hidden="true" />
+        </el-button>
+      </div>
       <el-segmented :modelValue="activePanel" class="panelSwitcher" :options="panelOptions" size="small" aria-label="切换面板" @change="switchPanel">
         <template #default="{ item }">
           <span class="panelOption">
@@ -36,11 +44,12 @@
         </template>
       </el-segmented>
       <div class="bottomTools">
-        <el-card v-if="activePanel === 'canvas'" class="toolMenu" shadow="never" :bodyStyle="{ padding: '2px 4px' }">
+        <el-card v-if="activePanel === 'canvas'" class="toolMenu" shadow="never" :bodyStyle="{ padding: '3px 4px' }">
           <div class="toolMenuContent" role="toolbar" aria-label="画布工具">
             <el-tooltip content="添加节点" placement="top" :showArrow="false" :hideAfter="0" :enterable="false" :triggerKeys="[]">
-              <el-button class="toolButton addNodeButton" :disabled="!canvasPanelRef?.canvasReady || settingsVisible" aria-label="添加节点" aria-haspopup="menu" @click="canvasPanelRef?.addNodeAtPointer()">
-                <icon-plus :size="18" aria-hidden="true" />
+              <el-button class="toolButton addNodeButton" type="primary" :disabled="!canvasPanelRef?.canvasReady || settingsVisible" aria-label="添加节点" aria-haspopup="menu" @click="canvasPanelRef?.addNodeAtPointer()">
+                <icon-plus :size="16" aria-hidden="true" />
+                <span class="addNodeLabel">添加节点</span>
               </el-button>
             </el-tooltip>
             <el-tooltip :content="selectedTool === 'move' ? '移动工具，点击切换为抓手' : '抓手工具，点击切换为移动'" placement="top" :showArrow="false" :hideAfter="0" :enterable="false" :triggerKeys="[]">
@@ -61,15 +70,6 @@
             </el-tooltip>
           </div>
         </el-card>
-        <el-tooltip v-if="!agentVisible" content="Vidora Agent" placement="top" :showArrow="false" :hideAfter="0">
-          <el-button
-            class="agentButton"
-            :class="{ standalone: activePanel !== 'canvas' }"
-            :aria-expanded="agentVisible"
-            aria-label="Vidora Agent"
-            aria-controls="agentPanel"
-            @click="agentVisible = !agentVisible"></el-button>
-        </el-tooltip>
       </div>
     </div>
     <floatingAgent ref="floatingAgentRef" v-model="agentVisible" :inert="workspaceStore.projectLoadingVisible" @resize="agentWidth = $event" />
@@ -82,7 +82,7 @@ import { translate } from "@vidora/i18n/vue";
 import { computed, defineAsyncComponent, nextTick, onMounted, onScopeDispose, provide, ref, shallowRef, watch, type ComponentPublicInstance } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import axios from "axios";
-import { IconVector, IconFileText, IconPointer, IconHandStop, IconPlus, IconSearch } from "@tabler/icons-vue";
+import { IconVector, IconFileText, IconPointer, IconHandStop, IconPlus, IconSearch, IconFolder, IconChevronDown } from "@tabler/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import settings from "@/components/settings/index.vue";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -114,7 +114,10 @@ const panelOptions = [
   { label: "画布", value: "canvas", icon: IconVector },
   { label: "文档", value: "document", icon: IconFileText },
 ];
-const agentVisible = ref(true);
+const agentVisible = ref(!!workspaceStore.pendingAgentMessage && workspaceStore.pendingAgentMessage.directory === workspaceStore.project?.directory);
+watch(() => workspaceStore.pendingAgentMessage, message => {
+  if (message?.directory && message.directory === workspaceStore.project?.directory) agentVisible.value = true;
+});
 const floatingAgentRef = ref<InstanceType<typeof floatingAgent>>();
 const agentWidth = ref(0);
 const settingsVisible = ref(false);
@@ -123,6 +126,10 @@ function openSettingsPanel(id: string) { return settingsDialog.value?.openPanel(
 provide("openSettingsPanel", openSettingsPanel);
 defineExpose({ openSettingsPanel });
 const canvasPanelRef = ref<InstanceType<typeof canvasPanel>>();
+const currentCanvasName = computed(() => canvasPanelRef.value?.canvasId?.split("/").at(-1)?.replace(/\.json$/i, "") || translate("选择画布"));
+async function openCanvasPicker() {
+  if (await switchPanel("canvas")) canvasPanelRef.value?.openCanvasPicker();
+}
 watch(() => canvasPanelRef.value?.canvasListReady, ready => {
   workspaceStore.projectLoading = !ready;
 }, { immediate: true });
@@ -245,6 +252,7 @@ onBeforeRouteLeave(async () => {
     const leave = await ElMessageBox.confirm(`无法保存项目：${message}。文件或目录可能已被移动或删除。仍然退出将丢弃尚未保存的修改。`, "项目未保存", {
       type: "warning",
       confirmButtonText: "仍然退出",
+      confirmButtonType: "danger",
       cancelButtonText: "留在项目",
       closeOnClickModal: false,
     }).then(
@@ -362,11 +370,13 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
   :deep(.balanceCard),
   :deep(.canvasControlsCard),
   .panelSwitcher,
+  .documentProject,
   .toolMenu {
-    background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-    backdrop-filter: blur(6px);
+    border-radius: var(--ui-radius);
+    background: color-mix(in srgb, var(--el-bg-color-overlay) 76%, transparent);
+    backdrop-filter: blur(12px);
     border-color: var(--el-border-color-light);
-    box-shadow: var(--el-box-shadow-light);
+    box-shadow: none;
   }
 
   .canvasPanel {
@@ -385,7 +395,7 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
   .workspaceMenu {
     position: absolute;
     top: 15px;
-    left: 15px;
+    right: calc(15px + var(--agentWidth, 0px));
     z-index: 5;
   }
 
@@ -396,18 +406,50 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
     container: workspaceTools / inline-size;
     pointer-events: none;
 
+    .documentProject {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(50% - 90px);
+      height: 34px;
+      padding: 0 6px 0 8px;
+      border: 1px solid var(--el-border-color-light);
+      color: var(--el-text-color-primary);
+      font-size: 13px;
+      font-weight: 550;
+      pointer-events: auto;
+
+      > svg { flex-shrink: 0; color: var(--el-text-color-secondary); }
+      .projectName { min-width: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .el-divider { margin: 0; flex: none; }
+      .documentCanvasButton {
+        min-width: 0;
+        margin: 0;
+        height: 28px;
+        padding: 0 4px;
+        font-size: 12px;
+        :deep(> span) { display: flex; align-items: center; gap: 3px; min-width: 0; }
+        span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        svg { flex-shrink: 0; }
+      }
+    }
+
     .panelSwitcher {
-      --el-border-radius-base: var(--ui-radius-large);
+      --el-border-radius-base: var(--ui-radius);
       --el-segmented-color: var(--el-text-color-secondary);
-      --el-segmented-item-selected-color: var(--el-color-white);
-      --el-segmented-item-selected-bg-color: var(--el-color-primary);
-      --el-segmented-item-hover-bg-color: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+      --el-segmented-item-selected-color: var(--el-color-primary);
+      --el-segmented-item-selected-bg-color: var(--el-color-primary-light-9);
+      --el-segmented-item-hover-bg-color: var(--el-fill-color-light);
       position: absolute;
       top: 15px;
       left: 50%;
       z-index: 5;
-      min-height: 28px;
-      padding: 2px;
+      min-height: 34px;
+      padding: 3px;
       border: 1px solid var(--el-border-color-light);
       font-size: 12px;
       transform: translateX(-50%);
@@ -418,9 +460,9 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
         align-items: center;
         justify-content: center;
         gap: 4px;
-        padding: 0 2px;
-        line-height: 22px;
-        font-weight: 500;
+        padding: 0 6px;
+        line-height: 24px;
+        font-weight: 550;
       }
     }
 
@@ -431,7 +473,6 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
       z-index: 5;
       display: flex;
       align-items: center;
-      gap: 8px;
       transform: translateX(-50%);
       pointer-events: auto;
 
@@ -451,174 +492,31 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
             padding: 0;
 
             &.addNodeButton {
-              margin-right: 6px;
-              color: var(--el-bg-color);
-              background: var(--el-text-color-primary);
-              border-color: transparent;
+              width: auto;
+              min-width: 28px;
+              padding: 0 8px;
+              margin-right: 3px;
+              font-size: 12px;
+              font-weight: 550;
+              color: var(--vidora-primary-ink, var(--el-color-white));
 
-              &:hover { opacity: 0.85; }
-              &.is-disabled { opacity: 0.45; }
+              :deep(> span) { display: inline-flex; align-items: center; gap: 4px; }
             }
-          }
-
-          .toolTrigger { display: inline-flex; }
-
-          .el-divider { margin: 0; }
-        }
-      }
-
-      .agentButton {
-        position: absolute;
-        left: calc(100% + 8px);
-        width: 34px;
-        height: 34px;
-        flex-shrink: 0;
-        margin: 0;
-        padding: 0;
-        border: 1px solid color-mix(in srgb, #6edfdc 30%, var(--el-border-color-light));
-        border-radius: 50%;
-        background: linear-gradient(145deg, color-mix(in srgb, #96f9f0 15%, var(--el-bg-color-overlay)), var(--el-bg-color-overlay) 65%,
-          color-mix(in srgb, #8588ff 18%, var(--el-bg-color-overlay)));
-        box-shadow: inset 0 1px 0 #ffffff52;
-        color: #f4fffe;
-        overflow: hidden;
-        isolation: isolate;
-        transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
-
-        &.standalone {
-          position: relative;
-          left: auto;
-        }
-
-        &::before,
-        &::after {
-          content: "";
-          position: absolute;
-          inset: 4px;
-          border-radius: 50%;
-          pointer-events: none;
-        }
-
-        &::before {
-          z-index: -2;
-          background: radial-gradient(ellipse at 22% 15%, #adfff0, transparent 50%), radial-gradient(ellipse at 85% 85%, #b29aff, transparent 55%),
-            radial-gradient(ellipse at 85% 20%, #25dccc, transparent 50%), linear-gradient(150deg, #10aec1, #3765c6 60%, #765bd3);
-          animation: agentFlow 5.4s linear infinite;
-          filter: saturate(1.05);
-          transition: filter 180ms ease;
-        }
-
-        &::after {
-          z-index: -1;
-          background: radial-gradient(ellipse 12% 18% at 50% 50%, #ffffffa6, #d3fff773 35%, transparent 80%),
-            radial-gradient(ellipse at 32% 18%, #ffffff99, transparent 42%), radial-gradient(ellipse at 65% 95%, #17246070, transparent 65%);
-          background-size: 160% 160%, 100% 100%, 100% 100%;
-          background-position: 75% 85%, 0 0, 0 0;
-          background-repeat: no-repeat;
-          box-shadow: inset 0 0 0 1px #ffffff52, inset 0 2px 3px #ffffff80, inset 0 -3px 6px #16305b73;
-          animation: agentShine 3.2s linear infinite;
-        }
-
-        &:hover::before {
-          filter: saturate(1.2);
-        }
-
-        &:hover {
-          transform: translateY(-1px);
-          border-color: #87f2eb99;
-          box-shadow: inset 0 1px 0 #ffffff70;
-        }
-
-        &:active {
-          transform: scale(0.95);
-        }
-
-        &:focus-visible {
-          outline: 2px solid var(--el-color-primary);
-          outline-offset: 3px;
-        }
-
-        .agentLogo {
-          width: 24px;
-          height: 24px;
-          flex-shrink: 0;
-          background: currentColor;
-          mask-size: contain;
-          mask-position: center;
-          mask-repeat: no-repeat;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          transition: none;
-
-          &::before,
-          &::after {
-            animation: none;
           }
         }
       }
     }
+
+    @container workspaceTools (max-width: 760px) {
+      .panelSwitcher { top: 55px; }
+      .documentProject { max-width: calc(100% - 154px); }
+    }
+
+    @container workspaceTools (max-width: 460px) {
+      .documentProject > svg { display: none; }
+      .documentProject .projectName { max-width: 68px; }
+      .bottomTools .toolMenu .toolMenuContent .addNodeLabel { display: none; }
+    }
   }
 }
-
-@keyframes agentFlow {
-  from {
-    transform: rotate(0deg) scale(1);
-  }
-  25% {
-    transform: rotate(90deg) scale(1.06, 1.02);
-  }
-  50% {
-    transform: rotate(180deg) scale(1.02, 1.06);
-  }
-  75% {
-    transform: rotate(270deg) scale(1.05, 1.03);
-  }
-  to {
-    transform: rotate(360deg) scale(1);
-  }
-}
-
-@keyframes agentShine {
-  0%,
-  100% {
-    background-size: 160% 160%, 100% 100%, 100% 100%;
-    background-position: 75% 85%, 0 0, 0 0;
-  }
-  12.5% {
-    background-position: 40% 98%, 0 0, 0 0;
-  }
-  25% {
-    background-size: 180% 140%, 100% 100%, 100% 100%;
-    background-position: 10% 75%, 0 0, 0 0;
-  }
-  37.5% {
-    background-position: 2% 40%, 0 0, 0 0;
-  }
-  50% {
-    background-size: 160% 160%, 100% 100%, 100% 100%;
-    background-position: 25% 10%, 0 0, 0 0;
-  }
-  62.5% {
-    background-position: 60% 2%, 0 0, 0 0;
-  }
-  75% {
-    background-size: 140% 180%, 100% 100%, 100% 100%;
-    background-position: 95% 25%, 0 0, 0 0;
-  }
-  87.5% {
-    background-position: 98% 60%, 0 0, 0 0;
-  }
-}
-.helpMenu {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-
-  .helpAction {
-    justify-content: flex-start;
-    margin-left: 0;
-  }
-}
-
 </style>

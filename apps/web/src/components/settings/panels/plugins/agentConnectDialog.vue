@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="连接远程 Agent" width="min(520px, calc(100vw - 32px))" alignCenter appendToBody :closeOnClickModal="false" :closeOnPressEscape="!saving" :showClose="!saving" @closed="emit('closed')">
+  <el-dialog class="settingsSubDialog" v-model="visible" title="连接远程 Agent" width="min(520px, calc(100vw - 32px))" alignCenter appendToBody :closeOnClickModal="false" :closeOnPressEscape="!saving" :showClose="!saving" @closed="emit('closed')">
     <el-form labelPosition="top" :disabled="saving" @submit.prevent="connect">
       <el-form-item label="标识"><el-input v-model="name" placeholder="例如 storyAgent" autocomplete="off" :maxlength="96" /></el-form-item>
       <el-form-item label="Agent Card URL"><el-input v-model="cardUrl" placeholder="https://example.com/.well-known/agent-card.json" autocomplete="off" /></el-form-item>

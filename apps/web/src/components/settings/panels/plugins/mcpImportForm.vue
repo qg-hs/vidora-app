@@ -82,7 +82,8 @@ onBeforeUnmount(() => {
   inspectController?.abort();
   fileReader?.abort();
 });
-defineExpose({ importServers, ready });
+const dirty = computed(() => !!source.value.trim() || !!fileName.value || !!packagePayload.value);
+defineExpose({ importServers, ready, dirty });
 
 function errorMessage(cause: unknown) {
   return axios.isAxiosError(cause) ? cause.response?.data?.message || cause.message : cause instanceof Error ? cause.message : translate("导入失败");

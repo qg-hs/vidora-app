@@ -1,0 +1,3363 @@
+<!doctype html>
+<html lang="en" data-visualize-standalone>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Vidora System Dialogs</title>
+<style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
+
+</head>
+<body>
+<iframe id="codex-visualization" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Vidora System Dialogs" data-srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot; data-visualize-standalone&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#x27;none&#x27;; script-src &#x27;unsafe-inline&#x27; &#x27;unsafe-eval&#x27; &#x27;wasm-unsafe-eval&#x27; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src &#x27;unsafe-inline&#x27; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#x27;none&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;&quot;&gt;
+&lt;title&gt;Vidora System Dialogs&lt;/title&gt;
+&lt;style&gt;:root {
+  color-scheme: light dark;
+  background-color: var(
+    --background,
+    var(--color-background-primary, light-dark(rgb(255 255 255), rgb(24 24 24)))
+  ) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --color-background-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --card: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --card-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --popover: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255), rgb(45 45 45))
+  );
+  --popover-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --primary: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --primary-foreground: var(
+    --color-text-inverse,
+    light-dark(rgb(255 255 255), rgb(13 13 13))
+  );
+  --secondary: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%))
+  );
+  --secondary-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: var(
+    --color-text-secondary,
+    light-dark(rgb(0 0 0 / 60%), rgb(255 255 255 / 49.8%))
+  );
+  --accent: var(
+    --color-background-info,
+    light-dark(rgb(229 242 255), rgb(13 39 63))
+  );
+  --accent-foreground: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --destructive: var(
+    --color-text-warning,
+    light-dark(rgb(226 85 7), rgb(255 133 73))
+  );
+  --border: var(
+    --color-border-secondary,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+  --input: var(
+    --color-border-primary,
+    light-dark(
+      rgb(26 28 31 / 11.8%),
+      color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+    )
+  );
+  --ring: var(
+    --color-ring-primary,
+    light-dark(rgb(51 156 255), rgb(131 195 255 / 76%))
+  );
+  --font-size-base: var(--font-text-md-size, 16px);
+  --blue: light-dark(rgb(51 156 255), rgb(51 156 255));
+  --orange: light-dark(rgb(226 85 7), rgb(251 106 34));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+  --red: light-dark(rgb(224 46 42), rgb(255 103 100));
+  --purple: light-dark(rgb(146 79 247), rgb(173 123 249));
+  --yellow: light-dark(rgb(255 195 0), rgb(255 210 64));
+  --viz-series-1: light-dark(rgb(51 156 255), rgb(131 195 255));
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  /* Keep explicit Plot ranges and sibling HTML keys on the page palette. */
+  --viz-page-series-1: var(--viz-series-1);
+  --viz-page-series-2: var(--viz-series-2);
+  --viz-page-series-3: var(--viz-series-3);
+  --viz-page-series-4: var(--viz-series-4);
+  --viz-page-series-5: var(--viz-series-5);
+  --viz-page-series-6: var(--viz-series-6);
+  --font-sans:
+    -apple-system-body, ui-sans-serif, -apple-system, system-ui, &quot;Segoe UI&quot;,
+    Helvetica, &quot;Apple Color Emoji&quot;, Arial, sans-serif, &quot;Segoe UI Emoji&quot;,
+    &quot;Segoe UI Symbol&quot;;
+  --font-mono:
+    ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;,
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --icon-size: 16px;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --corner-shape: round;
+  --radius: var(--border-radius-lg, 8px);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url(&quot;data:image/svg+xml,%3Csvg xmlns=&#x27;http://www.w3.org/2000/svg&#x27; viewBox=&#x27;0 0 17 17&#x27;%3E%3Cpath d=&#x27;M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z&#x27;/%3E%3C/svg%3E&quot;);
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+}
+
+:root[data-theme=&quot;light&quot;] {
+  color-scheme: light;
+}
+
+:root[data-theme=&quot;dark&quot;] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Keep the floating Page header&#x27;s clearance inside the scrolling document. */
+html[data-visualize-page-header] {
+  padding-block-start: var(--page-header-clearance);
+  scroll-padding-block-start: var(--page-header-clearance);
+}
+
+html[data-visualize-page-inline-inset] &gt; body {
+  padding-inline: var(--page-content-inline-inset);
+}
+
+html &gt; body {
+  /* Preserve MCP aliases for older inline renderers without creating :root cycles. */
+  --color-background-primary: var(
+    --background,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --color-text-primary: var(
+    --foreground,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --color-border-secondary: var(
+    --border,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+
+  margin: 0;
+  padding: var(--visualize-paint-gutter, 0px);
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  font-size: var(--font-size-base);
+  line-height: calc(var(--font-size-base) * 1.625);
+  font-weight: var(--font-weight-normal);
+}
+
+.cursor-interaction {
+  cursor: var(--cursor-interaction, pointer);
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: var(--cursor-interaction, pointer);
+  text-decoration: none;
+  text-underline-offset: 2px;
+  font-weight: inherit;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+li,
+.table {
+  font-family: var(--font-sans);
+}
+
+h1 {
+  font-size: calc(var(--font-size-base) * 1.5);
+  line-height: 1.3333333333;
+}
+
+h2 {
+  font-size: calc(var(--font-size-base) * 1.25);
+  line-height: 1.4;
+}
+h3 {
+  font-size: calc(var(--font-size-base) * 1.125);
+  line-height: 1.5555555556;
+}
+h4 {
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+}
+h5,
+h6 {
+  font-size: var(--font-size-base);
+  line-height: calc(var(--font-size-base) * 1.625);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+b,
+strong,
+th {
+  font-weight: 600;
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: var(--corner-shape);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+pre,
+pre code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: calc(var(--font-size-base) * 0.875);
+  line-height: calc(var(--font-size-base) * 1.625);
+  font-family: var(--font-sans);
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.table :is(th, td):not(:last-child) {
+  padding-inline-end: calc(var(--font-size-base) * 1.5);
+}
+
+.table-responsive &gt; .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead :is(th, td) {
+  border-bottom-color: var(--border-strong, var(--input));
+  padding-block: calc(var(--font-size-base) / 2);
+  line-height: var(--font-size-base);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.table tbody :is(th, td) {
+  padding-block: calc(var(--font-size-base) * 0.625);
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 8px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align=&quot;right&quot;]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align=&quot;center&quot;]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: var(--corner-shape);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+.widget {
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  corner-shape: var(--corner-shape);
+  box-shadow: 0 0 0 0.5px var(--border-strong, var(--border));
+  color: var(--foreground);
+  background: var(--background);
+}
+
+#widget &gt; :not(.card, .widget, .progress) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-codex-dashboard-review-surface]:popover-open {
+  all: initial;
+  position: fixed;
+  inset: 0;
+  cursor: var(--codex-dashboard-review-cursor, crosshair);
+}
+
+/* Also hide previews opened by focus, or still closing as review starts. */
+[data-codex-dashboard-commenting]
+  :is([role=&quot;tooltip&quot;], [data-visualize-tooltip-root]) {
+  display: none !important;
+}
+
+@supports not (top: anchor(top)) {
+  [data-codex-dashboard-annotation-hover] {
+    outline: 2px dashed var(--blue) !important;
+    outline-offset: -2px;
+  }
+}
+
+[data-codex-dashboard-review-overlay]:popover-open,
+[data-codex-dashboard-note-marker] {
+  all: initial;
+}
+
+[data-dashboard-inspection=&quot;available&quot;]:not(:focus-visible) {
+  outline: none;
+}
+
+[data-dashboard-inspection=&quot;current&quot;],
+[data-codex-dashboard-review-overlay]:popover-open {
+  outline: 2px solid var(--blue);
+  outline-offset: min(
+    3px,
+    calc(var(--dashboard-gap, 16px) / 4),
+    calc(var(--visualize-paint-gutter, 5px) - 2px)
+  );
+}
+
+[data-codex-dashboard-review-overlay]:popover-open {
+  position: fixed;
+  position-anchor: auto;
+  left: anchor(left);
+  top: anchor(top);
+  width: anchor-size(width);
+  height: anchor-size(height);
+  position-visibility: anchors-visible;
+  pointer-events: none;
+  /* Annotation targets range from individual table cells to whole blocks. */
+  border-radius: min(var(--radius-2xl), 20%);
+  outline-style: dashed;
+}
+
+[data-codex-dashboard-note-marker] {
+  position: absolute;
+  cursor: var(--codex-dashboard-review-cursor, crosshair);
+  left: 100%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50% 50% 50% 3px;
+  background: var(--color-background-info-solid, var(--blue));
+  box-shadow:
+    0 0 0 1px white,
+    0 4px 8px -2px rgb(0 0 0 / 16%);
+}
+
+[data-codex-dashboard-note-marker]:enabled {
+  pointer-events: auto;
+}
+
+[data-codex-dashboard-note-marker]:enabled:is(:hover, :focus-visible) {
+  scale: 1.08;
+  transform-origin: bottom left;
+}
+
+[data-dashboard-direct-editing]
+  &gt; :is(experimental-dash-block, dash-block)::part(header) {
+  touch-action: auto;
+  user-select: auto;
+}
+
+/* Outside the dot, contrast against the canvas and mask passing gridlines. */
+.viz-point-label {
+  fill: currentColor;
+  stroke: var(--color-background-primary, var(--background));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* Plot can use the dot&#x27;s outline color as the hover fill, hiding the dot. */
+.viz-scatter-trend &gt; g &gt; [data-plot-highlight=&quot;guide&quot;] + circle[data-plot-highlight=&quot;point&quot;]:last-child,
+.viz-scatter-trend:not(:focus-visible) &gt; g &gt; circle[data-plot-highlight=&quot;point&quot;]:only-child {
+  display: none;
+}
+
+.viz-scatter-trend:focus-visible &gt; g &gt; circle[data-plot-highlight=&quot;point&quot;]:only-child {
+  fill: none;
+  stroke: currentColor;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+  --tooltip-ink: var(--foreground);
+}
+
+/* Plot scopes --foreground to the chart. Use the host color for its tooltip. */
+.tooltip.viz-readout {
+  --tooltip-ink: var(--color-text-primary);
+}
+
+/* Outrank pinned Plot styles for appearance only. Plot owns placement and overflow. */
+.tooltip,
+body .tooltip.viz-readout {
+  border: 1px solid var(--border);
+  corner-shape: var(--corner-shape);
+  font-family: var(--font-sans);
+  padding: 5px 12px;
+  border-color: color-mix(
+    in oklab,
+    light-dark(var(--primary-foreground), var(--tooltip-ink)) 5%,
+    transparent
+  );
+  border-radius: var(--radius-2xl);
+  color: light-dark(var(--primary-foreground), var(--tooltip-ink));
+  background: light-dark(var(--tooltip-ink), var(--popover));
+  box-shadow: none;
+  letter-spacing: -0.15px;
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+body .tooltip.viz-readout &gt; strong:only-child {
+  font-weight: inherit;
+}
+
+/* Keep values legible on the inverted surface without dimming series swatches. */
+:root .tooltip.viz-readout &gt; span:has(&gt; b),
+:root .tooltip.viz-readout &gt; span:has(&gt; b) &gt; b,
+:root .tooltip.viz-readout .viz-tooltip-detail {
+  color: inherit;
+}
+
+body .tooltip.viz-readout[data-reading=&quot;single&quot;] &gt; span &gt; .viz-tooltip-label + b,
+body .tooltip.viz-readout :is(.viz-tooltip-label, .viz-tooltip-detail) {
+  opacity: 0.75;
+  font-weight: var(--font-weight-normal);
+}
+
+body .tooltip.viz-readout &gt; span &gt; i {
+  top: 0.5lh;
+  translate: 0 -50%;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+hr {
+  width: 100%;
+  height: 1px;
+  margin-block: 6px;
+  border: 0;
+  background: var(--border);
+}
+
+.nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.progress {
+  display: flex;
+  height: 8px;
+  margin-block: calc((var(--line-height-normal, 1.5em) - 8px) / 2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+}
+
+.progress-bar:only-child {
+  border-radius: var(--radius-full);
+}
+
+.progress-bar {
+  height: 100%;
+  flex-shrink: 0;
+  border: 0;
+  background: var(--viz-series-1);
+}
+
+.viz-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: color-mix(in srgb, var(--foreground) 40%, var(--muted-foreground));
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-family: var(--font-sans);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 1;
+}
+
+small,
+.text-small {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls &gt; .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls &gt; .form-label &gt; :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.nav-link,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+/* Match inline alignment without overriding a containing flex or grid layout. */
+.btn,
+.nav-link,
+.form-control,
+.form-select,
+.form-range,
+.form-check {
+  vertical-align: middle;
+}
+
+.btn,
+.nav-link {
+  --btn-size: calc(12px + 2 * var(--control-spacing, 12px));
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  corner-shape: var(--corner-shape);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: inherit;
+  font-family: var(--font-sans);
+  height: fit-content;
+  min-height: var(--btn-size);
+  padding-inline: var(--control-spacing, 12px);
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+}
+
+.btn {
+  border-color: var(--border);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+}
+
+/* Codex Button size=&quot;compact&quot;; appearance stays with the button variant. */
+.btn-sm {
+  --btn-size: 24px;
+  padding-inline: 8px;
+  font-size: calc(var(--font-size-base) * 12 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 12 / 16), 1px);
+  line-height: 16px;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: var(--cursor-interaction, pointer);
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.nav-link:not(:disabled):not([aria-disabled=&quot;true&quot;]):hover {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.btn-primary {
+  border-color: var(--border);
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: border-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: border-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--muted-foreground);
+  background: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.nav-pills .nav-link {
+  min-width: 0;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.nav-justified .nav-link {
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.nav-pills .nav-link.active {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+/* Shared preview chrome; product styles stay inside each variant. */
+.viz-dotted-background {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--foreground) 14%, transparent) 0.8px,
+    transparent 0.8px
+  );
+  background-position: center;
+  background-size: 16px 16px;
+}
+
+.viz-carousel {
+  position: relative;
+  min-width: 0;
+}
+
+.viz-carousel:has(&gt; .viz-carousel-controls) {
+  min-height: calc(60px + var(--viz-carousel-picker-height, 0px));
+  padding-bottom: 60px;
+}
+
+.viz-carousel &gt; [data-variant][hidden] {
+  display: none !important;
+}
+
+.viz-carousel &gt; [data-variant] {
+  isolation: isolate;
+}
+
+.viz-carousel-controls {
+  --viz-carousel-hover: light-dark(
+    color-mix(in srgb, var(--foreground) 5.4%, transparent),
+    color-mix(in srgb, var(--foreground) 7.8%, transparent)
+  );
+  position: absolute;
+  z-index: 2;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  width: max-content;
+  /* Leave room for the host&#x27;s design-controls launcher at the trailing edge. */
+  max-width: calc(100% - 96px);
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-sans);
+  /* Match the settings dropdown chrome independently of the content font size. */
+  font-size: 13px;
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+  transform: translateX(-50%);
+  user-select: none;
+}
+
+/* Keep authored mockup button styles out of the shared carousel chrome. */
+.viz-carousel-controls button,
+.viz-carousel-picker &gt; summary {
+  display: flex !important;
+  height: auto !important;
+  min-height: 30px;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px;
+  padding: 0 6px !important;
+  -webkit-app-region: no-drag;
+  border: 0 !important;
+  border-radius: 14px !important;
+  color: inherit !important;
+  background: transparent !important;
+  font: inherit !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.viz-carousel-controls &gt; button,
+.viz-carousel-picker &gt; summary {
+  position: relative;
+  isolation: isolate;
+}
+
+.viz-carousel-controls &gt; button {
+  --icon-size: 16px;
+  width: 30px !important;
+  padding: 0 !important;
+}
+
+.viz-carousel-picker &gt; summary {
+  padding-inline: 12px !important;
+}
+
+.viz-carousel-controls .viz-carousel-caret {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin: 0;
+  color: inherit;
+  transform: rotate(180deg);
+}
+
+.viz-carousel-controls &gt; button &gt; svg,
+.viz-carousel-controls .viz-carousel-caret,
+.viz-carousel-count {
+  opacity: 0.5;
+}
+
+.viz-carousel-controls &gt; button::before,
+.viz-carousel-picker &gt; summary::before {
+  position: absolute;
+  z-index: -1;
+  inset: 3px;
+  border-radius: 12px;
+  content: &quot;&quot;;
+  pointer-events: none;
+}
+
+.viz-carousel-controls &gt; button:hover::before,
+.viz-carousel-picker &gt; summary:hover::before {
+  background: var(--viz-carousel-hover);
+}
+
+.viz-carousel-controls &gt; button,
+.viz-carousel-controls [data-lucide],
+.viz-carousel-controls .lucide {
+  flex-shrink: 0;
+}
+
+.viz-carousel-picker {
+  min-width: 0;
+}
+
+.viz-carousel-picker &gt; summary {
+  min-width: 0;
+  list-style: none;
+}
+
+.viz-carousel-picker &gt; summary::-webkit-details-marker {
+  display: none;
+}
+
+.viz-carousel-count {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.viz-carousel-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viz-carousel-options {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  max-height: 240px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 25%));
+}
+
+.viz-carousel-options &gt; button {
+  border-radius: max(0px, calc(var(--radius-lg) - 5px)) !important;
+  width: 100% !important;
+  min-height: 28px;
+  justify-content: flex-start !important;
+  padding: 4px 8px !important;
+  font-size: var(--font-size-small) !important;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.viz-carousel-options &gt; [aria-current=&quot;true&quot;],
+.viz-carousel-options &gt; button:hover {
+  background: var(--viz-carousel-hover) !important;
+}
+
+.btn:disabled,
+.nav-link:disabled,
+.nav-link[aria-disabled=&quot;true&quot;] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  padding-inline: calc(4px + var(--control-spacing, 12px) / 2);
+  border-color: var(--input);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--popover) 96%, transparent);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 1.4285714286;
+}
+.form-control:is(
+  [type=&quot;file&quot;],
+  [type=&quot;date&quot;],
+  [type=&quot;datetime-local&quot;],
+  [type=&quot;month&quot;],
+  [type=&quot;week&quot;],
+  [type=&quot;color&quot;]
+) {
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  line-height: 18px;
+}
+.form-control:is(
+  [type=&quot;date&quot;],
+  [type=&quot;datetime-local&quot;],
+  [type=&quot;month&quot;],
+  [type=&quot;week&quot;]
+) {
+  padding-inline: var(--control-spacing, 12px);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type=&quot;file&quot;] {
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+  padding: 0;
+}
+
+.form-control[type=&quot;file&quot;]::file-selector-button {
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+  min-height: calc(10px + 2 * var(--control-spacing, 12px));
+  padding-inline: var(--control-spacing, 12px);
+  margin-inline-end: var(--control-spacing, 12px);
+}
+
+.form-control[type=&quot;file&quot;]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type=&quot;color&quot;] {
+  width: 40px;
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: var(--corner-shape);
+}
+
+textarea.form-control {
+  height: auto;
+  resize: vertical;
+  min-height: 96px;
+  padding: 8px 10px;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: none;
+}
+.form-control:disabled {
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  opacity: 1;
+}
+.form-control[aria-invalid=&quot;true&quot;] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 20%, transparent);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: fit-content;
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  margin: 0;
+  /* The secondary icon role is 14px at compact density and 16px at web density. */
+  --icon-size: calc(10px + var(--control-spacing, 12px) / 2);
+  /* Settings dropdowns retain a 12px inset and a 4px text-to-chevron gap. */
+  padding: 0 calc(16px + var(--icon-size)) 0 12px;
+  outline: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.6px),
+      var(--muted-foreground) calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.6px),
+      var(--muted-foreground) calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    );
+  background-position:
+    calc(100% - 12px - var(--icon-size) / 2) 50%,
+    calc(100% - 12px - var(--icon-size) * 0.18) 50%;
+  background-repeat: no-repeat;
+  background-size: calc(var(--icon-size) * 0.32) calc(var(--icon-size) * 0.32);
+  cursor: var(--cursor-interaction, default);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+}
+
+.form-select :is(option, optgroup) {
+  color: var(--popover-foreground);
+  background-color: var(--popover);
+}
+
+.form-select :is(option, optgroup):disabled {
+  color: var(--muted-foreground);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.form-select:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.form-select:disabled {
+  opacity: 0.4;
+}
+
+.form-check {
+  display: flex;
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+  corner-shape: round;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  width: calc(10px + var(--control-spacing, 12px) / 2);
+  height: calc(10px + var(--control-spacing, 12px) / 2);
+  border-color: var(--border-strong, var(--input));
+  border-radius: calc(var(--radius-sm) / 2);
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:is(:checked, :indeterminate) {
+  border-color: var(--border-strong, var(--input));
+  background-color: color-mix(in srgb, var(--popover) 96%, transparent);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: &quot;&quot;;
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+  background-color: var(--foreground);
+}
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:indeterminate::before {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 65%;
+  height: 6.65%;
+  margin: auto;
+  border-radius: var(--radius-full);
+  background: var(--foreground);
+  mask: none;
+  content: &quot;&quot;;
+}
+
+.form-check-input[type=&quot;radio&quot;] {
+  border-radius: var(--radius-full);
+  width: 16px;
+  height: 16px;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+
+.form-check-input[type=&quot;radio&quot;]:checked {
+  border: 0;
+  background: radial-gradient(
+    circle,
+    var(--primary-foreground) 0 3px,
+    var(--foreground) 3px
+  );
+  box-shadow: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;]:focus-visible {
+  border-color: var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+.form-check:not(.form-switch) .form-check-input[type=&quot;radio&quot;]:disabled,
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;radio&quot;]:disabled
+  + .form-check-label {
+  opacity: 0.5;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+  content: &quot;&quot;;
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+  border-color: #fff;
+  background: #fff;
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--blue);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+  outline: none;
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--primary);
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  outline: none;
+  border-radius: var(--radius-full);
+  color: var(--foreground);
+  background: transparent;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  background: var(--form-range-track, var(--border));
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  margin-top: -9px;
+  border-color: transparent;
+  background: currentColor;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Outline the native track and thumb, preserving the larger input hit area. */
+.form-range:focus-visible::-webkit-slider-runnable-track {
+  outline: 2px auto Highlight;
+  outline-color: -webkit-focus-ring-color;
+}
+
+.form-range::-moz-range-track {
+  background: var(--form-range-track, var(--border));
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  border-color: transparent;
+  background: currentColor;
+  box-shadow: var(--shadow-sm);
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+.form-range:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+  [aria-pressed=&quot;true&quot;],
+  [aria-selected=&quot;true&quot;],
+  .is-selected
+) {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--blue);
+}
+
+.btn.viz-tile:is([aria-pressed=&quot;true&quot;], [aria-selected=&quot;true&quot;], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible,
+.nav-link:focus-visible {
+  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.viz-carousel-controls :is(button, summary):focus-visible {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
+}
+
+/* Web recipes are the default, including on renderers without inline style queries. */
+@supports (border-radius: if(style(--corner-shape: round): 1px; else: 2px)) {
+  /* Match the host&#x27;s proportional text-sm scale at every text preference. */
+  .tooltip,
+  body .tooltip.viz-readout,
+  .viz-badge,
+  .btn,
+  .nav-link,
+  .form-control,
+  .form-select {
+    font-size: if(
+      style(--corner-shape: round): round(
+          nearest,
+          calc(var(--font-size-base) * 14 / 16),
+          1px
+        );
+        else: round(nearest, calc(var(--font-size-base) * 13 / 14), 1px)
+    );
+  }
+
+  .btn-sm {
+    font-size: if(
+      style(--corner-shape: round): round(
+          nearest,
+          calc(var(--font-size-base) * 12 / 16),
+          1px
+        );
+        else: round(nearest, calc(var(--font-size-base) * 12 / 14), 1px)
+    );
+  }
+
+  .btn,
+  .nav-link,
+  .form-select {
+    border-radius: if(
+      style(--corner-shape: round): var(--radius-full); else: var(--radius-lg)
+    );
+  }
+
+  .form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+    border-radius: if(
+      style(--corner-shape: round): calc(var(--radius-sm) / 2);
+        else: calc(var(--radius-lg) * 0.4)
+    );
+  }
+
+  .tooltip,
+  body .tooltip.viz-readout {
+    font-weight: if(
+      style(--corner-shape: round): 600; else: var(--font-weight-normal)
+    );
+  }
+}
+
+@media (pointer: coarse) {
+  .viz-carousel:has(&gt; .viz-carousel-controls) {
+    min-height: calc(76px + var(--viz-carousel-picker-height, 0px));
+    padding-bottom: 76px;
+  }
+
+  .btn,
+  .nav-link,
+  .viz-carousel-controls button,
+  .viz-carousel-picker &gt; summary,
+  .form-control,
+  .form-select {
+    --btn-size: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Keep small-screen WebKit from zooming when a text field receives focus. */
+  .form-control,
+  .form-select {
+    font-size: max(16px, calc(var(--font-size-base) * 14 / 16));
+    font-size: max(
+      16px,
+      round(nearest, calc(var(--font-size-base) * 14 / 16), 1px)
+    );
+  }
+  .form-control:is(
+    [type=&quot;file&quot;],
+    [type=&quot;date&quot;],
+    [type=&quot;datetime-local&quot;],
+    [type=&quot;month&quot;],
+    [type=&quot;week&quot;],
+    [type=&quot;time&quot;],
+    [type=&quot;color&quot;]
+  ) {
+    height: 44px;
+    min-height: 44px;
+    font-size: max(16px, calc(var(--font-size-base) * 14 / 16));
+    font-size: max(
+      16px,
+      round(nearest, calc(var(--font-size-base) * 14 / 16), 1px)
+    );
+  }
+
+  .form-control[type=&quot;file&quot;]::file-selector-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .form-control-color[type=&quot;color&quot;] {
+    width: 44px;
+    height: 44px;
+  }
+
+  .form-control:is(
+    [type=&quot;date&quot;],
+    [type=&quot;datetime-local&quot;],
+    [type=&quot;month&quot;],
+    [type=&quot;time&quot;],
+    [type=&quot;week&quot;]
+  ) {
+    min-width: 0;
+    max-width: 100%;
+    padding-block: 8px;
+  }
+
+  .form-check {
+    min-height: 44px;
+    padding-inline: 15px;
+  }
+
+  .form-check-input {
+    position: relative;
+  }
+
+  .form-check-input::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    content: &quot;&quot;;
+    transform: translate(-50%, -50%);
+  }
+
+  .form-check-label {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .form-range {
+    height: 44px;
+    touch-action: pan-y;
+  }
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+svg:where([viewBox], :not([height$=&quot;%&quot;])) {
+  height: auto;
+}
+
+#widget &gt; svg {
+  width: 100%;
+}
+
+/* Model-authored chart rules can otherwise stretch icons after these styles load. */
+svg.lucide {
+  display: block;
+  width: var(--icon-size) !important;
+  height: var(--icon-size) !important;
+  flex: none;
+  margin: 0 !important;
+  stroke-width: 1.6;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+html:where([data-visualize-live]) &gt; body {
+  line-height: var(--font-line-height-base);
+}
+
+:where(html[data-visualize-live]) table,
+:where(html[data-visualize-live]) .table {
+  font: inherit;
+}
+
+:where(html[data-visualize-live]) small,
+:where(html[data-visualize-live]) .text-small {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+:where(html[data-visualize-live]) .table thead :is(th, td) {
+  line-height: inherit;
+}
+
+html&gt;body{padding:0}&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;script type=&quot;application/json&quot; id=&quot;codex-visualization-widget-state&quot;&gt;__CODEX_VISUALIZATION_WIDGET_STATE__&lt;/script&gt;
+&lt;script&gt;(() =&gt; {
+  const root = document.documentElement;
+  const mediaQuery = globalThis.matchMedia(&quot;(prefers-color-scheme: dark)&quot;);
+  const apply = Reflect.apply;
+  const isArray = Array.isArray;
+  const hasOwn = Object.hasOwn;
+  const parentWindow = globalThis.parent;
+  const stringify = JSON.stringify;
+  const parse = JSON.parse;
+  const encode = TextEncoder.prototype.encode.bind(new TextEncoder());
+  const initialStateElement = document.getElementById(
+    &quot;codex-visualization-widget-state&quot;,
+  );
+  const initialGlobals = parse(initialStateElement?.textContent ?? &quot;{}&quot;);
+  initialStateElement?.remove();
+  /** @type {Record&lt;string, unknown&gt; | null} */
+  let state = initialGlobals.widgetState ?? null;
+  const statePersistence = initialGlobals.statePersistence ?? &quot;none&quot;;
+  let nextStateRequestId = 0;
+  /** @type {Map&lt;number, { resolve: () =&gt; void; reject: (error: Error) =&gt; void; timeout: ReturnType&lt;typeof globalThis.setTimeout&gt;; serializedState: string }&gt;} */
+  const pendingStateWrites = new Map();
+  const persistenceError = () =&gt;
+    Object.assign(
+      new Error(&quot;The host could not persist the widget state update&quot;),
+      {
+        code: -32000,
+        data: { code: &quot;widget_state_persistence_failed&quot;, retryable: false },
+      },
+    );
+  /**
+   * @param {object} prototype
+   * @param {string} property
+   */
+  const getPrototypeGetter = (prototype, property) =&gt; {
+    // oxlint-disable-next-line typescript/unbound-method -- invoked through captured Reflect.apply
+    const getter = Object.getOwnPropertyDescriptor(prototype, property)?.get;
+    if (getter == null) {
+      throw new Error(`Missing ${property} getter`);
+    }
+    return getter;
+  };
+  const getMessageData = getPrototypeGetter(MessageEvent.prototype, &quot;data&quot;);
+  const getMessagePorts = getPrototypeGetter(MessageEvent.prototype, &quot;ports&quot;);
+  const getMessageSource = getPrototypeGetter(MessageEvent.prototype, &quot;source&quot;);
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const addHostMessageListener = MessagePort.prototype.addEventListener;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const postHostMessage = MessagePort.prototype.postMessage;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const startHostPort = MessagePort.prototype.start;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const stopMessagePropagation = Event.prototype.stopImmediatePropagation;
+  /** @type {MessagePort | null} */
+  let hostPort = null;
+  const postToHost = (type, payload) =&gt; {
+    if (hostPort != null) {
+      apply(postHostMessage, hostPort, [{ type, ...payload }]);
+    }
+  };
+  // The preview shell owns image writes. Match the Page host&#x27;s one trusted
+  // menu click, then pass only that PNG over a single-use reply port. Capture
+  // the browser methods before the authored fragment can replace them.
+  if (initialGlobals.copyCapability) {
+    // oxlint-disable-next-line typescript/unbound-method -- called with captured Reflect.apply
+    const path = Event.prototype.composedPath;
+    // oxlint-disable-next-line typescript/unbound-method -- called with captured Reflect.apply
+    const matches = Element.prototype.matches;
+    const label = getPrototypeGetter(Node.prototype, &quot;textContent&quot;);
+    const phase = getPrototypeGetter(Event.prototype, &quot;eventPhase&quot;);
+    const now = performance.now.bind(performance);
+    const send = parentWindow.postMessage.bind(parentWindow);
+    const Channel = MessageChannel;
+    let click;
+    globalThis.addEventListener(
+      &quot;click&quot;,
+      (event) =&gt; {
+        if (!event.isTrusted) return;
+        click = undefined;
+        const nodes = apply(path, event, []);
+        for (let i = 0; i &lt; nodes.length; i++) {
+          const node = nodes[i];
+          if (
+            node instanceof Element &amp;&amp;
+            apply(matches, node, [
+              &#x27;[role=&quot;menu&quot;]:popover-open &gt; button[role=&quot;menuitem&quot;][data-dashboard-action=&quot;copyImage&quot;]:enabled:not([aria-disabled=&quot;true&quot;])&#x27;,
+            ]) &amp;&amp;
+            apply(label, node, []) === &quot;Copy as image&quot;
+          ) {
+            click = { event, used: false, expires: now() + 5000 };
+            return;
+          }
+        }
+      },
+      true,
+    );
+    globalThis.addEventListener(
+      &quot;visualization-copy-image&quot;,
+      (event) =&gt; {
+        const current = click;
+        if (
+          !current ||
+          current.used ||
+          !current.event.isTrusted ||
+          !apply(phase, current.event, [])
+        )
+          return;
+        current.used = true;
+        const { port1, port2 } = new Channel();
+        const receipt = new Promise((resolve, reject) =&gt; {
+          const timer = globalThis.setTimeout(() =&gt; {
+            port1.close();
+            resolve(false);
+          }, 5500);
+          port1.onmessage = ({ data }) =&gt; {
+            globalThis.clearTimeout(timer);
+            port1.close();
+            if (data !== true &amp;&amp; current !== click)
+              reject(new Error(&quot;Copy superseded&quot;));
+            else resolve(data === true ? undefined : false);
+          };
+        });
+        // In WebKit only a window message sent during the click, before PNG
+        // encoding or a MessagePort hop, carries the browser&#x27;s user gesture.
+        send(
+          {
+            type: &quot;dashboard-copy-image&quot;,
+            capability: initialGlobals.copyCapability,
+          },
+          &quot;*&quot;,
+          [port2],
+        );
+        event.detail.respondWith(receipt);
+        Promise.resolve(event.detail.png).then(
+          (png) =&gt;
+            port1.postMessage(
+              current === click &amp;&amp; now() &lt;= current.expires ? png : null,
+            ),
+          () =&gt; port1.postMessage(null),
+        );
+      },
+      true,
+    );
+  }
+  const openExternal = ({ href }) =&gt; {
+    if (globalThis.navigator.userActivation?.isActive === true) {
+      postToHost(&quot;open-external&quot;, { href });
+    }
+  };
+  const sendFollowUpMessage = ({ context, prompt, title }) =&gt; {
+    if (globalThis.navigator.userActivation?.isActive === true) {
+      postToHost(&quot;follow-up&quot;, { context, prompt, title });
+    }
+    return Promise.resolve();
+  };
+  /**
+   * @param {Record&lt;string, unknown&gt; | ((previous: Record&lt;string, unknown&gt; | null) =&gt; Record&lt;string, unknown&gt;)} next
+   * @returns {Promise&lt;void&gt;}
+   */
+  const setWidgetState = async (next) =&gt; {
+    const nextState = typeof next === &quot;function&quot; ? next(state) : next;
+    if (
+      nextState == null ||
+      typeof nextState !== &quot;object&quot; ||
+      isArray(nextState)
+    ) {
+      throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+    }
+    const inputState = stringify(
+      nextState,
+      (_key, /** @type {unknown} */ value) =&gt; {
+        if (
+          typeof value === &quot;undefined&quot; ||
+          typeof value === &quot;function&quot; ||
+          typeof value === &quot;symbol&quot; ||
+          (typeof value === &quot;number&quot; &amp;&amp; !Number.isFinite(value))
+        ) {
+          throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+        }
+        return value;
+      },
+    );
+    const parsedState = parse(inputState);
+    if (
+      parsedState == null ||
+      typeof parsedState !== &quot;object&quot; ||
+      isArray(parsedState)
+    ) {
+      throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+    }
+    const storedState = {
+      modelContent: null,
+      privateContent: null,
+      ...parsedState,
+    };
+    const serializedState = stringify(storedState);
+    if (encode(serializedState).length &gt; 16 * 1024) {
+      throw new TypeError(
+        &quot;Widget state must be a JSON object of at most 16 KiB&quot;,
+      );
+    }
+    if (
+      hasOwn(storedState, &quot;imageIds&quot;) &amp;&amp;
+      (!isArray(storedState.imageIds) ||
+        storedState.imageIds.some(
+          (/** @type {unknown} */ id) =&gt; typeof id !== &quot;string&quot;,
+        ))
+    ) {
+      throw new TypeError(&quot;Widget state imageIds must be an array of strings&quot;);
+    }
+    if (storedState.imageIds?.length &gt; 0) {
+      throw Object.assign(
+        new TypeError(&quot;Visualization state does not support image attachments&quot;),
+        { code: -32602, data: { code: &quot;images_unsupported&quot; } },
+      );
+    }
+    state = storedState;
+    globalThis.openai.widgetState = state;
+    globalThis.dispatchEvent(
+      new CustomEvent(&quot;openai:set_globals&quot;, {
+        detail: { globals: { widgetState: state } },
+      }),
+    );
+    if (statePersistence === &quot;none&quot;) {
+      throw persistenceError();
+    }
+    const id = ++nextStateRequestId;
+    return new Promise((resolve, reject) =&gt; {
+      const timeout = globalThis.setTimeout(() =&gt; {
+        pendingStateWrites.delete(id);
+        reject(persistenceError());
+      }, 30_000);
+      pendingStateWrites.set(id, { resolve, reject, timeout, serializedState });
+      postToHost(&quot;widget-state-write&quot;, { id, state: serializedState });
+    });
+  };
+  const bindingElement = document.getElementById(&quot;codex-visualization-bindings&quot;);
+  const mockElement = document.getElementById(&quot;codex-connector-mocks&quot;);
+  const fileElement = document.getElementById(&quot;codex-preview-files&quot;);
+  const connectorGlobals = {};
+  if (bindingElement != null || mockElement != null || fileElement != null) {
+    const bindings = parse(bindingElement?.textContent ?? &quot;{}&quot;);
+    bindingElement?.remove();
+    const values = new Map();
+    for (const [name, binding] of Object.entries(bindings)) {
+      if (binding.type === &quot;json&quot;) values.set(name, structuredClone(binding.value));
+    }
+    const pending = [bindings];
+    while (pending.length) {
+      const object = pending.pop();
+      Object.freeze(object);
+      for (const child of Object.values(object)) {
+        if (child !== null &amp;&amp; typeof child === &quot;object&quot;) pending.push(child);
+      }
+    }
+    const updates = [];
+    if (mockElement != null) {
+      const mocks = Object.entries(parse(mockElement.textContent));
+      mockElement.remove();
+      for (const [name, value] of mocks) {
+        values.set(name, value);
+        updates.push({ name, revision: 1, state: &quot;ready&quot;, value: { type: &quot;json&quot;, value } });
+      }
+    }
+    if (fileElement != null) {
+      const files = parse(fileElement.textContent);
+      fileElement.remove();
+      const blobs = new Map();
+      const urls = [];
+      for (const [name, binding] of Object.entries(bindings)) {
+        if (binding.type !== &quot;file&quot; || !hasOwn(files, binding.path)) continue;
+        const file = files[binding.path];
+        let blob = blobs.get(binding.path);
+        if (blob == null) {
+          const bytes = Uint8Array.fromBase64?.(file.base64) ??
+            Uint8Array.from(atob(file.base64), (char) =&gt; char.charCodeAt(0));
+          blob = new Blob([bytes], { type: file.mimeType });
+          blobs.set(binding.path, blob);
+        }
+        const url = URL.createObjectURL(blob);
+        urls.push(url);
+        values.set(name, { name: file.name, blob, url });
+        updates.push({ name, revision: 1, state: &quot;ready&quot;, value: { type: &quot;file&quot;, ...file } });
+      }
+      globalThis.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+        // A persisted pagehide can restore this same document and its subscriptions.
+        if (event.persisted) return;
+        for (const url of urls) URL.revokeObjectURL(url);
+        urls.length = 0;
+      });
+    }
+    if (mockElement != null || fileElement != null) connectorGlobals.visualizationData = { updates };
+    connectorGlobals.visualization = {
+      get bindings() {
+        return bindings;
+      },
+      /** @param {string} name @param {(value: unknown) =&gt; void} callback */
+      onData(name, callback) {
+        if (typeof callback !== &quot;function&quot;) {
+          throw new TypeError(&quot;onData requires a callback&quot;);
+        }
+        try {
+          callback(values.get(name));
+        } catch (error) {
+          // oxlint-disable-next-line no-console -- Keep authored callback failures local.
+          console.error(&quot;Live visualization data callback failed&quot;, error);
+        }
+        // A static preview delivers the current value once per subscription.
+        return () =&gt; {};
+      },
+    };
+  }
+  const syncTheme = () =&gt; {
+    const theme = mediaQuery.matches ? &quot;dark&quot; : &quot;light&quot;;
+    root.dataset.theme = theme;
+    globalThis.openai = {
+      ...globalThis.openai,
+      ...connectorGlobals,
+      openExternal,
+      sendFollowUpMessage,
+      setWidgetState,
+      theme,
+      visualizationStyleVariables: {},
+      visualizationTheme: theme,
+      widgetState: state,
+      statePersistence,
+      stateModelContext: &quot;none&quot;,
+    };
+    globalThis.dispatchEvent(
+      new CustomEvent(&quot;openai:set_globals&quot;, {
+        detail: { globals: globalThis.openai },
+      }),
+    );
+  };
+  const sendHeight = () =&gt; {
+    postToHost(&quot;height&quot;, {
+      height: Math.ceil(
+        Math.max(
+          document.body.scrollHeight,
+          document.body.getBoundingClientRect().height,
+        ),
+      ),
+    });
+  };
+
+  globalThis.addEventListener(
+    &quot;message&quot;,
+    (event) =&gt; {
+      const data = apply(getMessageData, event, []);
+      const ports = apply(getMessagePorts, event, []);
+      const source = apply(getMessageSource, event, []);
+      if (
+        hostPort != null ||
+        source !== parentWindow ||
+        typeof data !== &quot;object&quot; ||
+        data?.type !== &quot;codex-visualization-initialize&quot; ||
+        !isArray(ports) ||
+        ports.length !== 1
+      ) {
+        return;
+      }
+      apply(stopMessagePropagation, event, []);
+      const nextHostPort = ports[0];
+      try {
+        apply(addHostMessageListener, nextHostPort, [
+          &quot;message&quot;,
+          (event) =&gt; {
+            const data = apply(getMessageData, event, []);
+            if (typeof data === &quot;object&quot; &amp;&amp; data?.type === &quot;measure&quot;) {
+              sendHeight();
+            } else if (
+              typeof data === &quot;object&quot; &amp;&amp;
+              data?.type === &quot;widget-state-result&quot;
+            ) {
+              /** @type {unknown} */
+              const id = data.id;
+              if (typeof id !== &quot;number&quot;) {
+                return;
+              }
+              const pending = pendingStateWrites.get(id);
+              if (pending != null) {
+                pendingStateWrites.delete(id);
+                globalThis.clearTimeout(pending.timeout);
+                if (data.ok === true) {
+                  pending.resolve();
+                } else {
+                  pending.reject(persistenceError());
+                }
+              }
+            }
+          },
+        ]);
+        apply(startHostPort, nextHostPort, []);
+      } catch {
+        return;
+      }
+      hostPort = nextHostPort;
+      for (const [id, { serializedState }] of pendingStateWrites) {
+        postToHost(&quot;widget-state-write&quot;, { id, state: serializedState });
+      }
+      sendHeight();
+    },
+    { capture: true },
+  );
+  document.currentScript?.remove();
+  mediaQuery.addEventListener(&quot;change&quot;, syncTheme);
+  globalThis.addEventListener(&quot;click&quot;, (event) =&gt; {
+    if (event.defaultPrevented) {
+      return;
+    }
+    let element = null;
+    if (event.target instanceof globalThis.Element) {
+      element = event.target;
+    } else if (event.target instanceof globalThis.Node) {
+      element = event.target.parentElement;
+    }
+    const link = element?.closest(&quot;a[href]&quot;);
+    const href = link?.getAttribute(&quot;href&quot;);
+    if (href == null) {
+      return;
+    }
+    if (href.startsWith(&quot;#&quot;)) {
+      let id;
+      try {
+        id = decodeURIComponent(href.slice(1));
+      } catch {
+        return;
+      }
+      const target = id.length === 0 ? root : document.getElementById(id);
+      if (
+        target == null ||
+        globalThis.navigator.userActivation?.isActive !== true
+      ) {
+        return;
+      }
+      event.preventDefault();
+      postToHost(&quot;scroll-to&quot;, {
+        top: target.getBoundingClientRect().top + globalThis.scrollY,
+      });
+      return;
+    }
+    event.preventDefault();
+    openExternal({ href });
+  });
+  new ResizeObserver(sendHeight).observe(document.body);
+  syncTheme();
+})();
+&lt;/script&gt;
+&lt;style&gt;
+#vidoraSystemDialogs{--reviewAccent:#d9ed9a;--reviewInk:#1d2117;--reviewText:light-dark(color-mix(in srgb,var(--reviewAccent) 38%,#172016),color-mix(in srgb,var(--reviewAccent) 85%,#fff));--reviewTint:light-dark(color-mix(in srgb,var(--reviewAccent) 18%,#fff),color-mix(in srgb,var(--reviewAccent) 13%,#1d1e1f));--reviewLine:color-mix(in srgb,var(--reviewAccent) 38%,light-dark(#c6cfbd,#363637));--reviewHover:color-mix(in srgb,var(--reviewAccent) 88%,#fff);--reviewLogoStart:#FFE96B;--reviewLogoMiddle:#F7E35A;--reviewLogoEnd:#91E66E;--reviewLogoInk:#1D1D1D;accent-color:var(--reviewAccent)}
+#vidoraSystemDialogs button:focus-visible,#vidoraSystemDialogs input:focus-visible,#vidoraSystemDialogs select:focus-visible,#vidoraSystemDialogs textarea:focus-visible{outline-color:var(--reviewAccent)}
+&lt;/style&gt;
+&lt;div id=&quot;vidoraSystemDialogs&quot; aria-label=&quot;维景系统及项目交互&quot;&gt;
+&lt;style&gt;
+#vidoraSystemDialogs{--base:#1d1d1f;--panel:#25272b;--surface:#202226;--line:#383b42;--ink:#e6e9ee;--muted:#9ca3af;--blue:var(--reviewAccent);--blueBg:var(--reviewTint);--danger:#e38a8b;--cover:url(&quot;data:image/jpeg;base64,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&quot;);font:12px/1.55 -apple-system,BlinkMacSystemFont,&quot;PingFang SC&quot;,&quot;Microsoft Yahei&quot;,sans-serif;color:var(--ink);color-scheme:dark}
+#vidoraSystemDialogs *{box-sizing:border-box}#vidoraSystemDialogs [hidden]{display:none!important}
+#vidoraSystemDialogs button,#vidoraSystemDialogs input,#vidoraSystemDialogs select{font:inherit;color:inherit}#vidoraSystemDialogs select{background:#24272c;border:1px solid #42464e;border-radius:6px;padding:4px 8px;max-width:100%}
+#vidoraSystemDialogs button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;min-height:29px;padding:5px 10px;background:transparent;border-radius:6px;white-space:nowrap}
+#vidoraSystemDialogs button:hover{background:#ffffff0b}
+#vidoraSystemDialogs button[aria-pressed=true]{background:var(--blueBg);border-color:#45658a;color:#b1d3ff}
+#vidoraSystemDialogs button:disabled{opacity:.42;cursor:default}
+#vidoraSystemDialogs [data-lucide]{width:15px;height:15px;flex-shrink:0}
+#vidoraSystemDialogs .primary{background:var(--reviewAccent);border-color:var(--reviewAccent);color:var(--reviewInk);padding-inline:13px;font-weight:550}
+#vidoraSystemDialogs .secondary{border-color:#3e4148;background:#2b2d32}
+#vidoraSystemDialogs .alertButton{background:#a94d51;border-color:#bc6164;color:white;font-weight:550}
+#vidoraSystemDialogs .textDanger{color:#d99094}
+#vidoraSystemDialogs .iconButton{padding:4px;width:28px;color:#a0a8b4}
+#vidoraSystemDialogs .mockNav{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin:0 auto 10px;padding:6px;max-width:max-content;background:#24262a;border:1px solid #383a41;border-radius:8px}
+#vidoraSystemDialogs .mockNav button{font-size:11px;padding:5px 8px}
+#vidoraSystemDialogs .window{border:1px solid #3a3b42;border-radius:12px;overflow:hidden;position:relative;background:#1d1d20;min-height:550px;display:flex;flex-direction:column}
+#vidoraSystemDialogs .titlebar{height:34px;border-bottom:1px solid #2e3035;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#878d98;font-size:11px}
+#vidoraSystemDialogs .dots{display:flex;gap:6px}
+#vidoraSystemDialogs .dots b{width:9px;height:9px;background:#45474d;border-radius:50%}
+#vidoraSystemDialogs .shell{position:absolute;inset:34px 0 0;display:grid;grid-template-columns:152px minmax(0,1fr);pointer-events:none;opacity:.6}
+#vidoraSystemDialogs .sidebar{background:#202022;border-right:1px solid #35363b;padding:16px 10px;display:flex;flex-direction:column;gap:9px}
+#vidoraSystemDialogs .brand{display:flex;align-items:center;gap:9px;font-weight:650;font-size:15px;padding:0 5px 16px}
+#vidoraSystemDialogs .brandLogo{display:block;border-radius:7px;width:30px;height:30px;background:#3a5c8c;overflow:hidden;position:relative}
+#vidoraSystemDialogs .brandLogo svg{display:block;width:100%;height:100%}
+#vidoraSystemDialogs .navItem{padding:8px 10px;color:#b2b6bf;display:flex;align-items:center;gap:8px;border-radius:6px}
+#vidoraSystemDialogs .navItem.selected{background:#303640;color:#e3e8f2}
+#vidoraSystemDialogs .shellMain{padding:28px}
+#vidoraSystemDialogs .shellMain h2{font-size:21px;margin:0 0 16px}
+#vidoraSystemDialogs .projectCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#vidoraSystemDialogs .projectCards&gt;div{height:140px;background:#27292f;border:1px solid #3a3d45;border-radius:9px;overflow:hidden}
+#vidoraSystemDialogs .projectCover{height:95px;background:var(--cover) center/cover}
+#vidoraSystemDialogs .projectCards span{display:block;font-size:11px;margin:7px 9px}
+#vidoraSystemDialogs .overlay{position:relative;background:#0e1116a8;display:grid;place-items:center;flex:1;min-height:515px;padding:18px 12px}
+#vidoraSystemDialogs .dialog{position:relative;width:min(100%,420px);border:1px solid #44474f;border-radius:10px;background:var(--panel);box-shadow:0 22px 60px #0008;overflow:hidden}
+#vidoraSystemDialogs .large{width:min(100%,650px)}
+#vidoraSystemDialogs .header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);min-height:46px}
+#vidoraSystemDialogs .headerTitle{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:650}
+#vidoraSystemDialogs .headerTitle [data-lucide]{width:17px;height:17px;color:#adbed7}
+#vidoraSystemDialogs .body{padding:15px 16px}
+#vidoraSystemDialogs .footer{display:flex;justify-content:flex-end;gap:7px;padding:10px 16px;border-top:1px solid var(--line);background:#222428;align-items:center;flex-wrap:wrap}
+#vidoraSystemDialogs .row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#vidoraSystemDialogs .muted,#vidoraSystemDialogs small{color:var(--muted);font-size:11px;font-weight:400}
+#vidoraSystemDialogs h3,#vidoraSystemDialogs p{margin:0}
+#vidoraSystemDialogs h3{font-size:15px;font-weight:650}
+#vidoraSystemDialogs .directoryBar{display:flex;align-items:center;gap:8px;padding:10px 13px;border-bottom:1px solid var(--line)}
+#vidoraSystemDialogs .back{width:29px;height:29px;border:1px solid #41454c;border-radius:6px;color:#afbbcf;padding:5px}
+#vidoraSystemDialogs .breadcrumb{display:flex;align-items:center;gap:4px;flex:1;min-width:0;flex-wrap:wrap}
+#vidoraSystemDialogs .breadcrumb button{padding:3px 5px;min-height:24px;color:#c0c6d1;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#vidoraSystemDialogs .breadcrumb span{color:#8d95a3;font-size:11px}
+#vidoraSystemDialogs .fileTable{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+#vidoraSystemDialogs .fileTable th{font-size:11px;font-weight:450;background:#202226;padding:8px 15px;color:#9099a7}
+#vidoraSystemDialogs .fileTable th:last-child{width:135px;text-align:right}
+#vidoraSystemDialogs .fileTable td{padding:7px 13px;border-top:1px solid #363940;height:40px}
+#vidoraSystemDialogs .fileTable td:last-child{text-align:right;white-space:nowrap}
+#vidoraSystemDialogs .fileTable button{min-height:25px;padding:3px 6px;font-size:11px}
+#vidoraSystemDialogs .fileTable .fileName{justify-content:flex-start;max-width:100%;color:#cdd2dc;font-size:12px}
+#vidoraSystemDialogs .fileName [data-lucide]{color:#9daec7}
+#vidoraSystemDialogs .tableArea{min-height:229px}
+#vidoraSystemDialogs .directoryFooter{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:11px 14px;border-top:1px solid var(--line);background:#222428}
+#vidoraSystemDialogs .directoryFooter small{overflow:hidden;text-overflow:ellipsis;min-width:50px}
+#vidoraSystemDialogs input[type=text]{border:1px solid #41454e;background:#1e2024;min-height:32px;border-radius:6px;padding:7px 9px;width:100%;margin-top:7px}
+#vidoraSystemDialogs .fieldLabel{display:block;color:#bac4d1;font-size:11px}
+#vidoraSystemDialogs .error{color:#ed9a9b;font-size:11px;padding:6px 0 0}
+#vidoraSystemDialogs .dialogShadow{position:absolute;inset:0;display:grid;place-items:center;background:#10121685;padding:12px;z-index:3}
+#vidoraSystemDialogs .subdialog{width:min(100%,350px);border:1px solid #4b4d55;border-radius:9px;overflow:hidden;background:#282a30;box-shadow:0 10px 35px #0009}
+#vidoraSystemDialogs .messageLayout{display:grid;grid-template-columns:36px 1fr;align-items:start;gap:10px}
+#vidoraSystemDialogs .messageIcon{height:33px;width:33px;border-radius:8px;display:grid;place-items:center;color:#a4c7fa;background:#2c4059}
+#vidoraSystemDialogs .messageIcon.warning{background:#59452b;color:#f1c47f}
+#vidoraSystemDialogs .messageIcon.errorIcon{background:#583438;color:#e9a0a2}
+#vidoraSystemDialogs .messageIcon [data-lucide]{width:19px;height:19px}
+#vidoraSystemDialogs .messageText{font-size:13px;line-height:1.85;color:#cdd2dc}
+#vidoraSystemDialogs .messageText strong{display:block;font-size:13px;color:var(--ink);margin-bottom:4px}
+#vidoraSystemDialogs .versionComparison{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;gap:4px;margin-top:17px}
+#vidoraSystemDialogs .versionItem{padding:11px 12px;border:1px solid var(--line);border-radius:7px;background:#212327}
+#vidoraSystemDialogs .versionItem strong{display:block;font-size:19px;font-weight:600;line-height:1.65;font-variant-numeric:tabular-nums}
+#vidoraSystemDialogs .versionItem.latest{background:#293d55;border-color:#46698c}
+#vidoraSystemDialogs .versionArrow{margin:auto;color:#8591a2}
+#vidoraSystemDialogs .progressArea{margin-top:15px}
+#vidoraSystemDialogs .progressHead{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#bfc7d2;margin-bottom:7px}
+#vidoraSystemDialogs .progressTrack{height:6px;border-radius:5px;background:#41454e;overflow:hidden}
+#vidoraSystemDialogs .progressFill{height:100%;width:0;background:var(--reviewAccent);border-radius:5px;transition:width .25s}
+#vidoraSystemDialogs .updateError{font-size:12px;color:#eba5a6;margin:9px 0 0}
+#vidoraSystemDialogs .loadingOverlay{position:absolute;inset:34px 0 0;display:grid;place-items:center;background:radial-gradient(#4a4c53 1px,transparent 1px) center/20px 20px #1d1f23}
+#vidoraSystemDialogs .loadingLogo{width:92px;height:92px;position:relative;filter:drop-shadow(0 0 13px #a7cbf533);animation:vidoraPulse 2s ease-in-out infinite}
+#vidoraSystemDialogs .loadingLogo svg{width:100%;height:100%;--brandLogoStart:#a4c9f8;--brandLogoMiddle:#7daef5;--brandLogoEnd:#5993e8;--brandLogoInk:#23364f}
+#vidoraSystemDialogs .loadingLogo .markPath{stroke-dasharray:1;stroke-dashoffset:1;animation:vidoraDraw .9s .15s ease forwards}
+@keyframes vidoraPulse{0%,100%{transform:scale(.96);opacity:.7}50%{transform:scale(1.04);opacity:1}}@keyframes vidoraDraw{to{stroke-dashoffset:0}}
+#vidoraSystemDialogs .status{font-size:11px;color:#b2cefa;min-height:18px;text-align:center;margin-top:6px}
+@media(prefers-reduced-motion:reduce){#vidoraSystemDialogs .loadingLogo,#vidoraSystemDialogs .markPath{animation:none;stroke-dashoffset:0}}
+@media(max-width:650px){#vidoraSystemDialogs .shell{grid-template-columns:56px 1fr}#vidoraSystemDialogs .sidebar{padding:12px 6px}#vidoraSystemDialogs .navItem{justify-content:center;padding:8px}#vidoraSystemDialogs .navItem span,#vidoraSystemDialogs .brand span:not(.brandLogo){display:none}#vidoraSystemDialogs .shellMain{padding:20px 12px}#vidoraSystemDialogs .projectCards{grid-template-columns:repeat(2,minmax(0,1fr))}#vidoraSystemDialogs .projectCards&gt;div:last-child{display:none}}
+@media(max-width:440px){#vidoraSystemDialogs .directoryBar{flex-wrap:wrap}#vidoraSystemDialogs .directoryBar .breadcrumb{flex:1}#vidoraSystemDialogs .directoryFooter{flex-direction:column;align-items:flex-end}#vidoraSystemDialogs .directoryFooter small{align-self:flex-start}#vidoraSystemDialogs .fileTable th:last-child{width:112px}#vidoraSystemDialogs .fileTable td{padding:6px 5px}#vidoraSystemDialogs .fileTable button{padding:3px 4px}#vidoraSystemDialogs .fileTable th{padding:8px}#vidoraSystemDialogs .dialog{border-radius:8px}#vidoraSystemDialogs .overlay{padding:10px}}
+&lt;/style&gt;
+&lt;nav class=&quot;mockNav&quot; aria-label=&quot;关键系统弹窗&quot;&gt;
+&lt;button data-mode=&quot;directory&quot; aria-pressed=&quot;true&quot;&gt;&lt;i data-lucide=&quot;folder-open&quot;&gt;&lt;/i&gt;工作目录&lt;/button&gt;&lt;button data-mode=&quot;missing&quot;&gt;&lt;i data-lucide=&quot;folder-x&quot;&gt;&lt;/i&gt;目录不存在&lt;/button&gt;&lt;button data-mode=&quot;exit&quot;&gt;&lt;i data-lucide=&quot;log-out&quot;&gt;&lt;/i&gt;退出项目&lt;/button&gt;&lt;button data-mode=&quot;unsaved&quot;&gt;&lt;i data-lucide=&quot;alert-triangle&quot;&gt;&lt;/i&gt;项目未保存&lt;/button&gt;&lt;button data-mode=&quot;quit&quot;&gt;&lt;i data-lucide=&quot;power&quot;&gt;&lt;/i&gt;退出应用&lt;/button&gt;&lt;button data-mode=&quot;service&quot;&gt;&lt;i data-lucide=&quot;server-off&quot;&gt;&lt;/i&gt;服务已退出&lt;/button&gt;&lt;button data-mode=&quot;update&quot;&gt;&lt;i data-lucide=&quot;refresh-cw&quot;&gt;&lt;/i&gt;版本更新&lt;/button&gt;&lt;button data-mode=&quot;loading&quot;&gt;&lt;i data-lucide=&quot;loader&quot;&gt;&lt;/i&gt;打开项目&lt;/button&gt;
+&lt;/nav&gt;
+&lt;div class=&quot;row updateReview&quot; style=&quot;justify-content:center;margin:0 auto 8px&quot; hidden&gt;&lt;small&gt;更新状态预览&lt;/small&gt;&lt;select aria-label=&quot;更新状态预览&quot; id=&quot;vidoraUpdateReview&quot;&gt;&lt;option value=&quot;checking&quot;&gt;正在检查&lt;/option&gt;&lt;option value=&quot;available&quot; selected&gt;发现新版本&lt;/option&gt;&lt;option value=&quot;patch&quot;&gt;同版本补丁&lt;/option&gt;&lt;option value=&quot;downloading&quot;&gt;下载进度&lt;/option&gt;&lt;option value=&quot;ready&quot;&gt;更新已就绪&lt;/option&gt;&lt;option value=&quot;latest&quot;&gt;暂无更新&lt;/option&gt;&lt;option value=&quot;error&quot;&gt;更新失败&lt;/option&gt;&lt;/select&gt;&lt;/div&gt;
+&lt;div class=&quot;window&quot;&gt;
+  &lt;div class=&quot;titlebar&quot;&gt;&lt;span class=&quot;dots&quot;&gt;&lt;b&gt;&lt;/b&gt;&lt;b&gt;&lt;/b&gt;&lt;b&gt;&lt;/b&gt;&lt;/span&gt;&lt;span&gt;Vidora&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;shell&quot; aria-hidden=&quot;true&quot;&gt;&lt;div class=&quot;sidebar&quot;&gt;&lt;div class=&quot;brand&quot;&gt;&lt;span class=&quot;brandLogo&quot;&gt;&lt;svg width=&quot;1024&quot; height=&quot;1024&quot; viewBox=&quot;0 0 1024 1024&quot; fill=&quot;none&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;&gt;
+  &lt;defs&gt;
+    &lt;linearGradient id=&quot;sysBlue&quot; x1=&quot;160&quot; y1=&quot;110&quot; x2=&quot;880&quot; y2=&quot;930&quot; gradientUnits=&quot;userSpaceOnUse&quot;&gt;
+      &lt;stop style=&quot;stop-color: var(--reviewLogoStart, #a4c9f8)&quot;/&gt;
+      &lt;stop offset=&quot;0.52&quot; style=&quot;stop-color: var(--reviewLogoMiddle, #7daef5)&quot;/&gt;
+      &lt;stop offset=&quot;1&quot; style=&quot;stop-color: var(--reviewLogoEnd, #5993e8)&quot;/&gt;
+    &lt;/linearGradient&gt;
+  &lt;/defs&gt;
+  &lt;rect x=&quot;64&quot; y=&quot;64&quot; width=&quot;896&quot; height=&quot;896&quot; rx=&quot;210&quot; fill=&quot;url(#sysBlue)&quot;/&gt;
+  &lt;path d=&quot;M300 330L512 696L724 330&quot; style=&quot;stroke: var(--reviewLogoInk, #23364f)&quot; stroke-width=&quot;124&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;
+&lt;/svg&gt;
+&lt;/span&gt;&lt;span&gt;维景&lt;/span&gt;&lt;/div&gt;&lt;div class=&quot;navItem&quot;&gt;&lt;i data-lucide=&quot;home&quot;&gt;&lt;/i&gt;&lt;span&gt;首页&lt;/span&gt;&lt;/div&gt;&lt;div class=&quot;navItem selected&quot;&gt;&lt;i data-lucide=&quot;folder&quot;&gt;&lt;/i&gt;&lt;span&gt;项目&lt;/span&gt;&lt;/div&gt;&lt;div class=&quot;navItem&quot;&gt;&lt;i data-lucide=&quot;images&quot;&gt;&lt;/i&gt;&lt;span&gt;素材库&lt;/span&gt;&lt;/div&gt;&lt;div class=&quot;navItem&quot;&gt;&lt;i data-lucide=&quot;box&quot;&gt;&lt;/i&gt;&lt;span&gt;白模预演&lt;/span&gt;&lt;/div&gt;&lt;div class=&quot;navItem&quot; style=&quot;margin-top:auto&quot;&gt;&lt;i data-lucide=&quot;settings&quot;&gt;&lt;/i&gt;&lt;span&gt;设置&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;shellMain&quot;&gt;&lt;h2&gt;项目&lt;/h2&gt;&lt;div class=&quot;projectCards&quot;&gt;&lt;div&gt;&lt;div class=&quot;projectCover&quot;&gt;&lt;/div&gt;&lt;span&gt;分镜练习&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;div class=&quot;projectCover&quot; style=&quot;filter:brightness(.6) saturate(.6)&quot;&gt;&lt;/div&gt;&lt;span&gt;城市白模&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;display:grid;place-items:center&quot;&gt;&lt;i data-lucide=&quot;plus&quot; style=&quot;width:24px;height:24px&quot;&gt;&lt;/i&gt;&lt;span&gt;新建项目&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+  &lt;div class=&quot;overlay&quot;&gt;
+    &lt;section class=&quot;dialog large&quot; data-panel=&quot;directory&quot; aria-label=&quot;选择服务器工作目录&quot;&gt;
+      &lt;header class=&quot;header&quot;&gt;&lt;div class=&quot;headerTitle&quot;&gt;&lt;i data-lucide=&quot;folder-open&quot;&gt;&lt;/i&gt;选择服务器工作目录&lt;/div&gt;&lt;button class=&quot;iconButton&quot; data-dismiss aria-label=&quot;关闭&quot;&gt;&lt;i data-lucide=&quot;x&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/header&gt;
+      &lt;div class=&quot;directoryBar&quot;&gt;&lt;button class=&quot;back&quot; id=&quot;vidoraDirUp&quot; aria-label=&quot;上一级目录&quot;&gt;&lt;i data-lucide=&quot;arrow-left&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;nav class=&quot;breadcrumb&quot; aria-label=&quot;当前目录&quot;&gt;&lt;button data-dir=&quot;&quot;&gt;服务器工作区&lt;/button&gt;&lt;span&gt;/&lt;/span&gt;&lt;button data-dir=&quot;projects&quot;&gt;projects&lt;/button&gt;&lt;/nav&gt;&lt;button class=&quot;secondary&quot; data-sub=&quot;mkdir&quot;&gt;&lt;i data-lucide=&quot;folder-plus&quot;&gt;&lt;/i&gt;新建文件夹&lt;/button&gt;&lt;/div&gt;
+      &lt;div class=&quot;tableArea&quot;&gt;&lt;table class=&quot;fileTable&quot;&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;名称&lt;/th&gt;&lt;th&gt;操作&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;p class=&quot;directoryEmpty muted&quot; style=&quot;padding:35px;text-align:center&quot; hidden&gt;当前目录为空&lt;/p&gt;&lt;/div&gt;
+      &lt;footer class=&quot;directoryFooter&quot;&gt;&lt;small class=&quot;dirPath&quot;&gt;/workspace/projects&lt;/small&gt;&lt;div class=&quot;row&quot;&gt;&lt;button class=&quot;secondary&quot; data-dismiss&gt;取消&lt;/button&gt;&lt;button class=&quot;primary&quot; data-choose&gt;选择此目录&lt;/button&gt;&lt;/div&gt;&lt;/footer&gt;
+      &lt;div class=&quot;dialogShadow&quot; hidden&gt;&lt;div class=&quot;subdialog&quot; role=&quot;dialog&quot; aria-label=&quot;管理目录&quot;&gt;&lt;div class=&quot;header&quot;&gt;&lt;strong class=&quot;subTitle&quot;&gt;新建文件夹&lt;/strong&gt;&lt;button class=&quot;iconButton&quot; data-subcancel aria-label=&quot;关闭&quot;&gt;&lt;i data-lucide=&quot;x&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;body&quot;&gt;&lt;label class=&quot;fieldLabel&quot;&gt;请输入名称&lt;input id=&quot;vidoraDirName&quot; type=&quot;text&quot; value=&quot;新建文件夹&quot;&gt;&lt;/label&gt;&lt;p class=&quot;subDescription&quot; hidden&gt;&lt;/p&gt;&lt;p class=&quot;error dirError&quot; hidden&gt;请输入有效的单个文件或文件夹名称&lt;/p&gt;&lt;/div&gt;&lt;div class=&quot;footer&quot;&gt;&lt;button class=&quot;secondary&quot; data-subcancel&gt;取消&lt;/button&gt;&lt;button class=&quot;primary subConfirm&quot; data-subconfirm&gt;创建&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+    &lt;/section&gt;
+    &lt;section class=&quot;dialog&quot; data-panel=&quot;missing&quot; hidden aria-label=&quot;工作目录不存在&quot;&gt;&lt;header class=&quot;header&quot;&gt;&lt;div class=&quot;headerTitle&quot;&gt;工作目录不存在&lt;/div&gt;&lt;button class=&quot;iconButton&quot; data-dismiss aria-label=&quot;关闭&quot;&gt;&lt;i data-lucide=&quot;x&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/header&gt;&lt;div class=&quot;body messageLayout&quot;&gt;&lt;span class=&quot;messageIcon warning&quot;&gt;&lt;i data-lucide=&quot;folder-x&quot;&gt;&lt;/i&gt;&lt;/span&gt;&lt;p class=&quot;messageText&quot;&gt;项目“分镜练习”的文件夹不存在，是否重新选择文件夹？&lt;/p&gt;&lt;/div&gt;&lt;footer class=&quot;footer&quot;&gt;&lt;button class=&quot;secondary&quot; data-dismiss&gt;取消&lt;/button&gt;&lt;button class=&quot;primary&quot; data-next=&quot;directory&quot;&gt;重新选择&lt;/button&gt;&lt;/footer&gt;&lt;/section&gt;
+    &lt;section class=&quot;dialog&quot; data-panel=&quot;exit&quot; hidden aria-label=&quot;退出项目&quot;&gt;&lt;header class=&quot;header&quot;&gt;&lt;div class=&quot;headerTitle&quot;&gt;退出项目&lt;/div&gt;&lt;button class=&quot;iconButton&quot; data-dismiss aria-label=&quot;关闭&quot;&gt;&lt;i data-lucide=&quot;x&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/header&gt;&lt;div class=&quot;body messageLayout&quot;&gt;&lt;span class=&quot;messageIcon&quot;&gt;&lt;i data-lucide=&quot;log-out&quot;&gt;&lt;/i&gt;&lt;/span&gt;&lt;p class=&quot;messageText&quot;&gt;是否退出当前项目并返回首页？&lt;/p&gt;&lt;/div&gt;&lt;footer class=&quot;footer&quot;&gt;&lt;button class=&quot;secondary&quot; data-dismiss&gt;取消&lt;/button&gt;&lt;button class=&quot;primary&quot; data-demo=&quot;退出项目&quot;&gt;退出项目&lt;/button&gt;&lt;/footer&gt;&lt;/section&gt;
+    &lt;section class=&quot;dialog&quot; data-panel=&quot;unsaved&quot; hidden aria-label=&quot;项目未保存&quot;&gt;&lt;header class=&quot;header&quot;&gt;&lt;div class=&quot;headerTitle&quot;&gt;项目未保存&lt;/div&gt;&lt;button class=&quot;iconButton&quot; data-dismiss aria-label=&quot;关闭&quot;&gt;&lt;i data-lucide=&quot;x&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/header&gt;&lt;div class=&quot;body messageLayout&quot;&gt;&lt;span class=&quot;messageIcon warning&quot;&gt;&lt;i data-lucide=&quot;alert-triangle&quot;&gt;&lt;/i&gt;&lt;/span&gt;&lt;p class=&quot;messageText&quot;&gt;无法保存项目：工作目录不存在。文件或目录可能已被移动或删除。&lt;strong style=&quot;margin:7px 0 0;color:#f0c8a0&quot;&gt;仍然退出将丢弃尚未保存的修改。&lt;/strong&gt;&lt;/p&gt;&lt;/div&gt;&lt;footer class=&quot;footer&quot;&gt;&lt;button class=&quot;secondary&quot; data-dismiss&gt;留在项目&lt;/button&gt;&lt;button class=&quot;alertButton&quot; data-demo=&quot;仍然退出&quot;&gt;仍然退出&lt;/button&gt;&lt;/footer&gt;&lt;/section&gt;
+    &lt;section class=&quot;dialog&quot; data-panel=&quot;quit&quot; hidden aria-label=&quot;退出应用&quot;&gt;&lt;div class=&quot;body messageLayout&quot; style=&quot;padding:21px 18px 16px&quot;&gt;&lt;span class=&quot;brandLogo&quot; style=&quot;width:32px;height:32px&quot;&gt;&lt;svg width=&quot;1024&quot; height=&quot;1024&quot; viewBox=&quot;0 0 1024 1024&quot; fill=&quot;none&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;&gt;
+  &lt;defs&gt;
+    &lt;linearGradient id=&quot;sysYellow&quot; x1=&quot;160&quot; y1=&quot;110&quot; x2=&quot;880&quot; y2=&quot;930&quot; gradientUnits=&quot;userSpaceOnUse&quot;&gt;
+      &lt;stop style=&quot;stop-color: var(--reviewLogoStart, #FFE96B)&quot;/&gt;
+      &lt;stop offset=&quot;0.52&quot; style=&quot;stop-color: var(--reviewLogoMiddle, #F7E35A)&quot;/&gt;
+      &lt;stop offset=&quot;1&quot; style=&quot;stop-color: var(--reviewLogoEnd, #91E66E)&quot;/&gt;
+    &lt;/linearGradient&gt;
+  &lt;/defs&gt;
+  &lt;rect x=&quot;64&quot; y=&quot;64&quot; width=&quot;896&quot; height=&quot;896&quot; rx=&quot;210&quot; fill=&quot;url(#sysYellow)&quot;/&gt;
+  &lt;path d=&quot;M300 330L512 696L724 330&quot; style=&quot;stroke: var(--reviewLogoInk, #1D1D1D)&quot; stroke-width=&quot;124&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;
+&lt;/svg&gt;
+&lt;/span&gt;&lt;p class=&quot;messageText&quot;&gt;退出后，正在运行的任务将被中断。确定要退出吗？&lt;/p&gt;&lt;/div&gt;&lt;footer class=&quot;footer&quot;&gt;&lt;button class=&quot;secondary&quot; data-dismiss&gt;取消&lt;/button&gt;&lt;button class=&quot;primary&quot; data-demo=&quot;退出&quot;&gt;退出&lt;/button&gt;&lt;/footer&gt;&lt;/section&gt;
+    &lt;section class=&quot;dialog&quot; data-panel=&quot;service&quot; hidden aria-label=&quot;服务已退出&quot;&gt;&lt;header class=&quot;header&quot;&gt;&lt;div class=&quot;headerTitle&quot;&gt;服务已退出&lt;/div&gt;&lt;/header&gt;&lt;div class=&quot;body messageLayout&quot;&gt;&lt;span class=&quot;messageIcon errorIcon&quot;&gt;&lt;i data-lucide=&quot;alert-circle&quot;&gt;&lt;/i&gt;&lt;/span&gt;&lt;p class=&quot;messageText&quot;&gt;本机服务已停止，未保存的操作可能丢失。&lt;/p&gt;&lt;/div&gt;&lt;footer class=&quot;footer&quot;&gt;&lt;button class=&quot;secondary&quot; data-dismiss&gt;稍后&lt;/button&gt;&lt;button class=&quot;primary&quot; data-demo=&quot;重启应用&quot;&gt;重启应用&lt;/button&gt;&lt;/footer&gt;&lt;/section&gt;
+    &lt;section class=&quot;dialog&quot; data-panel=&quot;update&quot; hidden aria-label=&quot;版本更新&quot;&gt;&lt;header class=&quot;header&quot;&gt;&lt;div class=&quot;headerTitle&quot;&gt;&lt;i data-lucide=&quot;refresh-cw&quot;&gt;&lt;/i&gt;版本更新&lt;/div&gt;&lt;button class=&quot;iconButton&quot; data-dismiss aria-label=&quot;关闭&quot;&gt;&lt;i data-lucide=&quot;x&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/header&gt;&lt;div class=&quot;body&quot;&gt;
+      &lt;div class=&quot;messageLayout&quot;&gt;&lt;span class=&quot;messageIcon updateIcon&quot;&gt;&lt;i data-lucide=&quot;arrow-up-circle&quot;&gt;&lt;/i&gt;&lt;/span&gt;&lt;div&gt;&lt;h3 class=&quot;updateTitle&quot;&gt;发现新版本&lt;/h3&gt;&lt;p class=&quot;updateCopy muted&quot; style=&quot;margin-top:4px;line-height:1.65&quot;&gt;下载完成后可以选择稍后或更新并重启；下载本身不会关闭应用。&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;
+      &lt;div class=&quot;progressArea&quot; hidden&gt;&lt;div class=&quot;progressHead&quot;&gt;&lt;span class=&quot;progressLabel&quot;&gt;下载进度&lt;/span&gt;&lt;span class=&quot;progressSize&quot;&gt;0 MB / 82 MB&lt;/span&gt;&lt;/div&gt;&lt;div class=&quot;progressTrack&quot; role=&quot;progressbar&quot; aria-valuemin=&quot;0&quot; aria-valuemax=&quot;100&quot; aria-valuenow=&quot;0&quot;&gt;&lt;div class=&quot;progressFill&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+      &lt;div class=&quot;versionComparison&quot;&gt;&lt;div class=&quot;versionItem&quot;&gt;&lt;small&gt;当前版本&lt;/small&gt;&lt;strong&gt;v1.0.0&lt;/strong&gt;&lt;/div&gt;&lt;i data-lucide=&quot;arrow-right&quot; class=&quot;versionArrow&quot;&gt;&lt;/i&gt;&lt;div class=&quot;versionItem latest&quot;&gt;&lt;small&gt;最新版本&lt;/small&gt;&lt;strong class=&quot;latestVersion&quot;&gt;v1.1.0&lt;/strong&gt;&lt;/div&gt;&lt;/div&gt;&lt;p class=&quot;muted patchNotice&quot; style=&quot;margin-top:9px&quot; hidden&gt;这是同版本的小补丁更新，版本号保持不变。&lt;/p&gt;
+      &lt;p class=&quot;hint muted&quot; style=&quot;margin-top:7px&quot;&gt;示意版本号&lt;/p&gt;
+    &lt;/div&gt;&lt;footer class=&quot;footer&quot;&gt;&lt;button class=&quot;secondary&quot; data-dismiss&gt;关闭&lt;/button&gt;&lt;button class=&quot;primary&quot; data-update&gt;下载更新&lt;/button&gt;&lt;/footer&gt;&lt;/section&gt;
+    &lt;section class=&quot;dialog&quot; data-panel=&quot;closed&quot; hidden&gt;&lt;div class=&quot;body&quot;&gt;&lt;p class=&quot;messageText&quot;&gt;已关闭对话框&lt;/p&gt;&lt;button class=&quot;primary&quot; data-next=&quot;directory&quot; style=&quot;margin-top:12px&quot;&gt;选择工作目录&lt;/button&gt;&lt;/div&gt;&lt;/section&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;loadingOverlay&quot; hidden role=&quot;img&quot; aria-label=&quot;项目打开加载动画&quot;&gt;&lt;span class=&quot;loadingLogo&quot;&gt;&lt;svg width=&quot;1024&quot; height=&quot;1024&quot; viewBox=&quot;0 0 1024 1024&quot; fill=&quot;none&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;&gt;
+  &lt;defs&gt;
+    &lt;linearGradient id=&quot;sysLoad&quot; x1=&quot;160&quot; y1=&quot;110&quot; x2=&quot;880&quot; y2=&quot;930&quot; gradientUnits=&quot;userSpaceOnUse&quot;&gt;
+      &lt;stop style=&quot;stop-color: var(--reviewLogoStart, #a4c9f8)&quot;/&gt;
+      &lt;stop offset=&quot;0.52&quot; style=&quot;stop-color: var(--reviewLogoMiddle, #7daef5)&quot;/&gt;
+      &lt;stop offset=&quot;1&quot; style=&quot;stop-color: var(--reviewLogoEnd, #5993e8)&quot;/&gt;
+    &lt;/linearGradient&gt;
+  &lt;/defs&gt;
+  &lt;rect x=&quot;64&quot; y=&quot;64&quot; width=&quot;896&quot; height=&quot;896&quot; rx=&quot;210&quot; fill=&quot;url(#sysLoad)&quot;/&gt;
+  &lt;path class=&quot;markPath&quot; pathLength=&quot;1&quot; d=&quot;M300 330L512 696L724 330&quot; style=&quot;stroke: var(--reviewLogoInk, #23364f)&quot; stroke-width=&quot;124&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;/&gt;
+&lt;/svg&gt;
+&lt;/span&gt;&lt;/div&gt;
+&lt;/div&gt;&lt;p class=&quot;status&quot; aria-live=&quot;polite&quot;&gt;&lt;/p&gt;
+&lt;script&gt;
+(() =&gt; {
+ const root=document.getElementById(&quot;vidoraSystemDialogs&quot;);
+ const valid=color=&gt;typeof color===&quot;string&quot;&amp;&amp;/^#[0-9a-f]{6}$/i.test(color);
+ let color=&quot;#d9ed9a&quot;;
+ window.applyVidoraReviewTheme=(value)=&gt;{
+  if(!valid(value))return;color=value.toLowerCase();
+  root.style.setProperty(&quot;--reviewAccent&quot;,color);
+  const channels=[1,3,5].map(i=&gt;parseInt(color.slice(i,i+2),16)/255).map(v=&gt;v&lt;=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));
+  root.style.setProperty(&quot;--reviewInk&quot;,channels[0]*.2126+channels[1]*.7152+channels[2]*.0722&gt;.179?&quot;#151a10&quot;:&quot;#ffffff&quot;);
+  const scheme=getComputedStyle(root).colorScheme;const dark=scheme===&quot;dark&quot;||(scheme!==&quot;light&quot;&amp;&amp;matchMedia(&quot;(prefers-color-scheme: dark)&quot;).matches);
+  const base=dark?&quot;#141414&quot;:&quot;#fff&quot;,brand=color===&quot;#d9ed9a&quot;;
+  [&quot;Start&quot;,&quot;Middle&quot;,&quot;End&quot;].forEach((key,i)=&gt;root.style.setProperty(&quot;--reviewLogo&quot;+key,brand?[&quot;#FFE96B&quot;,&quot;#F7E35A&quot;,&quot;#91E66E&quot;][i]:`color-mix(in srgb, ${color} ${(dark?[52,40,28]:[28,40,54])[i]}%, ${base})`));
+  root.style.setProperty(&quot;--reviewLogoInk&quot;,brand||!dark?&quot;#1D1D1D&quot;:&quot;#F7F8F5&quot;);
+ };
+ window.applyVidoraReviewTheme(color);
+ matchMedia(&quot;(prefers-color-scheme: dark)&quot;).addEventListener(&quot;change&quot;,()=&gt;window.applyVidoraReviewTheme(color));
+ window.addEventListener(&quot;message&quot;,event=&gt;{if(event.source===parent&amp;&amp;event.data?.type===&quot;vidora-review-theme&quot;&amp;&amp;valid(event.data.color)){window.applyVidoraReviewTheme(event.data.color);window.dispatchEvent(new CustomEvent(&quot;vidora-review-theme-change&quot;,{detail:event.data.color}))}});
+
+})();
+&lt;/script&gt;
+&lt;script&gt;
+(()=&gt;{
+const root=document.getElementById(&quot;vidoraSystemDialogs&quot;),q=s=&gt;root.querySelector(s),qa=s=&gt;Array.from(root.querySelectorAll(s));let mode=&quot;directory&quot;,path=&quot;projects&quot;,subAction=&quot;&quot;,subName=&quot;&quot;,updateState=&quot;available&quot;,progress=0,updateTimer;
+const dirs={&quot;&quot;:[{name:&quot;projects&quot;,kind:&quot;folder&quot;},{name:&quot;workspace&quot;,kind:&quot;folder&quot;}],projects:[{name:&quot;分镜练习&quot;,kind:&quot;folder&quot;},{name:&quot;城市白模&quot;,kind:&quot;folder&quot;},{name:&quot;素材参考&quot;,kind:&quot;folder&quot;},{name:&quot;README.md&quot;,kind:&quot;file&quot;}],&quot;projects/分镜练习&quot;:[{name:&quot;assets&quot;,kind:&quot;folder&quot;},{name:&quot;画布1.json&quot;,kind:&quot;file&quot;}],&quot;projects/分镜练习/assets&quot;:[], &quot;projects/城市白模&quot;:[], &quot;projects/素材参考&quot;:[], workspace:[]};
+function safe(s){return String(s).replaceAll(&quot;&amp;&quot;,&quot;&amp;amp;&quot;).replaceAll(&quot;&lt;&quot;,&quot;&amp;lt;&quot;).replaceAll(&quot;&gt;&quot;,&quot;&amp;gt;&quot;).replaceAll(&#x27;&quot;&#x27;,&quot;&amp;quot;&quot;);}
+function icons(){globalThis.lucide?.createIcons({attrs:{width:15,height:15}})}
+function renderDirectory(){let parts=path?path.split(&quot;/&quot;):[];q(&quot;.breadcrumb&quot;).innerHTML=&#x27;&lt;button data-dir=&quot;&quot;&gt;服务器工作区&lt;/button&gt;&#x27;+parts.map((p,i)=&gt;&#x27;&lt;span&gt;/&lt;/span&gt;&lt;button data-dir=&quot;&#x27;+safe(parts.slice(0,i+1).join(&quot;/&quot;))+&#x27;&quot;&gt;&#x27;+safe(p)+&#x27;&lt;/button&gt;&#x27;).join(&quot;&quot;);q(&quot;#vidoraDirUp&quot;).disabled=!path;q(&quot;.dirPath&quot;).textContent=&quot;/workspace&quot;+(path?&quot;/&quot;+path:&quot;&quot;);const entries=dirs[path]||[];q(&quot;.directoryEmpty&quot;).hidden=entries.length&gt;0;q(&quot;.fileTable tbody&quot;).innerHTML=entries.map(x=&gt;&#x27;&lt;tr&gt;&lt;td&gt;&#x27;+(x.kind===&quot;folder&quot;?&#x27;&lt;button class=&quot;fileName&quot; data-dir=&quot;&#x27;+safe((path?path+&quot;/&quot;:&quot;&quot;)+x.name)+&#x27;&quot;&gt;&lt;i data-lucide=&quot;folder&quot;&gt;&lt;/i&gt;&#x27;+safe(x.name)+&#x27;&lt;/button&gt;&#x27;:&#x27;&lt;span class=&quot;row fileName&quot;&gt;&lt;i data-lucide=&quot;file-text&quot;&gt;&lt;/i&gt;&#x27;+safe(x.name)+&#x27;&lt;/span&gt;&#x27;)+&#x27;&lt;/td&gt;&lt;td&gt;&lt;button data-entry=&quot;&#x27;+safe(x.name)+&#x27;&quot; data-sub=&quot;rename&quot;&gt;重命名&lt;/button&gt;&lt;button data-entry=&quot;&#x27;+safe(x.name)+&#x27;&quot; data-sub=&quot;remove&quot; class=&quot;textDanger&quot;&gt;删除&lt;/button&gt;&lt;/td&gt;&lt;/tr&gt;&#x27;).join(&quot;&quot;);icons();}
+function choose(next){mode=next;qa(&quot;[data-mode]&quot;).forEach(b=&gt;b.setAttribute(&quot;aria-pressed&quot;,String(b.dataset.mode===next)));qa(&quot;[data-panel]&quot;).forEach(x=&gt;x.hidden=x.dataset.panel!==next);q(&quot;.overlay&quot;).hidden=next===&quot;loading&quot;;q(&quot;.loadingOverlay&quot;).hidden=next!==&quot;loading&quot;;q(&quot;.updateReview&quot;).hidden=next!==&quot;update&quot;;q(&quot;.status&quot;).textContent=&quot;&quot;;q(&quot;.dialogShadow&quot;).hidden=true;}
+const nameInput=q(&quot;#vidoraDirName&quot;);
+function openSub(action,name){subAction=action;subName=name||&quot;&quot;;q(&quot;.subTitle&quot;).textContent=action===&quot;mkdir&quot;?&quot;新建文件夹&quot;:action===&quot;rename&quot;?&quot;重命名&quot;:&quot;删除确认&quot;;q(&quot;.subConfirm&quot;).textContent=action===&quot;mkdir&quot;?&quot;创建&quot;:action===&quot;rename&quot;?&quot;保存&quot;:&quot;删除&quot;;q(&quot;.subConfirm&quot;).className=action===&quot;remove&quot;?&quot;alertButton subConfirm&quot;:&quot;primary subConfirm&quot;;q(&quot;.fieldLabel&quot;).hidden=action===&quot;remove&quot;;q(&quot;.subDescription&quot;).hidden=action!==&quot;remove&quot;;const current=(dirs[path]||[]).find(x=&gt;x.name===name);q(&quot;.subDescription&quot;).textContent=(current?.kind===&quot;folder&quot;?&quot;确定删除文件夹“&quot;+name+&quot;”及其全部内容？&quot;:&quot;确定删除文件“&quot;+name+&quot;”？&quot;)+&quot;此操作无法撤销。&quot;;nameInput.value=name||&quot;新建文件夹&quot;;q(&quot;.dirError&quot;).hidden=true;q(&quot;.dialogShadow&quot;).hidden=false;if(action!==&quot;remove&quot;){nameInput.focus();nameInput.select();}}
+function validName(value){return value&amp;&amp;value!==&quot;.&quot;&amp;&amp;value!==&quot;..&quot;&amp;&amp;!/[\\/:*?&quot;&lt;&gt;|]/.test(value);}
+function confirmSub(){if(subAction===&quot;remove&quot;){q(&quot;.dialogShadow&quot;).hidden=true;q(&quot;.status&quot;).textContent=&quot;删除确认 · 原型示意&quot;;return;}let name=nameInput.value.trim(),list=dirs[path]||[];if(!validName(name)||list.some(x=&gt;x.name===name&amp;&amp;x.name!==subName)){q(&quot;.dirError&quot;).hidden=false;return;}if(subAction===&quot;mkdir&quot;){list.push({name,kind:&quot;folder&quot;});dirs[path]=list;dirs[(path?path+&quot;/&quot;:&quot;&quot;)+name]=[];}else{let item=list.find(x=&gt;x.name===subName);if(item){let from=(path?path+&quot;/&quot;:&quot;&quot;)+item.name,to=(path?path+&quot;/&quot;:&quot;&quot;)+name;item.name=name;if(item.kind===&quot;folder&quot;){for(let key of Object.keys(dirs).filter(k=&gt;k===from||k.startsWith(from+&quot;/&quot;))){dirs[to+key.slice(from.length)]=dirs[key];delete dirs[key];}}}}q(&quot;.dialogShadow&quot;).hidden=true;renderDirectory();}
+function updateUI(state){updateState=state;let states={checking:[&quot;正在检查更新&quot;,&quot;正在获取最新版本信息…&quot;,&quot;正在检查…&quot;,&quot;refresh-cw&quot;],available:[&quot;发现新版本&quot;,&quot;下载完成后可以选择稍后或更新并重启；下载本身不会关闭应用。&quot;,&quot;下载更新&quot;,&quot;arrow-up-circle&quot;],patch:[&quot;发现小补丁更新&quot;,&quot;下载完成后可以选择稍后或更新并重启；下载本身不会关闭应用。&quot;,&quot;下载更新&quot;,&quot;arrow-up-circle&quot;],downloading:[&quot;正在准备更新&quot;,&quot;正在下载并校验更新包，可以关闭此弹窗继续使用。&quot;,&quot;正在下载…&quot;,&quot;refresh-cw&quot;],ready:[&quot;更新已准备完成&quot;,&quot;安装包已校验。你可以继续工作，或选择“更新并重启”。&quot;,&quot;更新并重启&quot;,&quot;circle-check&quot;],latest:[&quot;暂无更新&quot;,&quot;当前已是最新版本 v1.0.0&quot;,&quot;检查更新&quot;,&quot;circle-check&quot;],error:[&quot;更新未完成&quot;,&quot;无法获取版本信息，请重新检查。&quot;,&quot;重新检查&quot;,&quot;alert-circle&quot;],apply:[&quot;等待安装确认&quot;,&quot;请在原生弹窗选择“稍后”或“更新并重启”。&quot;,&quot;等待安装确认&quot;,&quot;refresh-cw&quot;]};let st=states[state];q(&quot;.progressArea&quot;).hidden=!(state===&quot;downloading&quot;||state===&quot;ready&quot;);q(&quot;.versionComparison&quot;).hidden=[&quot;checking&quot;,&quot;latest&quot;,&quot;error&quot;].includes(state);q(&quot;.latestVersion&quot;).textContent=state===&quot;patch&quot;?&quot;v1.0.0&quot;:&quot;v1.1.0&quot;;q(&quot;.patchNotice&quot;).hidden=state!==&quot;patch&quot;;q(&quot;.updateTitle&quot;).textContent=st[0];q(&quot;.updateCopy&quot;).textContent=st[1];let button=q(&quot;[data-update]&quot;);button.textContent=st[2];button.hidden=state===&quot;latest&quot;;button.disabled=[&quot;checking&quot;,&quot;downloading&quot;,&quot;apply&quot;].includes(state);q(&quot;.updateIcon&quot;).className=&quot;messageIcon updateIcon&quot;+(state===&quot;error&quot;?&quot; errorIcon&quot;:&quot;&quot;);q(&quot;.updateIcon&quot;).innerHTML=&#x27;&lt;i data-lucide=&quot;&#x27;+st[3]+&#x27;&quot;&gt;&lt;/i&gt;&#x27;;if(state===&quot;ready&quot;){q(&quot;.progressFill&quot;).style.width=&quot;100%&quot;;q(&quot;.progressLabel&quot;).textContent=&quot;下载完成&quot;;q(&quot;.progressSize&quot;).textContent=&quot;82 MB / 82 MB&quot;;}if(state!==&quot;apply&quot;)q(&quot;#vidoraUpdateReview&quot;).value=state;icons();}
+function animateDownload(){clearInterval(updateTimer);updateUI(&quot;downloading&quot;);q(&quot;.progressLabel&quot;).textContent=&quot;下载进度&quot;;progress=0;updateTimer=setInterval(()=&gt;{progress=Math.min(100,progress+8);q(&quot;.progressFill&quot;).style.width=progress+&quot;%&quot;;q(&quot;.progressTrack&quot;).setAttribute(&quot;aria-valuenow&quot;,progress);q(&quot;.progressSize&quot;).textContent=(82*progress/100).toFixed(1)+&quot; MB / 82 MB&quot;;if(progress&gt;=92)q(&quot;.progressLabel&quot;).textContent=&quot;正在校验更新包&quot;;if(progress===100){clearInterval(updateTimer);updateUI(&quot;ready&quot;);q(&quot;.progressLabel&quot;).textContent=&quot;下载完成&quot;;}},160);}
+root.addEventListener(&quot;click&quot;,e=&gt;{const b=e.target.closest(&quot;button&quot;);if(!b)return;const d=b.dataset;if(d.mode)choose(d.mode);if(d.next)choose(d.next);if(d.dismiss!==undefined)choose(&quot;closed&quot;);if(d.dir!==undefined){path=d.dir;if(!dirs[path])dirs[path]=[];renderDirectory();}if(b===q(&quot;#vidoraDirUp&quot;)){path=path.split(&quot;/&quot;).slice(0,-1).join(&quot;/&quot;);renderDirectory();}if(d.sub)openSub(d.sub,d.entry);if(d.subcancel!==undefined)q(&quot;.dialogShadow&quot;).hidden=true;if(d.subconfirm!==undefined)confirmSub();if(d.choose!==undefined){let selected=path;choose(&quot;loading&quot;);q(&quot;.status&quot;).textContent=&quot;所选目录 /workspace&quot;+(selected?&quot;/&quot;+selected:&quot;&quot;)+&quot; · 原型预览&quot;;}if(d.demo){q(&quot;.status&quot;).textContent=d.demo+&quot; · 原型预览&quot;;}if(d.update!==undefined){if(updateState===&quot;available&quot;||updateState===&quot;patch&quot;)animateDownload();else if(updateState===&quot;ready&quot;)updateUI(&quot;apply&quot;);else if(updateState===&quot;error&quot;||updateState===&quot;latest&quot;){clearInterval(updateTimer);updateUI(&quot;checking&quot;);updateTimer=setTimeout(()=&gt;updateUI(&quot;available&quot;),700);}}});
+q(&quot;#vidoraUpdateReview&quot;).addEventListener(&quot;change&quot;,e=&gt;{clearInterval(updateTimer);let state=e.target.value;if(state===&quot;downloading&quot;){updateUI(state);q(&quot;.progressFill&quot;).style.width=&quot;52%&quot;;q(&quot;.progressTrack&quot;).setAttribute(&quot;aria-valuenow&quot;,&quot;52&quot;);q(&quot;.progressLabel&quot;).textContent=&quot;下载进度&quot;;q(&quot;.progressSize&quot;).textContent=&quot;42.6 MB / 82 MB&quot;;}else updateUI(state);});nameInput.addEventListener(&quot;input&quot;,()=&gt;q(&quot;.dirError&quot;).hidden=true);
+root.addEventListener(&quot;keydown&quot;,e=&gt;{if(e.key===&quot;Escape&quot;&amp;&amp;!q(&quot;.dialogShadow&quot;).hidden)q(&quot;.dialogShadow&quot;).hidden=true;else if(e.key===&quot;Enter&quot;&amp;&amp;!q(&quot;.dialogShadow&quot;).hidden)confirmSub();else if(e.key===&quot;Escape&quot;&amp;&amp;mode!==&quot;service&quot;)choose(&quot;closed&quot;)});renderDirectory();
+})();
+&lt;/script&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+(() =&gt; {
+  let positioningReady = window.FloatingUIDOM
+    ? Promise.resolve(window.FloatingUIDOM)
+    : null;
+  const loadScript = (src) =&gt; new Promise((resolve, reject) =&gt; {
+    const script = document.createElement(&quot;script&quot;);
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () =&gt; {
+      script.remove();
+      reject(new Error(&quot;Could not load tooltip positioning&quot;));
+    };
+    document.head.appendChild(script);
+  });
+  const loadPositioning = async () =&gt; {
+    const domUrl = &quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;;
+    const preload = document.createElement(&quot;link&quot;);
+    preload.rel = &quot;preload&quot;;
+    preload.as = &quot;script&quot;;
+    preload.href = domUrl;
+    document.head.appendChild(preload);
+    try {
+      if (window.FloatingUICore == null) {
+        await loadScript(&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;);
+      }
+      await loadScript(domUrl);
+      return window.FloatingUIDOM;
+    } finally {
+      preload.remove();
+    }
+  };
+  const getPositioning = () =&gt; positioningReady ??= loadPositioning().catch((error) =&gt; {
+    positioningReady = null;
+    throw error;
+  });
+  const tooltipPlacements = new Set([&quot;top&quot;, &quot;right&quot;, &quot;bottom&quot;, &quot;left&quot;]);
+  const tooltipId = `codex-visualization-tooltip-${
+    window.crypto?.randomUUID?.() ?? Date.now().toString(36)
+  }`;
+  const tooltipGap = 5;
+  let activeTrigger = null;
+  let tooltip = null;
+  let autoUpdateCleanup = null;
+  let positionRequest = 0;
+  let lastPointerWasTouch = false;
+  let pinnedByTouch = false;
+
+  const getTrigger = (event) =&gt; {
+    for (const target of event.composedPath()) {
+      if (target?.nodeType === Node.ELEMENT_NODE) {
+        const trigger = target.closest(&quot;[data-tooltip]&quot;);
+        if (trigger) return trigger;
+      }
+    }
+    return null;
+  };
+  const containsTarget = (trigger, target) =&gt;
+    target?.nodeType != null &amp;&amp; trigger.contains(target);
+  const getContent = (trigger) =&gt;
+    trigger.getAttribute(&quot;data-tooltip&quot;)?.trim() ?? &quot;&quot;;
+  const getPlacement = (trigger) =&gt; {
+    const placement = trigger.getAttribute(&quot;data-tooltip-placement&quot;);
+    return tooltipPlacements.has(placement) ? placement : &quot;top&quot;;
+  };
+  const getTooltip = () =&gt; {
+    if (tooltip == null) {
+      tooltip = document.createElement(&quot;div&quot;);
+      tooltip.id = tooltipId;
+      tooltip.className = &quot;tooltip&quot;;
+      tooltip.setAttribute(&quot;role&quot;, &quot;tooltip&quot;);
+    }
+    return tooltip;
+  };
+  const setDescribedBy = (trigger, described) =&gt; {
+    const ids = new Set(
+      (trigger.getAttribute(&quot;aria-describedby&quot;) ?? &quot;&quot;)
+        .split(/\s+/)
+        .filter(Boolean),
+    );
+    if (described) {
+      ids.add(tooltipId);
+    } else {
+      ids.delete(tooltipId);
+    }
+    if (ids.size === 0) {
+      trigger.removeAttribute(&quot;aria-describedby&quot;);
+    } else {
+      trigger.setAttribute(&quot;aria-describedby&quot;, [...ids].join(&quot; &quot;));
+    }
+  };
+  const closeTooltip = () =&gt; {
+    pinnedByTouch = false;
+    positionRequest += 1;
+    autoUpdateCleanup?.();
+    autoUpdateCleanup = null;
+    if (activeTrigger == null) {
+      return;
+    }
+    setDescribedBy(activeTrigger, false);
+    activeTrigger = null;
+    tooltip?.remove();
+  };
+  const updatePosition = (trigger, floating, { computePosition, flip, offset, shift, size }) =&gt; {
+    const request = ++positionRequest;
+    void computePosition(trigger, floating, {
+      middleware: [
+        offset(tooltipGap),
+        flip({ padding: tooltipGap }),
+        shift({ padding: tooltipGap }),
+        size({
+          padding: tooltipGap,
+          apply({ availableHeight, availableWidth, elements }) {
+            elements.floating.style.setProperty(
+              &quot;--tooltip-available-width&quot;,
+              `${Math.max(0, availableWidth)}px`,
+            );
+            elements.floating.style.setProperty(
+              &quot;--tooltip-available-height&quot;,
+              `${Math.max(0, availableHeight)}px`,
+            );
+          },
+        }),
+      ],
+      placement: getPlacement(trigger),
+      strategy: &quot;fixed&quot;,
+    })
+      .then(({ x, y }) =&gt; {
+        if (activeTrigger !== trigger || request !== positionRequest) {
+          return;
+        }
+        const scale = window.devicePixelRatio || 1;
+        floating.style.transform = `translate(${Math.round(x * scale) / scale}px, ${Math.round(y * scale) / scale}px)`;
+        floating.style.visibility = &quot;visible&quot;;
+      })
+      .catch(() =&gt; {
+        if (activeTrigger === trigger &amp;&amp; request === positionRequest) {
+          closeTooltip();
+        }
+      });
+  };
+  const openTooltip = (trigger) =&gt; {
+    const content = getContent(trigger);
+    if (!trigger.isConnected || content.length === 0) {
+      return;
+    }
+    if (activeTrigger === trigger) {
+      return;
+    }
+    closeTooltip();
+    const floating = getTooltip();
+    floating.textContent = content;
+    floating.style.visibility = &quot;hidden&quot;;
+    floating.style.transform = &quot;translate(0, 0)&quot;;
+    document.body.appendChild(floating);
+    activeTrigger = trigger;
+    setDescribedBy(trigger, true);
+    const request = positionRequest;
+    void getPositioning().then((positioning) =&gt; {
+      if (request !== positionRequest || !trigger.isConnected) return;
+      autoUpdateCleanup = positioning.autoUpdate(trigger, floating, () =&gt; {
+        updatePosition(trigger, floating, positioning);
+      });
+    }).catch(() =&gt; {
+      if (request === positionRequest) closeTooltip();
+    });
+  };
+  const handlePointerOpen = (event) =&gt; {
+    if (event.pointerType === &quot;touch&quot;) {
+      return;
+    }
+    const trigger = getTrigger(event);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    openTooltip(trigger);
+  };
+  const handlePointer = (event) =&gt; {
+    lastPointerWasTouch =
+      event.type === &quot;pointerdown&quot; &amp;&amp; event.pointerType === &quot;touch&quot;;
+  };
+  const handleTouchClick = (event) =&gt; {
+    const isTouch = event.pointerType === &quot;touch&quot; || lastPointerWasTouch;
+    lastPointerWasTouch = false;
+    if (!isTouch || event.detail === 0) {
+      return;
+    }
+    const trigger = getTrigger(event);
+    if (
+      trigger == null ||
+      !trigger.isConnected ||
+      getContent(trigger).length === 0 ||
+      (pinnedByTouch &amp;&amp; activeTrigger === trigger)
+    ) {
+      if (pinnedByTouch) {
+        closeTooltip();
+      }
+      return;
+    }
+    openTooltip(trigger);
+    pinnedByTouch = activeTrigger === trigger;
+    window.setTimeout(() =&gt; {
+      if (activeTrigger === trigger &amp;&amp; !trigger.isConnected) {
+        closeTooltip();
+      }
+    }, 0);
+  };
+  const handleLeave = (event) =&gt; {
+    if (pinnedByTouch) {
+      return;
+    }
+    const trigger = getTrigger(event);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    if (activeTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const handleFocusIn = (event) =&gt; {
+    const trigger = getTrigger(event);
+    if (trigger?.matches(&quot;:focus-visible&quot;)) {
+      openTooltip(trigger);
+    }
+  };
+  const handleKeyDown = (event) =&gt; {
+    if (event.key === &quot;Escape&quot;) {
+      closeTooltip();
+    }
+  };
+  const handleContextMenu = (event) =&gt; {
+    lastPointerWasTouch = false;
+    const trigger = getTrigger(event);
+    if (activeTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const handlers = {
+    pointerover: handlePointerOpen,
+    pointerdown: handlePointer,
+    pointercancel: handlePointer,
+    click: handleTouchClick,
+    pointerout: handleLeave,
+    focusin: handleFocusIn,
+    focusout: handleLeave,
+    keydown: handleKeyDown,
+    contextmenu: handleContextMenu,
+  };
+  const roots = new Map();
+  const handledEvents = new WeakSet();
+  const handleEvent = (event) =&gt; {
+    if (handledEvents.has(event)) return;
+    handledEvents.add(event);
+    handlers[event.type](event);
+  };
+  // Pinned Plot versions center plain text on dots, even when it covers
+  // the whole mark. Match by position because Plot sorts dots by radius.
+  const placePointLabels = (group) =&gt; {
+    const dots = group.previousElementSibling;
+    if (
+      !dots?.matches(&#x27;g[aria-label=&quot;dot&quot;]&#x27;) ||
+      group.getAttribute(&quot;transform&quot;) !== dots.getAttribute(&quot;transform&quot;) ||
+      getComputedStyle(group).textAnchor !== &quot;middle&quot;
+    ) return;
+
+    const radii = new Map();
+    for (const dot of dots.querySelectorAll(&quot;circle&quot;)) {
+      const center = `translate(${dot.getAttribute(&quot;cx&quot;)},${dot.getAttribute(&quot;cy&quot;)})`;
+      radii.set(center, Math.max(radii.get(center) ?? 0, dot.r.baseVal.value));
+    }
+    // Plot uses 0.32em for a single, vertically centered line. Keep other
+    // alignments and labels that fit, and measure all labels before moving any.
+    const offsets = [];
+    for (const label of group.querySelectorAll(&#x27;text[y=&quot;0.32em&quot;]:not([dy])&#x27;)) {
+      const r = radii.get(label.getAttribute(&quot;transform&quot;));
+      if (!r) continue;
+      const box = label.getBBox();
+      if (!box.width || Math.hypot(box.width, box.height) &lt;= 2 * r) continue;
+      const clearance = r + 3;
+      const y = label.transform.baseVal.getItem(0).matrix.f;
+      const top = y &gt;= clearance + box.height
+        ? -clearance - box.height
+        : clearance;
+      offsets.push([label, top - box.y]);
+    }
+    for (const [label, offset] of offsets) {
+      label.setAttribute(&quot;dy&quot;, offset);
+      label.classList.add(&quot;viz-point-label&quot;);
+    }
+  };
+  const discover = (element) =&gt; {
+    if (element.shadowRoot) listen(element.shadowRoot);
+    if (element.hasAttribute(&quot;data-plot-auto-ink&quot;)) placePointLabels(element);
+    // A guide alone identifies the selected value on a single trend line.
+    if (element.matches(&#x27;g[aria-label=&quot;line&quot;] &gt; path:only-child&#x27;)) {
+      const plot = element.parentElement.parentElement;
+      if (
+        plot?.querySelector(&#x27;:scope &gt; g[aria-label=&quot;dot&quot;]&#x27;) &amp;&amp;
+        plot.querySelectorAll(&#x27;:scope &gt; g:is([aria-label=&quot;line&quot;], [aria-label=&quot;area&quot;])&#x27;)
+          .length === 1
+      ) plot.classList.add(&quot;viz-scatter-trend&quot;);
+    }
+    if (element.matches(&#x27;.viz-scatter-trend &gt; g &gt; line[data-plot-highlight=&quot;guide&quot;]&#x27;)) {
+      // Paint the guide behind the dots so it doesn&#x27;t bisect them.
+      const group = element.parentElement;
+      const dots = group.parentElement.querySelector(&#x27;:scope &gt; g[aria-label=&quot;dot&quot;]&#x27;);
+      if (dots?.compareDocumentPosition(group) &amp; Node.DOCUMENT_POSITION_FOLLOWING) {
+        dots.before(group);
+      }
+    }
+    if (!positioningReady &amp;&amp; element.hasAttribute(&quot;data-tooltip&quot;)) {
+      // Start loading before the first hover. openTooltip retries on failure.
+      void getPositioning().catch(() =&gt; {});
+    }
+  };
+  const discoverRoots = (node) =&gt; {
+    if (node.nodeType === Node.ELEMENT_NODE) discover(node);
+    for (const element of node.querySelectorAll(&quot;*&quot;)) discover(element);
+  };
+  const listen = (root) =&gt; {
+    if (roots.has(root)) return;
+    for (const type of Object.keys(handlers)) root.addEventListener(type, handleEvent);
+    const observer = new window.MutationObserver((records) =&gt; {
+      for (const { type, target, addedNodes } of records) {
+        // A filter can change a metric while its Info button keeps focus.
+        if (type === &quot;attributes&quot; &amp;&amp; target === activeTrigger) {
+          const content = getContent(activeTrigger);
+          if (content) getTooltip().textContent = content;
+          else closeTooltip();
+        }
+        for (const node of addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE) discoverRoots(node);
+        }
+      }
+      for (const [root, cleanup] of roots) {
+        if (root.host &amp;&amp; !root.host.isConnected) {
+          cleanup();
+          roots.delete(root);
+        }
+      }
+      if (activeTrigger &amp;&amp; !activeTrigger.isConnected) closeTooltip();
+    });
+    observer.observe(root, { childList: true, subtree: true, attributeFilter: [&quot;data-tooltip&quot;] });
+    roots.set(root, () =&gt; {
+      observer.disconnect();
+      for (const type of Object.keys(handlers)) root.removeEventListener(type, handleEvent);
+    });
+    discoverRoots(root);
+  };
+  const destroy = () =&gt; {
+    closeTooltip();
+    lastPointerWasTouch = false;
+    for (const cleanup of roots.values()) cleanup();
+    roots.clear();
+    tooltip = null;
+  };
+
+  // Events between children of one shadow root never reach the document.
+  listen(document);
+  // Back/forward cache restores this same document with its current listeners.
+  window.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+    if (!event.persisted) destroy();
+  });
+})();
+&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-tabs&quot;&gt;
+(() =&gt; {
+  const selector = &#x27;.nav[role=&quot;tablist&quot;] [role=&quot;tab&quot;]&#x27;;
+  const disabled = &#x27;:disabled,[aria-disabled=&quot;true&quot;]&#x27;;
+  const selectTab = (selected) =&gt; {
+    const panelId = selected.getAttribute(&quot;aria-controls&quot;);
+    for (const tab of selected.closest(&#x27;[role=&quot;tablist&quot;]&#x27;).querySelectorAll(&#x27;[role=&quot;tab&quot;]&#x27;)) {
+      const active = tab === selected;
+      tab.classList.toggle(&quot;active&quot;, active);
+      tab.setAttribute(&quot;aria-selected&quot;, String(active));
+      const id = tab.getAttribute(&quot;aria-controls&quot;);
+      const panel = id &amp;&amp; document.getElementById(id);
+      if (panel != null) {
+        panel.hidden = id !== panelId;
+        if (!panel.hidden &amp;&amp; selected.id) {
+          panel.setAttribute(&quot;aria-labelledby&quot;, selected.id);
+        }
+      }
+    }
+  };
+  const interact = (event) =&gt; {
+    const tab = event.target?.closest?.(selector);
+    if (event.defaultPrevented || tab == null || tab.matches(disabled)) {
+      return;
+    }
+    if (event.type === &quot;click&quot;) {
+      selectTab(tab);
+      return;
+    }
+    const tabs = Array.from(
+      tab.closest(&#x27;[role=&quot;tablist&quot;]&#x27;).querySelectorAll(&#x27;[role=&quot;tab&quot;]&#x27;),
+    ).filter((candidate) =&gt; !candidate.matches(disabled));
+    const current = tabs.indexOf(tab);
+    let next;
+    if (event.key === &quot;ArrowRight&quot; || event.key === &quot;ArrowDown&quot;) {
+      next = (current + 1) % tabs.length;
+    } else if (event.key === &quot;ArrowLeft&quot; || event.key === &quot;ArrowUp&quot;) {
+      next = (current + tabs.length - 1) % tabs.length;
+    } else if (event.key === &quot;Home&quot;) {
+      next = 0;
+    } else if (event.key === &quot;End&quot;) {
+      next = tabs.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    tabs[next].focus();
+    selectTab(tabs[next]);
+  };
+
+  for (const list of document.querySelectorAll(&#x27;.nav[role=&quot;tablist&quot;]&#x27;)) {
+    const selected =
+      list.querySelector(&#x27;[role=&quot;tab&quot;][aria-selected=&quot;true&quot;]&#x27;) ??
+      list.querySelector(&#x27;[role=&quot;tab&quot;].active&#x27;) ??
+      list.querySelector(&#x27;[role=&quot;tab&quot;]&#x27;);
+    if (selected != null) {
+      selectTab(selected);
+    }
+  }
+  document.addEventListener(&quot;click&quot;, interact);
+  document.addEventListener(&quot;keydown&quot;, interact);
+  window.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+    if (event.persisted) return;
+    document.removeEventListener(&quot;click&quot;, interact);
+    document.removeEventListener(&quot;keydown&quot;, interact);
+  });
+})();
+&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-carousel&quot;&gt;
+  (() =&gt; {
+    for (const root of document.querySelectorAll(&quot;.viz-carousel&quot;)) {
+      const panels = Array.from(
+        root.querySelectorAll(&quot;:scope &gt; [data-variant]&quot;),
+      );
+      if (panels.length === 0) {
+        continue;
+      }
+      root.setAttribute(&quot;role&quot;, &quot;group&quot;);
+      panels.forEach((panel, index) =&gt; {
+        panel.hidden = index !== 0;
+        panel.setAttribute(&quot;role&quot;, &quot;group&quot;);
+        if (!panel.hasAttribute(&quot;aria-label&quot;)) {
+          panel.setAttribute(&quot;aria-label&quot;, panel.dataset.variant);
+        }
+      });
+      root.dataset.activeVariant = panels[0].dataset.variant;
+      if (panels.length === 1) {
+        continue;
+      }
+
+      const controls = document.createElement(&quot;div&quot;);
+      controls.className = &quot;viz-carousel-controls&quot;;
+      // Portable copy of the settings dropdown&#x27;s legacy glyph; no 14px icon-package preset matches it.
+      // https://github.com/openai/openai/blob/master/codex/codex-apps/webview/src/icons/chevron.svg
+      controls.innerHTML = `
+      &lt;button type=&quot;button&quot; class=&quot;viz-carousel-previous cursor-interaction&quot;&gt;&lt;i data-lucide=&quot;chevron-left&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;&lt;/button&gt;
+      &lt;details class=&quot;viz-carousel-picker&quot;&gt;
+        &lt;summary class=&quot;cursor-interaction&quot;&gt;
+          &lt;span class=&quot;viz-carousel-count tabular-nums&quot;&gt;&lt;/span&gt;
+          &lt;span class=&quot;viz-carousel-name&quot;&gt;&lt;/span&gt;
+          &lt;svg class=&quot;viz-carousel-caret&quot; width=&quot;14&quot; height=&quot;14&quot; viewBox=&quot;0 0 20 21&quot; fill=&quot;none&quot; aria-hidden=&quot;true&quot; focusable=&quot;false&quot;&gt;
+            &lt;path d=&quot;M15.2793 7.71101C15.539 7.45131 15.961 7.45131 16.2207 7.71101C16.4804 7.97071 16.4804 8.39272 16.2207 8.65242L10.4707 14.4024C10.211 14.6621 9.78902 14.6621 9.52932 14.4024L3.77932 8.65242L3.69436 8.54792C3.52385 8.28979 3.55205 7.93828 3.77932 7.71101C4.00659 7.48374 4.3581 7.45554 4.61623 7.62605L4.72073 7.71101L10 12.9903L15.2793 7.71101Z&quot; fill=&quot;currentColor&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;0.6&quot; /&gt;
+          &lt;/svg&gt;
+        &lt;/summary&gt;
+        &lt;div class=&quot;viz-carousel-options&quot;&gt;&lt;/div&gt;
+      &lt;/details&gt;
+      &lt;button type=&quot;button&quot; class=&quot;viz-carousel-next cursor-interaction&quot;&gt;&lt;i data-lucide=&quot;chevron-right&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;&lt;/button&gt;`;
+      const previous = controls.querySelector(&quot;.viz-carousel-previous&quot;);
+      const next = controls.querySelector(&quot;.viz-carousel-next&quot;);
+      const picker = controls.querySelector(&quot;.viz-carousel-picker&quot;);
+      const summary = picker.querySelector(&quot;summary&quot;);
+      const count = controls.querySelector(&quot;.viz-carousel-count&quot;);
+      const name = controls.querySelector(&quot;.viz-carousel-name&quot;);
+      const options = controls.querySelector(&quot;.viz-carousel-options&quot;);
+      const status = document.createElement(&quot;span&quot;);
+      status.className = &quot;sr-only&quot;;
+      status.setAttribute(&quot;role&quot;, &quot;status&quot;);
+      status.setAttribute(&quot;aria-live&quot;, &quot;polite&quot;);
+      status.setAttribute(&quot;aria-atomic&quot;, &quot;true&quot;);
+      previous.setAttribute(
+        &quot;aria-label&quot;,
+        root.dataset.previousLabel ?? &quot;Previous variant&quot;,
+      );
+      next.setAttribute(&quot;aria-label&quot;, root.dataset.nextLabel ?? &quot;Next variant&quot;);
+
+      let active = 0;
+      let mousePointerId = null;
+      let summaryPointerHandled = false;
+      summary.addEventListener(&quot;pointerdown&quot;, (event) =&gt; {
+        summaryPointerHandled =
+          event.pointerType === &quot;mouse&quot; &amp;&amp; event.button === 0 &amp;&amp; !event.ctrlKey;
+        if (!summaryPointerHandled) {
+          return;
+        }
+        event.preventDefault();
+        summary.focus({ preventScroll: true });
+        picker.open = !picker.open;
+        mousePointerId = picker.open ? event.pointerId : null;
+      });
+      summary.addEventListener(&quot;click&quot;, (event) =&gt; {
+        if (summaryPointerHandled &amp;&amp; event.detail &gt; 0) {
+          event.preventDefault();
+        }
+      });
+      const choices = panels.map((panel, index) =&gt; {
+        const choice = document.createElement(&quot;button&quot;);
+        choice.type = &quot;button&quot;;
+        choice.className = &quot;cursor-interaction&quot;;
+        choice.textContent = panel.dataset.variant;
+        choice.addEventListener(&quot;click&quot;, () =&gt; {
+          select(index);
+          summary.focus();
+        });
+        choice.addEventListener(&quot;pointerup&quot;, (event) =&gt; {
+          if (
+            picker.open &amp;&amp;
+            event.pointerType === &quot;mouse&quot; &amp;&amp;
+            event.button === 0 &amp;&amp;
+            event.pointerId === mousePointerId
+          ) {
+            choice.click();
+          }
+        });
+        options.appendChild(choice);
+        return choice;
+      });
+      const select = (index) =&gt; {
+        const changed = active !== index;
+        active = index;
+        panels.forEach((panel, position) =&gt; {
+          panel.hidden = position !== active;
+          choices[position].setAttribute(
+            &quot;aria-current&quot;,
+            String(position === active),
+          );
+        });
+        root.dataset.activeVariant = panels[active].dataset.variant;
+        count.textContent = `${active + 1} / ${panels.length}`;
+        name.textContent = panels[active].dataset.variant;
+        picker.open = false;
+        mousePointerId = null;
+        if (changed) {
+          status.textContent = `${count.textContent}: ${name.textContent}`;
+        }
+      };
+      previous.addEventListener(&quot;click&quot;, () =&gt;
+        select((active + panels.length - 1) % panels.length),
+      );
+      next.addEventListener(&quot;click&quot;, () =&gt;
+        select((active + 1) % panels.length),
+      );
+      picker.addEventListener(&quot;keydown&quot;, (event) =&gt; {
+        if (event.key === &quot;Escape&quot; &amp;&amp; picker.open) {
+          event.preventDefault();
+          picker.open = false;
+          mousePointerId = null;
+          summary.focus();
+          return;
+        }
+        if (event.altKey || event.ctrlKey || event.metaKey) {
+          return;
+        }
+        const index = choices.indexOf(document.activeElement);
+        let nextIndex;
+        if (event.key === &quot;ArrowDown&quot;) {
+          nextIndex = index &lt; 0 ? active : (index + 1) % choices.length;
+        } else if (event.key === &quot;ArrowUp&quot;) {
+          nextIndex = index &lt; 0 ? active : (index + choices.length - 1) % choices.length;
+        } else if (picker.open &amp;&amp; event.key === &quot;Home&quot;) {
+          nextIndex = 0;
+        } else if (picker.open &amp;&amp; event.key === &quot;End&quot;) {
+          nextIndex = choices.length - 1;
+        } else {
+          return;
+        }
+        event.preventDefault();
+        picker.open = true;
+        choices[nextIndex].focus();
+      });
+      picker.addEventListener(&quot;focusout&quot;, (event) =&gt; {
+        if (!picker.contains(event.relatedTarget)) {
+          picker.open = false;
+          mousePointerId = null;
+        }
+      });
+      const dismiss = (event) =&gt; {
+        if (!summary.contains(event.target)) {
+          mousePointerId = null;
+        }
+        if (!picker.contains(event.target)) {
+          picker.open = false;
+        }
+      };
+      const endPointerSelection = () =&gt; {
+        mousePointerId = null;
+      };
+      const sizePicker = () =&gt; {
+        root.style.setProperty(
+          &quot;--viz-carousel-picker-height&quot;,
+          `${picker.open ? options.offsetHeight : 0}px`,
+        );
+      };
+      picker.addEventListener(&quot;toggle&quot;, sizePicker);
+      window.addEventListener(&quot;resize&quot;, sizePicker);
+      document.addEventListener(&quot;pointerdown&quot;, dismiss);
+      document.addEventListener(&quot;pointerup&quot;, endPointerSelection);
+      document.addEventListener(&quot;pointercancel&quot;, endPointerSelection);
+      window.addEventListener(&quot;blur&quot;, endPointerSelection);
+      window.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+        if (event.persisted) return;
+        document.removeEventListener(&quot;pointerdown&quot;, dismiss);
+        document.removeEventListener(&quot;pointerup&quot;, endPointerSelection);
+        document.removeEventListener(&quot;pointercancel&quot;, endPointerSelection);
+        window.removeEventListener(&quot;blur&quot;, endPointerSelection);
+        window.removeEventListener(&quot;resize&quot;, sizePicker);
+      });
+      root.append(controls, status);
+      select(0);
+    }
+  })();
+&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+(() =&gt; {
+  const initialize = () =&gt; {
+    globalThis.lucide?.createIcons({ attrs: { width: 16, height: 16 } });
+  };
+  if (globalThis.lucide != null) {
+    initialize();
+    return;
+  }
+  document
+    .getElementById(&quot;codex-visualization-lucide&quot;)
+    ?.addEventListener(&quot;load&quot;, initialize, { once: true });
+})();
+&lt;/script&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+
+<script>(() => {
+  const frame = document.getElementById("codex-visualization");
+  if (!(frame instanceof HTMLIFrameElement)) {
+    return;
+  }
+  const isShare = document.documentElement.classList.contains(
+    "visualization-share-root",
+  );
+  let viewportHeight = globalThis.innerHeight;
+  let sizeFingerprint = null;
+  let sizeWriteTimeout;
+  let lastSize = null;
+  let pendingSize = null;
+  const storageKey = `codex:visualization-widget-state-v2:${JSON.stringify([
+    globalThis.location.pathname,
+    globalThis.location.search,
+  ])}`;
+  const sizeStorageKey = `${storageKey}:share-size-v1`;
+  const parseState = (serializedState) => {
+    if (
+      typeof serializedState !== "string" ||
+      new TextEncoder().encode(serializedState).length > 16 * 1024
+    ) {
+      throw new TypeError(
+        "Widget state must be a JSON object of at most 16 KiB",
+      );
+    }
+    /** @type {unknown} */
+    const state = JSON.parse(serializedState);
+    if (
+      state == null ||
+      typeof state !== "object" ||
+      Array.isArray(state) ||
+      ("imageIds" in state &&
+        (!Array.isArray(state.imageIds) || state.imageIds.length > 0))
+    ) {
+      throw new TypeError("Widget state must be a JSON object");
+    }
+    const storedState = { modelContent: null, privateContent: null, ...state };
+    const canonicalState = JSON.stringify(
+      storedState,
+      (_key, /** @type {unknown} */ value) => {
+        if (typeof value === "number" && !Number.isFinite(value)) {
+          throw new TypeError("Widget state must contain finite numbers");
+        }
+        return value;
+      },
+    );
+    if (new TextEncoder().encode(canonicalState).length > 16 * 1024) {
+      throw new TypeError(
+        "Widget state must be a JSON object of at most 16 KiB",
+      );
+    }
+    return storedState;
+  };
+  let storage = null;
+  let state = null;
+  try {
+    const localStorage = globalThis.localStorage;
+    const probeKey = `${storageKey}:probe`;
+    localStorage.setItem(probeKey, "1");
+    localStorage.removeItem(probeKey);
+    storage = localStorage;
+    const savedState = storage.getItem(storageKey);
+    if (savedState != null) {
+      try {
+        state = parseState(savedState);
+      } catch {
+        // Invalid saved state does not disable future writes.
+      }
+    }
+  } catch {
+    storage = null;
+  }
+  const persistSize = () => {
+    globalThis.clearTimeout(sizeWriteTimeout);
+    if (pendingSize == null) {
+      return;
+    }
+    try {
+      storage?.setItem(sizeStorageKey, pendingSize);
+    } catch {
+      // A denied or full cache must not affect the visualization.
+    }
+    pendingSize = null;
+  };
+  if (isShare) {
+    globalThis.addEventListener("pagehide", persistSize);
+  }
+  // The frame bootstrap removes this capability before running the fragment.
+  // A navigated frame or an ordinary message cannot authorize clipboard access.
+  const copyCapability = frame.hasAttribute("data-dashboard-copy")
+    ? globalThis.crypto?.randomUUID?.()
+    : undefined;
+  if (copyCapability) {
+    globalThis.addEventListener("message", async (event) => {
+      if (
+        event.source !== frame.contentWindow ||
+        event.origin !== "null" ||
+        event.data?.type !== "dashboard-copy-image" ||
+        event.data.capability !== copyCapability ||
+        event.ports.length !== 1
+      )
+        return;
+      const [reply] = event.ports;
+      const active = () =>
+        document.hasFocus() &&
+        document.activeElement === frame &&
+        globalThis.navigator.userActivation?.isActive;
+      let timeout;
+      let copied = false;
+      try {
+        if (!active()) throw new Error("Copy requires a click");
+        // Give write() the promise during the gesture. Bound the bytes just
+        // like the Page host. The browser decodes and sanitizes image/png.
+        const png = new Promise((resolve, reject) => {
+          timeout = globalThis.setTimeout(
+            () => reject(new Error("Copy expired")),
+            5000,
+          );
+          reply.onmessage = ({ data }) => {
+            if (
+              active() &&
+              data instanceof Blob &&
+              data.type === "image/png" &&
+              data.size > 0 &&
+              data.size <= 16 * 1024 * 1024
+            )
+              resolve(data);
+            else reject(new Error("Image unavailable"));
+          };
+        });
+        // Denied writes may never read the promise.
+        void png.catch(() => {});
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": png }),
+        ]);
+        copied = true;
+      } catch {
+        return;
+      } finally {
+        globalThis.clearTimeout(timeout);
+        reply.postMessage(copied);
+        reply.close();
+      }
+      // The guest supplies the picture. Report the write in trusted host UI.
+      const status = document.createElement("div");
+      status.setAttribute("role", "status");
+      status.style.cssText =
+        "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 12px;border-radius:12px;background:CanvasText;color:Canvas;font:14px system-ui";
+      document.body.append(status);
+      status.textContent = "Chart image copied";
+      globalThis.setTimeout(() => status.remove(), 2400);
+    });
+  }
+  const initialGlobals = {
+    copyCapability,
+    widgetState: state,
+    statePersistence: storage == null ? "none" : "local",
+  };
+
+  const channel = new MessageChannel();
+  channel.port1.addEventListener("message", (event) => {
+    const data = event.data;
+    if (typeof data !== "object" || data == null) {
+      return;
+    }
+    if (data.type === "widget-state-write") {
+      if (!Number.isSafeInteger(data.id) || data.id <= 0) {
+        return;
+      }
+      let ok = false;
+      try {
+        if (storage != null) {
+          const state = parseState(data.state);
+          storage.setItem(storageKey, JSON.stringify(state));
+          ok = true;
+        }
+      } catch {
+        // Storage denial, quota limits, and invalid state return a failed receipt.
+      }
+      channel.port1.postMessage({
+        type: "widget-state-result",
+        id: data.id,
+        ok,
+      });
+      return;
+    }
+    if (data.type === "height") {
+      const height = data.height;
+      if (
+        typeof height !== "number" ||
+        !Number.isFinite(height) ||
+        height < 0
+      ) {
+        return;
+      }
+      if (height <= 10_000) {
+        const width = isShare && storage != null ? frame.clientWidth : null;
+        frame.style.height = Math.ceil(height) + "px";
+        if (isShare && storage != null) {
+          const size = JSON.stringify({
+            fingerprint: sizeFingerprint,
+            width,
+            viewportHeight: globalThis.innerHeight,
+            dark: globalThis.matchMedia("(prefers-color-scheme: dark)").matches,
+            scale: globalThis.devicePixelRatio,
+            height: Math.ceil(height),
+          });
+          if (size !== lastSize) {
+            lastSize = size;
+            pendingSize = size;
+            globalThis.clearTimeout(sizeWriteTimeout);
+            sizeWriteTimeout = globalThis.setTimeout(persistSize, 100);
+          }
+        }
+      }
+      if (isShare) {
+        // Keep unusually tall content accessible without accepting an unbounded height.
+        if (height > 10_000 && Number.parseFloat(frame.style.height) === 0) {
+          frame.style.removeProperty("height");
+        }
+        frame.scrolling = height > 10_000 ? "auto" : "no";
+        document.documentElement.classList.add("visualization-share-ready");
+      }
+      return;
+    }
+    if (data.type === "scroll-to") {
+      const top = data.top;
+      if (
+        typeof top === "number" &&
+        Number.isFinite(top) &&
+        top >= 0 &&
+        globalThis.navigator.userActivation?.isActive === true
+      ) {
+        globalThis.scrollTo({
+          top: Math.ceil(
+            globalThis.scrollY + frame.getBoundingClientRect().top + top,
+          ),
+        });
+      }
+      return;
+    }
+    if (data.type === "open-external") {
+      const rawHref = data.href;
+      if (typeof rawHref !== "string") {
+        return;
+      }
+      let href;
+      try {
+        const url = new URL(rawHref, document.baseURI);
+        if (url.protocol !== "https:") {
+          return;
+        }
+        href = url.href;
+      } catch {
+        return;
+      }
+      if (globalThis.navigator.userActivation?.isActive === true) {
+        const anchor = document.createElement("a");
+        anchor.href = href;
+        anchor.rel = "noopener noreferrer";
+        anchor.target = "_blank";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+      }
+      return;
+    }
+    if (data.type === "follow-up") {
+      const prompt = data.prompt;
+      if (
+        typeof prompt !== "string" ||
+        globalThis.navigator.userActivation?.isActive !== true
+      ) {
+        return;
+      }
+      const title = data.title;
+      globalThis.prompt(typeof title === "string" ? title : prompt, prompt);
+    }
+  });
+  channel.port1.start();
+  const srcdoc = frame.dataset.srcdoc;
+  if (srcdoc == null) {
+    return;
+  }
+  globalThis.addEventListener("resize", () => {
+    const height = Number.parseFloat(frame.style.height);
+    if (!isShare && (!Number.isFinite(height) || height <= viewportHeight)) {
+      frame.style.removeProperty("height");
+    }
+    viewportHeight = globalThis.innerHeight;
+    channel.port1.postMessage({ type: "measure" });
+  });
+  frame.addEventListener(
+    "load",
+    () => {
+      frame.contentWindow?.postMessage(
+        { type: "codex-visualization-initialize" },
+        "*",
+        [channel.port2],
+      );
+    },
+    { once: true },
+  );
+  // Match the trusted bootstrap element, not the same text in an authored title.
+  const frameHtml = srcdoc.replace(
+    '<script type="application/json" id="codex-visualization-widget-state">__CODEX_VISUALIZATION_WIDGET_STATE__<\/script>',
+    () =>
+      '<script type="application/json" id="codex-visualization-widget-state">' +
+      JSON.stringify(initialGlobals).replaceAll("<", "\\u003c") +
+      "<\/script>",
+  );
+  if (isShare && storage != null) {
+    // Fingerprint the rendered document, including restored widget state, without
+    // storing its content. This is a layout cache, not a security identity.
+    let hash = 5381;
+    for (let index = 0; index < frameHtml.length; index += 1) {
+      hash = (hash * 33 + frameHtml.charCodeAt(index)) % 4_294_967_296;
+    }
+    sizeFingerprint = hash.toString(36);
+    try {
+      const size = JSON.parse(storage.getItem(sizeStorageKey) ?? "null");
+      if (
+        size?.fingerprint === sizeFingerprint &&
+        size.width === frame.clientWidth &&
+        size.viewportHeight === globalThis.innerHeight &&
+        size.dark ===
+          globalThis.matchMedia("(prefers-color-scheme: dark)").matches &&
+        size.scale === globalThis.devicePixelRatio &&
+        typeof size.height === "number" &&
+        Number.isFinite(size.height) &&
+        size.height >= 0 &&
+        size.height <= 10_000
+      ) {
+        frame.style.height = size.height + "px";
+      }
+    } catch {
+      // Ignore missing or invalid cache entries and measure the live frame.
+    }
+  }
+  frame.srcdoc = frameHtml;
+  delete frame.dataset.srcdoc;
+})();
+</script>
+<script>
+(() => {
+ const frame=document.getElementById("codex-visualization");
+ if(!frame)return;
+ const valid=value=>typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value);
+ let color=new URL(location.href).searchParams.get("theme");if(!valid(color))color="#d9ed9a";
+ const send=()=>frame.contentWindow?.postMessage({type:"vidora-review-theme",color},"*");
+ frame.addEventListener("load",send);
+ window.addEventListener("message",event=>{
+   const data=event.data;if(!valid(data?.color))return;
+   if(event.source===parent&&data.type==="vidora-review-theme"){color=data.color;send()}
+   if(event.source===frame.contentWindow&&data.type==="vidora-review-theme-changed"){color=data.color;if(parent!==window)parent.postMessage(data,"*")}
+ });
+})();
+</script>
+</body>
+</html>

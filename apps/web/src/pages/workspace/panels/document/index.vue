@@ -74,7 +74,7 @@ let layoutNeedsRestore = false;
 let layoutFrame = 0;
 let restoring = false;
 let rebuilding = false;
-let treeWidth = 260;
+let treeWidth = 220;
 let layoutTimer: ReturnType<typeof setTimeout> | undefined;
 const layoutKey = `vidora:documentLayout:${directory}`;
 type SavedTab = { id?: string; preview?: boolean; selection: TreeSelection; extensionId: string };
@@ -786,11 +786,14 @@ defineExpose({ ready, flushSave, cancelSave, getDocument, openDocument, locateWo
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  padding-top: 60px;
+  container: documentWorkspace / inline-size;
   padding-right: var(--agentWidth, 0px);
   overflow: hidden;
   background: var(--el-bg-color);
-  .documentLayout { width: 100%; height: 100%; border-top: 1px solid var(--el-border-color); }
+  .documentLayout { width: 100%; height: calc(100% - 62px); margin-top: 62px; border-top: 1px solid var(--el-border-color-light); }
+  @container documentWorkspace (max-width: 760px) {
+    .documentLayout { height: calc(100% - 102px); margin-top: 102px; }
+  }
   .dockviewvidora {
     --dv-background-color: var(--el-bg-color);
     --dv-group-view-background-color: var(--el-bg-color);
@@ -803,9 +806,9 @@ defineExpose({ ready, flushSave, cancelSave, getDocument, openDocument, locateWo
     --dv-activegroup-hiddenpanel-tab-color: var(--el-text-color-secondary);
     --dv-inactivegroup-visiblepanel-tab-color: var(--el-text-color-regular);
     --dv-inactivegroup-hiddenpanel-tab-color: var(--el-text-color-secondary);
-    --dv-tab-divider-color: var(--el-border-color);
+    --dv-tab-divider-color: var(--el-border-color-light);
     --dv-separator-border: var(--el-border-color);
-    --dv-tabs-and-actions-container-height: 35px;
+    --dv-tabs-and-actions-container-height: 33px;
     --dv-drag-over-background-color: var(--el-color-primary-light-8);
     --dv-drag-over-border-color: var(--el-color-primary);
     .dv-tab { padding: 0; }

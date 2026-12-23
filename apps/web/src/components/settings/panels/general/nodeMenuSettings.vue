@@ -433,7 +433,7 @@ onBeforeUnmount(() => {
       &.dropAtEnd {
         border-color: var(--el-color-primary);
         box-shadow: 0 0 0 2px var(--el-color-primary-light-8);
-        .emptyDrop { border-color: var(--el-color-primary); color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+        .emptyDrop { border-color: var(--el-color-primary); color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); }
       }
       .cardHeader {
         padding: 7px 9px 9px;
@@ -530,7 +530,7 @@ onBeforeUnmount(() => {
               transition: opacity 0.12s, background 0.12s;
 
               &.isHidden { opacity: 1; pointer-events: auto; color: var(--el-text-color-placeholder); }
-              &:hover, &:focus-visible { color: var(--el-color-primary); background: var(--el-fill-color-dark); }
+              &:hover, &:focus-visible { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-fill-color-dark); }
               &.deleteButton:hover, &.deleteButton:focus-visible { color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
             }
           }
@@ -560,7 +560,7 @@ onBeforeUnmount(() => {
         border: 0;
         border-top: 1px solid var(--el-border-color-lighter);
         background: transparent;
-        color: var(--el-color-primary);
+        color: var(--vidora-accent-text, var(--el-color-primary));
         font: inherit;
         font-size: 11px;
         cursor: pointer;

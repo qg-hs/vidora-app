@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="供应商开发工具" :width="provider ? 'min(1120px, calc(100vw - 32px))' : 'min(560px, calc(100vw - 32px))'" alignCenter appendToBody destroyOnClose :closeOnClickModal="false" @closed="reset">
+  <el-dialog class="settingsSubDialog" v-model="visible" title="供应商开发工具" :width="provider ? 'min(1120px, calc(100vw - 32px))' : 'min(560px, calc(100vw - 32px))'" alignCenter appendToBody destroyOnClose :closeOnClickModal="false" @closed="reset">
     <div class="providerDebug" :class="{ hasProvider: !!provider }">
       <div class="sourceBar">
         <div class="sourceInfo">

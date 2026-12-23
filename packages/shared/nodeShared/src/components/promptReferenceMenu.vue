@@ -240,7 +240,7 @@ defineExpose({ handleKeydown, contains: (target: Node) => !!menu.value?.contains
     &:hover:not(:disabled),
     &.active:not(:disabled) {
       background: var(--el-color-primary-light-9);
-      color: var(--el-color-primary);
+      color: var(--vidora-accent-text, var(--el-color-primary));
     }
     &:focus-visible { outline: 1px solid var(--el-color-primary); outline-offset: -1px; }
     &:disabled { color: var(--el-text-color-disabled); cursor: not-allowed; }

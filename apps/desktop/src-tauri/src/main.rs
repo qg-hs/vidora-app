@@ -260,8 +260,8 @@ fn initialize_desktop(app: tauri::AppHandle) {
                 app.run_on_main_thread(move || {
                     if let Err(error) = tauri::WebviewWindowBuilder::new(&desktop, SETUP_WINDOW, tauri::WebviewUrl::App("dataDirectory.html".into()))
                         .title("Vidora")
-                        .inner_size(520.0, 154.0)
-                        .min_inner_size(370.0, 154.0)
+                        .inner_size(1000.0, 600.0)
+                        .min_inner_size(350.0, 460.0)
                         .maximizable(false)
                         .center()
                         .on_navigation(|url| url.path() == "/dataDirectory.html" && match (url.scheme(), url.host_str()) {

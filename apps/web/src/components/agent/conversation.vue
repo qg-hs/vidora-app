@@ -51,6 +51,7 @@
       v-model:voiceActive="voiceActive"
       v-model:restoringAttachment="restoringAttachment"
       :active="active"
+      :modelAvailable="!!selectedModelChoice"
       :disabled="disabled || compacting || (busy && (!sessionFile || !remoteRunning))"
       :busy="busy"
       :submitting="submitting"

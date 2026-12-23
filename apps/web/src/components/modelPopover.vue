@@ -4,11 +4,11 @@
       v-model:visible="visible"
       trigger="click"
       placement="top-start"
-      :width="340"
-      :offset="10"
+      :width="320"
+      :offset="8"
       :showArrow="false"
       popperClass="agentModelPopover"
-      :popperStyle="{ padding: '20px', maxWidth: 'calc(100vw - 24px)' }">
+      :popperStyle="{ padding: '12px', maxWidth: 'calc(100vw - 24px)' }">
       <template #reference>
         <el-button class="modelButton" text :disabled="disabled" aria-label="模型与思考强度设置">
           <modelIcon v-if="selectedModelChoice" :model="selectedModelChoice.modelId" :size="14" />
@@ -105,12 +105,12 @@ watch(visible, value => { if (value) void refreshModelChoices().catch(() => {});
     max-width: 100%;
     min-width: 0;
     height: 28px;
-    padding: 0 8px;
+    padding: 0 6px;
     color: var(--el-text-color-regular);
 
     > span {
       display: flex;
-      gap: 6px;
+      gap: 4px;
       min-width: 0;
     }
     svg {
@@ -135,13 +135,13 @@ watch(visible, value => { if (value) void refreshModelChoices().catch(() => {});
 .agentModelPopover {
   .modelOptions {
     .el-form-item {
-      margin-bottom: 20px;
+      margin-bottom: 12px;
 
       &:last-child {
         margin-bottom: 0;
       }
       .el-form-item__label {
-        margin-bottom: 8px;
+        margin-bottom: 5px;
         font-weight: 500;
         color: var(--el-text-color-primary);
       }
@@ -164,7 +164,7 @@ watch(visible, value => { if (value) void refreshModelChoices().catch(() => {});
 
         .reasoningGrid {
           display: grid;
-          gap: 6px;
+          gap: 4px;
 
           .reasoningOption {
             position: relative;
@@ -180,7 +180,7 @@ watch(visible, value => { if (value) void refreshModelChoices().catch(() => {});
               &:checked + .reasoningOptionLabel {
                 border-color: var(--el-color-primary-light-5);
                 background: var(--el-color-primary-light-9);
-                color: var(--el-color-primary);
+                color: var(--vidora-accent-text, var(--el-color-primary));
                 font-weight: 600;
               }
               &:focus-visible + .reasoningOptionLabel {
@@ -196,8 +196,8 @@ watch(visible, value => { if (value) void refreshModelChoices().catch(() => {});
               display: flex;
               align-items: center;
               justify-content: center;
-              min-height: 32px;
-              padding: 4px 8px;
+              min-height: 29px;
+              padding: 3px 6px;
               border: 1px solid var(--el-border-color-lighter);
               border-radius: var(--el-border-radius-base);
               background: var(--el-fill-color-light);
@@ -209,12 +209,12 @@ watch(visible, value => { if (value) void refreshModelChoices().catch(() => {});
             }
             &:hover input:not(:disabled) + .reasoningOptionLabel {
               border-color: var(--el-color-primary-light-5);
-              color: var(--el-color-primary);
+              color: var(--vidora-accent-text, var(--el-color-primary));
             }
           }
         }
         .reasoningHint {
-          margin-top: 8px;
+          margin-top: 6px;
           color: var(--el-text-color-secondary);
           font-size: 12px;
           line-height: 18px;

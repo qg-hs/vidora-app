@@ -132,7 +132,7 @@ function selectOutput() {
   .historyContent {
     display: grid;
     grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr);
-    gap: 16px;
+    gap: 12px;
 
     .historyList {
       height: 360px;
@@ -141,7 +141,7 @@ function selectOutput() {
       .historyItem {
         display: block;
         width: 100%;
-        padding: 10px;
+        padding: 9px 10px;
         border: 1px solid transparent;
         border-radius: var(--el-border-radius-base);
         background: transparent;
@@ -154,7 +154,7 @@ function selectOutput() {
         &.selected { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
         &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
         .fileName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .currentLabel { color: var(--el-color-primary); font-size: 12px; }
+        .currentLabel { color: var(--vidora-accent-text, var(--el-color-primary)); font-size: 12px; }
       }
     }
 
@@ -170,6 +170,9 @@ function selectOutput() {
     }
   }
 
-  .el-pagination { justify-content: center; margin-top: 16px; }
+  .el-pagination { justify-content: center; margin-top: 12px; }
+  @media (max-width: 650px) {
+    .historyContent { grid-template-columns: 1fr; .historyList { height: 120px; } .historyPreview { height: 250px; img, video { max-height: 250px; } } }
+  }
 }
 </style>

@@ -44,8 +44,8 @@ watch(viewportEmpty, empty => {
   border: 1px solid var(--el-border-color-light);
   border-radius: var(--ui-radius-large);
   background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: var(--el-box-shadow-light);
+  backdrop-filter: blur(12px);
+  box-shadow: none;
   transform: translateX(-50%);
 
   .hintText {
@@ -89,5 +89,8 @@ watch(viewportEmpty, empty => {
 
 @container canvasWorkspace (max-width: 768px) {
   :global(.vue-flow:has(.canvasMiniMap) .canvasViewportHint) { bottom: 270px; }
+}
+@container canvasWorkspace (max-width: 620px) {
+  .canvasViewportHint { bottom: 98px; }
 }
 </style>

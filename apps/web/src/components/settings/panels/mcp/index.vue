@@ -1,5 +1,21 @@
 <template>
-  <div class="mcpPanel">
+  <div class="providerWorkspace">
+    <aside class="providerBrowser" aria-label="MCP 设置分类">
+      <header class="browserHeader"><h2>MCP</h2></header>
+      <div class="browserScroll">
+        <button v-for="section in sections" :key="section.id" type="button" class="providerTreeRow" :class="{ active: activeSection === section.id }" :aria-pressed="activeSection === section.id" @click="activeSection = section.id">
+          <component :is="section.icon" :size="16" aria-hidden="true" />
+          <span class="treeLabel"><strong>{{ section.label }}</strong></span>
+          <icon-chevron-right :size="13" aria-hidden="true" />
+        </button>
+      </div>
+    </aside>
+    <section class="providerDetail" aria-label="MCP 配置">
+      <div class="inlineEditor">
+        <header class="editorHeading"><div class="editorIdentity"><div class="editorBreadcrumb">MCP / {{ sections.find(section => section.id === activeSection)?.label }}</div><h3>{{ sections.find(section => section.id === activeSection)?.label }}</h3></div></header>
+        <div class="editorScroll">
+          <div class="mcpPanel">
+    <template v-if="activeSection === 'service'">
     <section class="settingSection" aria-labelledby="mcpEnabledTitle">
       <div class="settingHeader">
         <h3 id="mcpEnabledTitle">开启 MCP</h3>
@@ -29,7 +45,8 @@
       <p class="description">画布与节点操作需要维景界面保持打开。</p>
     </section>
 
-    <section class="settingSection" aria-labelledby="mcpEndpointTitle">
+    </template>
+    <section v-else-if="activeSection === 'endpoint'" class="settingSection" aria-labelledby="mcpEndpointTitle">
       <h3 id="mcpEndpointTitle">服务地址</h3>
       <div class="portSetting">
         <label for="mcpPort">首选本地端口</label>
@@ -48,7 +65,7 @@
       <p class="description">HTTP 配置包含访问凭证，请仅提供给可信的客户端。</p>
     </section>
 
-    <section class="settingSection" aria-labelledby="mcpSkillTitle">
+    <section v-else-if="activeSection === 'skill'" class="settingSection" aria-labelledby="mcpSkillTitle">
       <h3 id="mcpSkillTitle">Vidora Skill</h3>
       <p class="description">教外部 Agent 组合使用维景工具。将 SKILL.md 安装到对应 Coding 工具的技能目录。</p>
       <div class="actions">
@@ -58,10 +75,14 @@
       </div>
     </section>
 
-    <el-dialog v-model="skillVisible" title="Vidora Skill" width="min(760px, calc(100vw - 32px))" alignCenter appendToBody>
+          </div>
+        </div>
+      </div>
+    </section>
+    <el-dialog class="settingsSubDialog" v-model="skillVisible" title="Vidora Skill" width="min(760px, calc(100vw - 32px))" alignCenter appendToBody>
       <div class="skillContent"><messageMarkdown :content="skillContent" /></div>
     </el-dialog>
-    <el-dialog v-model="copyVisible" :title="`复制 ${copyTitle}`" width="min(680px, calc(100vw - 32px))" alignCenter appendToBody @opened="copyInput?.select()">
+    <el-dialog class="settingsSubDialog" v-model="copyVisible" :title="`复制 ${copyTitle}`" width="min(680px, calc(100vw - 32px))" alignCenter appendToBody @opened="copyInput?.select()">
       <p class="copyHint">浏览器无法自动复制，请选中文本后手动复制。{{ copyHasCredential ? "此配置包含访问凭证，请仅提供给可信的客户端。" : "" }}</p>
       <el-input ref="copyInput" :modelValue="copyContent" type="textarea" dir="ltr" :autosize="{ minRows: 8, maxRows: 18 }" readonly :aria-label="copyTitle" />
     </el-dialog>
@@ -73,7 +94,7 @@ import { translate } from "@vidora/i18n/vue";
 import { computed, onMounted, ref, watch } from "vue";
 import axios from "axios";
 import { ElMessage, type InputInstance } from "element-plus";
-import { IconCopy, IconDownload, IconFileText, IconRefresh, IconTerminal2 } from "@tabler/icons-vue";
+import { IconPlugConnected, IconNetwork, IconBook, IconCopy, IconDownload, IconFileText, IconRefresh, IconTerminal2 } from "@tabler/icons-vue";
 import { saveSettings, settings } from "@/stores/settings";
 import saveFile from "@/lib/saveFile";
 import { writeClipboardText } from "@/lib/clipboard";
@@ -89,6 +110,12 @@ type McpStatus = {
   error: string | null;
 };
 
+const sections = [
+  { id: "service", label: "服务配置", icon: IconPlugConnected },
+  { id: "endpoint", label: "服务地址", icon: IconNetwork },
+  { id: "skill", label: "Vidora Skill", icon: IconBook },
+];
+const activeSection = ref("service");
 const headers = { "x-vidora-workspace": "1" };
 const mcpSettings = computed(() => {
   const raw = settings.value.mcp;
@@ -308,3 +335,6 @@ onMounted(refreshStatus);
   line-height: 1.6;
 }
 </style>
+
+<style lang="scss" scoped src="../../providerList.scss"></style>
+<style lang="scss" scoped src="../../providerEditor.scss"></style>

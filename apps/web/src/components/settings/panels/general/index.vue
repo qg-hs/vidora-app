@@ -1,6 +1,28 @@
 <template>
-  <div class="general">
-    <ui />
+  <div class="providerWorkspace">
+    <aside class="providerBrowser" aria-label="通用设置分类">
+      <header class="browserHeader"><h2>通用设置</h2></header>
+      <div class="browserScroll">
+        <button v-for="section in sections" :key="section.id" type="button" class="providerTreeRow"
+          :class="{ active: activeSection === section.id }" :aria-pressed="activeSection === section.id" @click="activeSection = section.id">
+          <component :is="section.icon" :size="16" aria-hidden="true" />
+          <span class="treeLabel"><strong>{{ section.label }}</strong></span>
+          <icon-chevron-right :size="13" aria-hidden="true" />
+        </button>
+      </div>
+    </aside>
+    <section class="providerDetail" :aria-label="sections.find(section => section.id === activeSection)?.label">
+      <div class="inlineEditor">
+        <header class="editorHeading">
+          <div class="editorIdentity">
+            <div class="editorBreadcrumb">通用设置 / {{ sections.find(section => section.id === activeSection)?.label }}</div>
+            <h3>{{ sections.find(section => section.id === activeSection)?.label }}</h3>
+          </div>
+        </header>
+        <div class="editorScroll">
+          <div class="general">
+    <ui v-if="activeSection === 'appearance'" />
+    <template v-if="activeSection === 'behavior'">
     <section v-if="actualPlatform.isDesktop" class="settingSection" aria-labelledby="dataDirectoryTitle">
       <div class="settingHeader">
         <div class="settingInfo">
@@ -70,6 +92,8 @@
           @change="(value) => updateGeneralSettings({ assetFoldersExpanded: value === true })" />
       </div>
     </section>
+    </template>
+    <template v-else-if="activeSection === 'canvas'">
     <section class="settingSection" aria-labelledby="canvasCompositingTitle">
       <div class="settingHeader">
         <div class="settingInfo">
@@ -118,8 +142,14 @@
         </div>
       </div>
     </section>
-    <nodeMenuSettings />
-    <canvasShortcuts />
+    </template>
+    <nodeMenuSettings v-else-if="activeSection === 'nodeMenu'" />
+    <canvasShortcuts v-else-if="activeSection === 'shortcuts'" />
+          </div>
+        </div>
+        <footer class="generalFooter">修改会自动保存</footer>
+      </div>
+    </section>
     <extensionAssociationsDialog v-model="associationsVisible" />
   </div>
 </template>
@@ -127,6 +157,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
+import { IconPalette, IconSettings, IconArrowsMove, IconFolders, IconKeyboard } from "@tabler/icons-vue";
 import { defaultUiSettings, generalSettings, uiSettings, updateGeneralSettings, updateUiSettings } from "@/stores/settings";
 import { getNotificationPermission, readNotificationPermission, requestNotificationPermission } from "@/lib/notification";
 import { actualPlatform } from "@/lib/platform";
@@ -135,6 +166,14 @@ import canvasShortcuts from "./canvasShortcuts.vue";
 import nodeMenuSettings from "./nodeMenuSettings.vue";
 import extensionAssociationsDialog from "./extensionAssociationsDialog.vue";
 
+const sections = [
+  { id: "appearance", label: "界面外观", icon: IconPalette },
+  { id: "behavior", label: "应用行为", icon: IconSettings },
+  { id: "canvas", label: "画布", icon: IconArrowsMove },
+  { id: "nodeMenu", label: "节点菜单管理", icon: IconFolders },
+  { id: "shortcuts", label: "画布快捷键", icon: IconKeyboard },
+];
+const activeSection = ref("appearance");
 const associationsVisible = ref(false);
 const openingDataDirectory = ref(false);
 const macNotifications = actualPlatform.isDesktop && actualPlatform.isMac;
@@ -233,4 +272,14 @@ onBeforeUnmount(() => window.removeEventListener("focus", refreshNotificationPer
     }
   }
 }
+.generalFooter {
+  flex-shrink: 0;
+  padding: 10px 18px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  border-top: 1px solid var(--el-border-color-lighter);
+}
 </style>
+
+<style lang="scss" scoped src="../../providerList.scss"></style>
+<style lang="scss" scoped src="../../providerEditor.scss"></style>

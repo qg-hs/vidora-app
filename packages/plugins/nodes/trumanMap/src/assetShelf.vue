@@ -52,7 +52,7 @@
           </section>
         </template>
       </div>
-      <p v-if="setsMode ? !filteredSets.length : !filteredAssets.length" class="emptyMessage">没有匹配的{{ setsMode ? '整套景' : '素材' }}</p>
+      <p v-if="setsMode ? !filteredSets.length : !filteredAssets.length" class="emptyMessage">{{ categoryChoice === '本地' && !search.trim() ? '暂无本地素材' : `没有匹配的${setsMode ? '整套景' : '素材'}` }}</p>
     </div>
     <nav v-if="!setsMode && assetPageCount > 1" class="assetPages" aria-label="素材分页">
       <button type="button" :disabled="disabled || assetPage === 1" @click="assetPage--">上一页</button>
@@ -325,7 +325,7 @@ onBeforeUnmount(() => { resizeObserver?.disconnect(); cancelAssetDrag(); });
           .derivativeToggle { display: flex; align-items: center; justify-content: space-between; gap: 3px; width: 100%; min-height: 25px; padding: 3px 6px; border-width: 1px 0 0; border-color: var(--studioBorderColor, var(--el-border-color-light)); border-radius: 0; color: var(--el-text-color-regular); font-size: 10px;
             > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             > svg { flex-shrink: 0; transition: transform 140ms ease-out; }
-            &[aria-expanded="true"] { color: var(--el-color-primary); > svg { transform: rotate(180deg); } }
+            &[aria-expanded="true"] { color: var(--vidora-accent-text, var(--el-color-primary)); > svg { transform: rotate(180deg); } }
           }
         }
       }

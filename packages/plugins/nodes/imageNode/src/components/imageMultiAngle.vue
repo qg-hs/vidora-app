@@ -111,9 +111,9 @@ function reset() {
 
 <style scoped lang="scss">
 .multiAnglePanel {
-  padding: 14px;
+  padding: 11px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 14px;
+  border-radius: var(--ui-radius-large, 12px);
   background: var(--el-bg-color-overlay);
   color: var(--el-text-color-primary);
   box-shadow: var(--el-box-shadow-light);
@@ -133,8 +133,8 @@ function reset() {
     .presetColumn {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 28px repeat(5, minmax(0, 1fr)); gap: 7px;
       > span { grid-column: 1 / -1; display: flex; align-items: center; color: var(--el-text-color-secondary); }
-      button { min-height: 39px; padding: 7px 4px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; color: inherit; background: var(--el-fill-color-light); font: inherit; cursor: pointer; }
-      button[aria-pressed="true"] { border-color: var(--el-color-primary); color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+      button { min-height: 32px; padding: 7px 4px; border: 1px solid var(--el-border-color-lighter); border-radius: var(--ui-radius, 8px); color: inherit; background: var(--el-fill-color-light); font: inherit; cursor: pointer; }
+      button[aria-pressed="true"] { border-color: var(--vidora-accent-text, var(--el-color-primary)); color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); }
       button:disabled { opacity: .5; cursor: default; }
     }
     .stageColumn {
@@ -143,16 +143,16 @@ function reset() {
         display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px;
         > span { color: var(--el-text-color-secondary); }
         .viewSwitch {
-          display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: var(--el-fill-color-light);
+          display: flex; gap: 3px; padding: 3px; border-radius: var(--ui-radius, 8px); background: var(--el-fill-color-light);
           button { padding: 4px 10px; border: 0; border-radius: 5px; color: var(--el-text-color-secondary); background: transparent; font: inherit; cursor: pointer; }
-          button[aria-pressed="true"] { color: var(--el-color-primary); background: var(--el-bg-color-overlay); box-shadow: 0 1px 3px #0001; }
+          button[aria-pressed="true"] { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-bg-color-overlay); box-shadow: 0 1px 3px #0001; }
           button:disabled { opacity: .5; cursor: default; }
         }
       }
     }
   }
   .parameterRow {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 16px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px;
     .rangeControl {
       display: grid; gap: 10px; min-width: 0;
       .rangeHeader {
@@ -160,7 +160,7 @@ function reset() {
         .numberControl {
           display: flex; align-items: center; gap: 4px; color: var(--el-text-color-secondary); font-variant-numeric: tabular-nums;
           input { width: 62px; min-width: 0; box-sizing: border-box; padding: 3px 4px; border: 1px solid var(--el-border-color); border-radius: 5px; color: inherit; background: var(--el-bg-color); font: inherit; }
-          input:focus { outline: 1px solid var(--el-color-primary); border-color: var(--el-color-primary); }
+          input:focus { outline: 1px solid var(--el-color-primary); border-color: var(--vidora-accent-text, var(--el-color-primary)); }
           input:disabled { opacity: .5; }
         }
       }
@@ -169,13 +169,13 @@ function reset() {
     }
   }
   .lensRow {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px;
     .lensControl {
       display: flex; align-items: center; gap: 12px;
       .lensSwitch {
-        display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: var(--el-fill-color-light);
+        display: flex; gap: 3px; padding: 3px; border-radius: var(--ui-radius, 8px); background: var(--el-fill-color-light);
         button { min-width: 54px; padding: 5px 8px; border: 0; border-radius: 5px; color: var(--el-text-color-secondary); background: transparent; font: inherit; cursor: pointer; }
-        button[aria-pressed="true"] { color: var(--el-color-primary); background: var(--el-bg-color-overlay); box-shadow: 0 1px 3px #0001; }
+        button[aria-pressed="true"] { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-bg-color-overlay); box-shadow: 0 1px 3px #0001; }
         button:disabled { opacity: .5; cursor: default; }
       }
     }

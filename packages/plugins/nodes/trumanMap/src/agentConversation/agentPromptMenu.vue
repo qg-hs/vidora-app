@@ -95,7 +95,7 @@ defineExpose({ handleKeydown });
     > svg { flex-shrink: 0; color: var(--el-text-color-secondary); }
     .itemLabel { flex-shrink: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .itemHint { flex: 1; min-width: 0; overflow: hidden; color: var(--el-text-color-secondary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-    &.active { background: var(--el-fill-color-light); > svg { color: var(--el-color-primary); } }
+    &.active { background: var(--el-fill-color-light); > svg { color: var(--vidora-accent-text, var(--el-color-primary)); } }
   }
 }
 </style>

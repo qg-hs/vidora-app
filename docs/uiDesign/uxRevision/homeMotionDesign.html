@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vidora · 首页动态影像设计</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --surface: #151515;
+      --side: #181818;
+      --panel: #1e1e1e;
+      --line: #333;
+      --text: #e9eaed;
+      --muted: #989aa2;
+      --accent: #d9ed9a;
+      --accentText: var(--accent);
+      --ink: #171b12;
+      --logoStart: #ffe96b;
+      --logoEnd: #91e66e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101010; color: var(--text); font-size: 13px; }
+    body.light {
+      color-scheme: light; --surface: #f6f6f5; --side: #eeefed; --panel: #fff;
+      --line: #d9dcd7; --text: #242824; --muted: #71766e;
+      --accentText: color-mix(in srgb, var(--accent) 48%, #000);
+    }
+    button, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .reviewBar { display: flex; align-items: center; gap: 10px; padding: 10px 20px; background: #101010; color: #bcbec4; border-bottom: 1px solid #282828; }
+    .reviewBar strong { margin-right: auto; color: #dfe0e3; font-weight: 500; }
+    .reviewControl { display: inline-flex; align-items: center; gap: 6px; }
+    .reviewBar select, .reviewBar button { height: 28px; border: 1px solid #393939; border-radius: 6px; background: #202020; color: #dfe0e3; padding: 0 8px; }
+    .window { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); min-height: calc(100vh - 50px); }
+    .titlebar { height: 34px; position: relative; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--line); color: var(--muted); }
+    .lights { position: absolute; left: 15px; display: flex; gap: 8px; }
+    .lights i { width: 10px; height: 10px; border-radius: 50%; background: #555; }
+    .body { display: grid; grid-template-columns: 162px minmax(0, 1fr); min-height: calc(100vh - 84px); }
+    .sidebar { display: flex; flex-direction: column; padding: 18px 11px; background: var(--side); border-right: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 9px; padding: 0 9px; margin-bottom: 24px; font-size: 18px; font-weight: 680; }
+    .brandMark { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 8px; background: linear-gradient(145deg, var(--logoStart), var(--logoEnd)); }
+    .brandMark svg { width: 23px; height: 23px; stroke: var(--ink); stroke-width: 4.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .nav { display: grid; gap: 4px; }
+    .navItem { display: flex; align-items: center; gap: 10px; padding: 11px; color: var(--muted); border-radius: 7px; }
+    .navItem.active { color: var(--text); background: color-mix(in srgb, var(--text) 8%, var(--side)); }
+    .navItem.active .icon { color: var(--accentText); }
+    .navDivider { border: 0; border-top: 1px solid var(--line); margin: 8px 9px; }
+    .sidebarBottom { margin-top: auto; }
+    main { min-width: 0; padding: 26px 30px 32px; }
+    .mainContent { width: min(100%, 1080px); margin: 0 auto; }
+    .homeHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+    h1 { font-size: clamp(24px, 2.4vw, 33px); letter-spacing: -.025em; line-height: 1.2; font-weight: 680; margin: 0; }
+    h2 { margin: 0; font-size: 16px; font-weight: 630; }
+    .button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; padding: 0 13px; height: 33px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); white-space: nowrap; }
+    .button:hover { border-color: var(--accent); }
+    .button.primary { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 650; }
+    .button.text { border-color: transparent; background: transparent; color: var(--muted); }
+    .button.text:hover { color: var(--text); }
+    .button.text .icon { width: 16px; height: 16px; }
+    .sectionHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 11px; }
+    .creationStage {
+      position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: end; justify-items: center;
+      min-height: 365px; padding: 128px 22px 20px;
+      background: #111514; border: 1px solid var(--line); border-radius: 13px;
+    }
+    .filmWall {
+      position: absolute; z-index: -2; top: -51%; left: -9%; width: 118%; height: 185%;
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
+      transform: rotate(-11deg); pointer-events: none;
+    }
+    .reel { min-width: 0; }
+    .reelTrack { display: flex; flex-direction: column; animation: filmRoll 42s linear infinite; }
+    .reel:nth-child(even) .reelTrack { animation-direction: reverse; animation-duration: 48s; }
+    .reel:nth-child(3) .reelTrack { animation-duration: 38s; }
+    .reel:nth-child(1) .reelTrack { animation-delay: -9s; }
+    .reel:nth-child(2) .reelTrack { animation-delay: -22s; }
+    .reel:nth-child(3) .reelTrack { animation-delay: -16s; }
+    .reel:nth-child(4) .reelTrack { animation-delay: -31s; }
+    .reel:nth-child(5) .reelTrack { animation-delay: -7s; }
+    .reelGroup { display: flex; flex-direction: column; flex: none; gap: 9px; padding-bottom: 9px; }
+    .filmFrame, .projectCover { background: #292d2d url("../../../apps/web/src/assets/setupFilmAtlas.jpg") no-repeat; background-size: 300% 300%; }
+    .filmFrame { aspect-ratio: 16 / 9; border-radius: 8px; box-shadow: 0 3px 8px #0005; }
+    @keyframes filmRoll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+    .creationStage::after {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background: linear-gradient(180deg, #0a0c0c08 0%, #0a0c0c22 22%, #0a0c0c88 58%, #0a0c0ce8 100%),
+        linear-gradient(90deg, #0b101024, transparent 30%, transparent 70%, #0b101024);
+    }
+    .motionPaused .reelTrack, .creationStage:focus-within .reelTrack { animation-play-state: paused; }
+    .composer { width: min(100%, 760px); padding: 12px; border: 1px solid color-mix(in srgb, var(--text) 15%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--panel) 96%, transparent); box-shadow: 0 14px 36px #0005; backdrop-filter: blur(14px); }
+    .prompt { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); padding: 12px 10px 7px; transition: border .15s; }
+    .prompt:focus-within { border-color: var(--accent); }
+    .prompt textarea { background: transparent; border: 0; resize: none; width: 100%; min-height: 75px; font-size: 14px; line-height: 1.6; padding: 2px; outline: none; }
+    .prompt textarea::placeholder { color: var(--muted); }
+    .prompt textarea:focus-visible { outline: none; }
+    .toolbar, .tools, .model, .composerFooter { display: flex; align-items: center; gap: 6px; }
+    .toolbar { justify-content: space-between; flex-wrap: wrap; }
+    .tools { min-width: 0; }
+    .tool { background: transparent; border: 0; border-radius: 6px; min-height: 29px; display: flex; align-items: center; gap: 6px; padding: 4px 7px; color: var(--muted); }
+    .tool:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+    .tool .icon { width: 17px; height: 17px; }
+    .modelBadge { color: #5179fb; height: 16px; width: 16px; display: grid; place-items: center; }
+    .caret { width: 14px; height: 14px; }
+    .workspaceHint { display: flex; align-items: center; gap: 5px; font-size: 11px; margin: 9px 2px 0; color: var(--muted); line-height: 1.4; }
+    .workspaceHint .icon { width: 14px; height: 14px; }
+    .composerFooter { justify-content: space-between; margin-top: 8px; }
+    .recentSection { margin-top: 24px; }
+    .recentGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+    .projectCard { display: block; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; padding: 0; min-width: 0; transition: border-color .16s; }
+    .projectCard:hover { border-color: var(--accent); }
+    .projectCover { display: block; width: 100%; aspect-ratio: 2; background-size: 300% 337.5%; }
+    .projectInfo { display: flex; align-items: center; gap: 8px; padding: 11px 13px; }
+    .projectInfo > span { display: grid; gap: 5px; flex: 1; min-width: 0; }
+    .projectInfo strong { font-size: 14px; }
+    .projectInfo small { color: var(--muted); font-size: 11px; }
+    .projectInfo .icon { color: var(--muted); }
+    .projectCard:hover .projectInfo .icon { color: var(--accentText); }
+    .emptyRecent { display: none; color: var(--muted); align-items: center; justify-content: center; gap: 7px; padding: 16px; }
+    .emptyMode .recentSection { display: none; }
+    .emptyMode .emptyRecent { display: flex; }
+    .emptyMode .creationStage { min-height: clamp(365px, 46vh, 440px); }
+    @media (prefers-reduced-motion: reduce) { .reelTrack { animation-play-state: paused; } }
+    @media (max-width: 850px) {
+      .body { grid-template-columns: 60px minmax(0, 1fr); }
+      .brand { margin-bottom: 20px; padding: 0 3px; }
+      .brandName, .navLabel { display: none; }
+      .navItem { justify-content: center; padding: 10px; }
+      main { padding: 22px 18px; }
+      .filmWall { grid-template-columns: repeat(3, minmax(0, 1fr)); top: -18%; }
+      .reel:nth-child(n+4) { display: none; }
+      .creationStage { min-height: 340px; padding: 112px 14px 14px; }
+      .reviewBar { flex-wrap: wrap; }
+    }
+    @media (max-width: 540px) {
+      .homeHeader { flex-wrap: wrap; }
+      .reviewBar strong { width: 100%; }
+      .reviewBar { gap: 7px; padding: 9px; }
+      main { padding: 15px 12px; }
+      .creationStage { padding: 85px 7px 8px; }
+      .composer { padding: 8px; }
+      .toolbar { justify-content: flex-start; }
+      .model { width: 100%; justify-content: flex-end; }
+      .workspaceHint { font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="homeIcon" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9h-6v-7H9v7H3z"/></symbol>
+    <symbol id="folderIcon" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3z"/><path d="M3 10h18"/></symbol>
+    <symbol id="assetsIcon" viewBox="0 0 24 24"><rect x="5" y="4" width="16" height="15" rx="2"/><path d="M3 8v13h14M7 16l5-5 3 3 2-2 3 3"/><circle cx="16" cy="8" r="1.4"/></symbol>
+    <symbol id="cubeIcon" viewBox="0 0 24 24"><path d="m12 3 9 5v9l-9 5-9-5V8zM3 8l9 5 9-5M12 13v9"/></symbol>
+    <symbol id="settingsIcon" viewBox="0 0 24 24"><path d="m9 3 6 0 1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="clipIcon" viewBox="0 0 24 24"><path d="m9 16 7-7a3 3 0 0 0-4-4l-8 8a5 5 0 0 0 7 7l9-9a2 2 0 0 0-3-3l-8 8"/></symbol>
+    <symbol id="plusIcon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="chevronIcon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="downIcon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="arrowIcon" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="upRightIcon" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="infoIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="modelIcon" viewBox="0 0 24 24"><path d="M4 8c4-2 7 5 12 2l4-4-1 8c-2 5-8 7-13 4-3-2-4-6-2-10zm3 5c2 2 4 4 7 4"/></symbol>
+  </svg>
+  <div class="reviewBar">
+    <strong>首页动态影像 · 交互设计稿</strong>
+    <label class="reviewControl">数据 <select id="dataMode"><option value="sample">有项目</option><option value="empty">空数据</option></select></label>
+    <label class="reviewControl">主题 <select id="themeMode"><option value="dark">深色</option><option value="light">浅色</option></select></label>
+    <label class="reviewControl">主题色 <select id="accentMode"><option value="green">品牌黄绿</option><option value="blue">天空蓝</option><option value="purple">鸢尾紫</option></select></label>
+    <button id="motionToggle" aria-pressed="false">暂停动效</button>
+  </div>
+  <div class="window">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>Vidora
+    </div>
+    <div class="body">
+      <aside class="sidebar">
+        <div class="brand"><span class="brandMark"><svg viewBox="0 0 24 24"><path d="m5 6 7 12 7-12"/></svg></span><span class="brandName">维景</span></div>
+        <nav class="nav">
+          <div class="navItem active"><svg class="icon"><use href="#homeIcon"/></svg><span class="navLabel">首页</span></div>
+          <div class="navItem"><svg class="icon"><use href="#folderIcon"/></svg><span class="navLabel">项目</span></div>
+          <div class="navItem"><svg class="icon"><use href="#assetsIcon"/></svg><span class="navLabel">素材库</span></div>
+          <hr class="navDivider">
+          <div class="navItem"><svg class="icon"><use href="#cubeIcon"/></svg><span class="navLabel">白模预演</span></div>
+        </nav>
+        <div class="sidebarBottom navItem"><svg class="icon"><use href="#settingsIcon"/></svg><span class="navLabel">设置</span></div>
+      </aside>
+      <main>
+        <div class="mainContent">
+          <header class="homeHeader"><h1>今天要做点什么？</h1><button class="button"><svg class="icon"><use href="#folderIcon"/></svg>打开本地项目</button></header>
+          <section aria-label="新建创作">
+            <div class="sectionHeader"><h2>新建创作</h2></div>
+            <div class="creationStage">
+              <div class="filmWall" id="filmWall" aria-hidden="true"></div>
+              <div class="composer">
+                <div class="prompt">
+                  <textarea rows="3" aria-label="创作描述" placeholder="描述你想创作的内容，让灵感从这里开始…"></textarea>
+                  <div class="toolbar">
+                    <div class="tools">
+                      <button class="tool" aria-label="添加附件"><svg class="icon"><use href="#clipIcon"/></svg></button>
+                      <button class="tool"><svg class="icon"><use href="#folderIcon"/></svg>工作目录<svg class="icon caret"><use href="#downIcon"/></svg></button>
+                    </div>
+                    <div class="model"><button class="tool"><svg class="icon modelBadge"><use href="#modelIcon"/></svg>deepseek-flash · 默认<svg class="icon caret"><use href="#downIcon"/></svg></button></div>
+                  </div>
+                </div>
+                <p class="workspaceHint"><svg class="icon"><use href="#infoIcon"/></svg>请先选择一个空文件夹作为工作目录，画布和素材会保存在这里。</p>
+                <div class="composerFooter">
+                  <button class="button text"><svg class="icon"><use href="#plusIcon"/></svg>新建空白项目</button>
+                  <button class="button primary">开始创作<svg class="icon"><use href="#arrowIcon"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="recentSection" aria-label="继续创作">
+            <div class="sectionHeader"><h2>继续创作</h2><button class="button text">查看全部项目<svg class="icon"><use href="#chevronIcon"/></svg></button></div>
+            <div class="recentGrid">
+              <button class="projectCard">
+                <span class="projectCover" style="background-position:0% 0%"></span>
+                <span class="projectInfo"><span><strong>雨夜分镜</strong><small>最近打开 · 12/23 10:28</small></span><svg class="icon"><use href="#upRightIcon"/></svg></span>
+              </button>
+              <button class="projectCard">
+                <span class="projectCover" style="background-position:100% 100%"></span>
+                <span class="projectInfo"><span><strong>角色概念</strong><small>最近打开 · 12/22 16:46</small></span><svg class="icon"><use href="#upRightIcon"/></svg></span>
+              </button>
+              <button class="projectCard">
+                <span class="projectCover" style="background-position:50% 50%"></span>
+                <span class="projectInfo"><span><strong>街道白模</strong><small>最近打开 · 12/22 12:32</small></span><svg class="icon"><use href="#upRightIcon"/></svg></span>
+              </button>
+            </div>
+          </section>
+          <div class="emptyRecent"><svg class="icon"><use href="#folderIcon"/></svg>暂无最近打开的项目<button class="button text">查看项目<svg class="icon"><use href="#chevronIcon"/></svg></button></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script>
+    const filmWall = document.getElementById("filmWall");
+    for (const shots of [[6,0,8], [4,1,3], [7,5,2], [1,8,7], [5,3,0]]) {
+      const reel = document.createElement("div");
+      reel.className = "reel";
+      const track = document.createElement("div");
+      track.className = "reelTrack";
+      const group = document.createElement("div");
+      group.className = "reelGroup";
+      for (const shot of [...shots, ...shots, ...shots]) {
+        const frame = document.createElement("div");
+        frame.className = "filmFrame";
+        frame.style.backgroundPosition = `${shot % 3 * 50}% ${Math.floor(shot / 3) * 50}%`;
+        group.append(frame);
+      }
+      track.append(group, group.cloneNode(true));
+      reel.append(track);
+      filmWall.append(reel);
+    }
+    document.getElementById("dataMode").addEventListener("change", event => {
+      document.body.classList.toggle("emptyMode", event.target.value === "empty");
+    });
+    document.getElementById("themeMode").addEventListener("change", event => {
+      document.body.classList.toggle("light", event.target.value === "light");
+    });
+    const accents = {
+      green: ["#d9ed9a", "#171b12", "#ffe96b", "#91e66e"],
+      blue: ["#409eff", "#101b25", "#9ad5ff", "#458cf1"],
+      purple: ["#7567f0", "#fff", "#bdb8ff", "#6653de"]
+    };
+    document.getElementById("accentMode").addEventListener("change", event => {
+      const [accent, ink, start, end] = accents[event.target.value];
+      const styles = document.documentElement.style;
+      styles.setProperty("--accent", accent);
+      styles.setProperty("--ink", ink);
+      styles.setProperty("--logoStart", start);
+      styles.setProperty("--logoEnd", end);
+    });
+    const motionToggle = document.getElementById("motionToggle");
+    motionToggle.addEventListener("click", () => {
+      const paused = document.body.classList.toggle("motionPaused");
+      motionToggle.setAttribute("aria-pressed", String(paused));
+      motionToggle.textContent = paused ? "播放动效" : "暂停动效";
+    });
+    const params = new URLSearchParams(location.search);
+    for (const [key, id] of [["data", "dataMode"], ["theme", "themeMode"], ["accent", "accentMode"]]) {
+      const select = document.getElementById(id);
+      const value = params.get(key);
+      if ([...select.options].some(option => option.value === value)) {
+        select.value = value;
+        select.dispatchEvent(new Event("change"));
+      }
+    }
+  </script>
+</body>
+</html>

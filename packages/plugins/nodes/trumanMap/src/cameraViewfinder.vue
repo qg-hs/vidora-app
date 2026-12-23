@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="cameraViewfinder" :class="[rightHalf ? 'rightHalf' : 'leftHalf', { gesturing: gestureKind !== '', moving: windowMoving, resizing, disabled, monitor, picking: trackPicking }]" :style="windowStyle" role="group" :aria-label="monitor ? '总监看' : '取景窗'">
+  <div ref="root" class="cameraViewfinder" :class="[rightHalf ? 'rightHalf' : 'leftHalf', { docked, gesturing: gestureKind !== '', moving: windowMoving, resizing, disabled, monitor, picking: trackPicking }]" :style="windowStyle" role="group" :aria-label="monitor ? '总监看' : '取景窗'">
     <header class="viewfinderHeader" @pointerdown="beginWindowDrag" @pointermove="moveWindowDrag" @pointerup="endWindowDrag" @pointercancel="endWindowDrag" @lostpointercapture="endWindowDrag">
       <span v-if="monitor" class="programBadge">监看</span>
       <i class="cameraDot" aria-hidden="true" />
@@ -58,21 +58,14 @@
           <button type="button" :class="{ active: keyActive }" :disabled="disabled || !hasShot" aria-label="加关键点" :title="hasShot ? '在播放头处加镜头关键点：之后滚轮调焦段、右键转向、Q/E 翻滚都记到这个点' : '先在时间轴上框出一段镜头'" @pointerdown.stop @click="emit('addKey')"><icon-keyframe :size="15" /></button>
           <el-popover trigger="click" placement="top-end" :width="260" popperClass="cameraFeelPopover" :disabled="disabled || !hasShot">
             <template #reference><button type="button" :class="{ active: shake > 0 }" :disabled="disabled || !hasShot" aria-label="这段镜头" :title="hasShot ? '这段镜头：景别、角度、运镜、手持晃动、缓动' : '先在时间轴上框出一段镜头'" @pointerdown.stop><icon-movie :size="15" /></button></template>
-            <div class="feelRows" role="group" aria-label="这段镜头" @keydown.stop>
-              <div class="cameraMoves" role="group" aria-label="景别"><span>景别</span><div><button v-for="size in shotSizes" :key="size.kind" type="button" :title="size.title + '（按跟拍或注视的人算焦段，焦段不够时前后挪机位）'" @click="emit('shotSize', size.kind)">{{ size.name }}</button></div></div>
-              <div class="cameraMoves" role="group" aria-label="角度"><span>角度</span><div><button v-for="angle in cameraAngles" :key="angle.kind" type="button" :title="angle.title" @click="emit('cameraAngle', angle.kind)">{{ angle.name }}</button></div></div>
-              <div class="cameraMoves" role="group" aria-label="运镜"><span>运镜</span><div><button v-for="move in cameraMoves" :key="move.kind" type="button" :title="move.title" @click="emit('cameraMove', move.kind)">{{ move.name }}</button></div></div>
-              <label class="feelRow" title="晃动幅度，0为三脚架般稳定"><span>晃动</span><el-slider :modelValue="shake" :min="0" :max="1" :step="0.05" :showTooltip="false" aria-label="晃动幅度" @input="value => setFeel('shake', value, true)" @change="value => setFeel('shake', value, false)" /><output>{{ Math.round(shake * 100) }}%</output></label>
-              <label class="feelRow" title="晃动快慢：慢像肩扛，快像奔跑"><span>节奏</span><el-slider :modelValue="shakeRate" :min="0.25" :max="4" :step="0.05" :showTooltip="false" :disabled="shake <= 0" aria-label="晃动节奏" @input="value => setFeel('shakeRate', value, true)" @change="value => setFeel('shakeRate', value, false)" /><output>{{ shakeRate.toFixed(2) }}×</output></label>
-              <label class="feelRow" title="开：起步慢慢加速、结束慢慢停下；关：全程匀速"><span>缓动</span><el-switch :modelValue="easeInOut" size="small" aria-label="缓入缓出" @change="value => emit('shotFeel', { easing: value ? 'smooth' : 'linear' }, false)" /><output>{{ easeInOut ? '缓入缓出' : '匀速' }}</output></label>
-            </div>
+            <cameraShotControls :disabled="disabled || !hasShot" :shake="shake" :shakeRate="shakeRate" :easeInOut="easeInOut" @shotSize="emit('shotSize', $event)" @cameraAngle="emit('cameraAngle', $event)" @cameraMove="emit('cameraMove', $event)" @shotFeel="(patch, live) => emit('shotFeel', patch, live)" />
           </el-popover>
           <button type="button" :class="{ active: !!tracking || trackPicking }" :disabled="disabled" :aria-label="tracking ? '停止跟踪' : '跟踪物体'" :title="tracking ? '停止跟踪' : '跟踪物体：点了再去场景里点要跟的物体'" @pointerdown.stop @click="emit('track')"><icon-target :size="15" /></button>
         </template>
         <button type="button" aria-label="全屏预演" title="全屏预演" @pointerdown.stop @click="emit('expand')"><icon-maximize :size="15" /></button>
       </div>
     </div>
-    <span class="resizeGrip" aria-hidden="true" @pointerdown="beginResize" @pointermove="moveResize" @pointerup="endResize" @pointercancel="endResize" @lostpointercapture="endResize" />
+    <span v-if="!docked" class="resizeGrip" aria-hidden="true" @pointerdown="beginResize" @pointermove="moveResize" @pointerup="endResize" @pointercancel="endResize" @lostpointercapture="endResize" />
   </div>
 </template>
 
@@ -92,6 +85,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch,
 import { IconMaximize, IconX, IconRoute, IconTarget, IconAdjustmentsHorizontal, IconMovie, IconKeyframe } from "@tabler/icons-vue";
 import { ElInputNumber, ElPopover, ElSlider, ElSwitch } from "element-plus";
 import { getCameraFov } from "./cameraDocument";
+import cameraShotControls from "./cameraShotControls.vue";
 
 const props = withDefaults(defineProps<{
   name: string; color: string; focalLength: number; rangeLabel: string; recording?: boolean;
@@ -108,24 +102,12 @@ const props = withDefaults(defineProps<{
   // 这段镜头是否缓入缓出。
   easeInOut?: boolean;
   // 总监看：只看成片，不能在这里改画面。
-  monitor?: boolean; storageKey?: string; defaultRight?: number; defaultTop?: number;
+  monitor?: boolean; docked?: boolean; storageKey?: string; defaultRight?: number; defaultTop?: number;
   // 成片画幅（宽高比）：竖屏时窗口按长边（高）缩放。
   // 朗读台词开关：只在总监看上给（"on"/"off"），不给就不显示。
   aspect?: number; format?: string; formats?: { key: string; name: string; aspect: number }[];
 }>(), { format: "16:9", formats: () => [], aspect: 16 / 9, hasPath: false, recording: false, disabled: false, speed: 6, roll: 0, keyActive: false, tracking: "", trackName: "", trackPicking: false, drawingPath: false, trackSmooth: 0.4, trackDeadzone: 0, trackLimit: 180, trackStabilize: 0.5, shake: 0, shakeRate: 1, hasShot: false, easeInOut: true, monitor: false, storageKey: "trumanMap.viewfinder", defaultRight: 16, defaultTop: 68 });
 // ACT: 一键运镜：给这段镜头写入轨迹或关键点（不是开关），写完可在时间轴、取景窗里继续改。
-const cameraMoves = [
-  { kind: "push", name: "推近", title: "推：机位沿视线向前移，画面逐渐变紧" }, { kind: "pull", name: "拉远", title: "拉：机位沿视线后退，逐渐交代环境" },
-  { kind: "truckLeft", name: "左移", title: "移：机位横向向左平移" }, { kind: "truckRight", name: "右移", title: "移：机位横向向右平移" },
-  { kind: "craneUp", name: "升", title: "升：机位上升（升降臂）" }, { kind: "craneDown", name: "降", title: "降：机位下降" },
-  { kind: "panLeft", name: "左摇", title: "摇：机位不动，镜头向左摇约35°" }, { kind: "panRight", name: "右摇", title: "摇：机位不动，镜头向右摇约35°" },
-  { kind: "orbitLeft", name: "左绕", title: "环绕：绕注视点向左转40°" }, { kind: "orbitRight", name: "右绕", title: "环绕：绕注视点向右转40°" },
-  { kind: "zoomIn", name: "变焦推", title: "变焦：焦段逐渐拉长到约1.8倍，机位不动" }, { kind: "clear", name: "清除", title: "清除这段镜头的轨迹和关键点，回到固定机位" },
-] as const;
-const cameraAngles = [
-  { kind: "eye", name: "平视", title: "平视：机位和人眼差不多高，最自然的视角" }, { kind: "high", name: "俯拍", title: "俯拍：机位在上往下看，人显得弱小、被压迫" }, { kind: "low", name: "仰拍", title: "仰拍：机位在下往上看，人显得高大、有压迫感" },
-  { kind: "overhead", name: "顶拍", title: "顶拍：几乎垂直往下，交代走位和空间关系" }, { kind: "dutch", name: "荷兰角", title: "荷兰角：画面倾斜15°，不安、失衡（再点一次扶正）" },
-] as const;
 // ACT: 精确焦段：输入数值或点常用定焦，走和滚轮变焦同一条手势通道（选中关键点时改关键点，否则改这段镜头）。
 const primeLenses = [18, 24, 35, 50, 85, 135] as const;
 function setFocal(value: number) {
@@ -136,10 +118,6 @@ function setFocal(value: number) {
   emit("gesture", { kind: "zoom", factor: target / props.focalLength });
   emit("gestureEnd");
 }
-const shotSizes = [
-  { kind: "extremeWide", name: "大全", title: "大全景：人很小，交代整个环境" }, { kind: "wide", name: "全景", title: "全景：人全身入画、头脚留余" }, { kind: "medium", name: "中景", title: "中景：膝盖或腰部以上" },
-  { kind: "close", name: "近景", title: "近景：胸部以上" }, { kind: "closeUp", name: "特写", title: "特写：脸部" },
-] as const;
 const emit = defineEmits<{ format: [key: string]; cameraAngle: [kind: string]; shotSize: [kind: string]; cameraMove: [kind: string]; canvas: [canvas: HTMLCanvasElement | null]; gestureStart: []; gesture: [delta: ViewfinderDelta]; gestureEnd: []; gestureCancel: []; expand: [];
   track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: [] }>();
 
@@ -178,7 +156,7 @@ const placement = computed(() => ({
 }));
 const leftEdge = computed(() => anchorRight.value ? bounds.value.width - placement.value.x - windowWidth.value : placement.value.x);
 const rightHalf = computed(() => leftEdge.value + windowWidth.value / 2 > bounds.value.width / 2);
-const windowStyle = computed(() => ({ [anchorRight.value ? "right" : "left"]: `${placement.value.x}px`, top: `${placement.value.y}px`, width: `${windowWidth.value}px`, "--cameraColor": props.color }));
+const windowStyle = computed(() => props.docked ? { "--cameraColor": props.color, "--viewfinderAspect": aspect.value } : { [anchorRight.value ? "right" : "left"]: `${placement.value.x}px`, top: `${placement.value.y}px`, width: `${windowWidth.value}px`, "--cameraColor": props.color });
 
 let hostWindow: Window = window;
 let parentObserver: ResizeObserver | undefined;
@@ -220,7 +198,7 @@ let windowDrag: { pointerId: number; x: number; y: number; left: number; top: nu
 const windowMoving = ref(false);
 function beginWindowDrag(event: PointerEvent) {
   const element = root.value;
-  if (!element || event.button !== 0 || windowDrag || resize) return;
+  if (props.docked || !element || event.button !== 0 || windowDrag || resize) return;
   event.preventDefault();
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   windowDrag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: element.offsetLeft, top: element.offsetTop };
@@ -252,7 +230,7 @@ function endWindowDrag(event: PointerEvent) {
 let resize: { pointerId: number; x: number; y: number; width: number } | undefined;
 const resizing = ref(false);
 function beginResize(event: PointerEvent) {
-  if (event.button !== 0 || windowDrag || resize) return;
+  if (props.docked || event.button !== 0 || windowDrag || resize) return;
   event.preventDefault(); event.stopPropagation();
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   // 编辑器缩小后窗口可能被挤到另一半，先按实际位置重新贴边，保证手柄朝向中央、对侧上角不动。
@@ -473,7 +451,6 @@ const gimbalFields: { key: GimbalKey; label: string; title: string; min: number;
 function gimbalValue(key: GimbalKey) { return key === "stabilize" ? props.trackStabilize : key === "smooth" ? props.trackSmooth : key === "deadzone" ? props.trackDeadzone : props.trackLimit; }
 function sliderNumber(value: number | number[]) { const next = Array.isArray(value) ? value[0] : value; return next !== undefined && Number.isFinite(next) ? next : undefined; }
 function setGimbal(key: GimbalKey, value: number | number[], live: boolean) { const next = sliderNumber(value); if (next !== undefined) emit("trackSettings", { [key]: next }, live); }
-function setFeel(key: "shake" | "shakeRate", value: number | number[], live: boolean) { const next = sliderNumber(value); if (next !== undefined) emit("shotFeel", { [key]: next }, live); }
 
 
 watch(() => props.disabled, disabled => { if (disabled) settle(true); });
@@ -499,11 +476,11 @@ onMounted(() => {
     });
     pictureObserver.observe(picture.value);
   }
-  sizeCanvas(pictureWidth.value);
+  sizeCanvas(picture.value?.clientWidth || pictureWidth.value);
   emit("canvas", canvasElement.value ?? null);
 });
 // 换画幅时画面宽可能不变（只变高），不一定触发尺寸观察，这里直接按新比例重设画布像素。
-watch(aspect, () => { pictureHeight = 0; sizeCanvas(pictureWidth.value); });
+watch(aspect, () => { pictureHeight = 0; sizeCanvas(picture.value?.clientWidth || pictureWidth.value); });
 
 onBeforeUnmount(() => {
   settle(true);
@@ -526,6 +503,40 @@ onBeforeUnmount(() => {
   transition: box-shadow 180ms ease;
   &.leftHalf { transform-origin: top left; }
   &.moving { box-shadow: var(--studioShadow), 0 16px 40px rgb(0 0 0 / 24%); }
+  &.docked {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--el-bg-color-overlay);
+    outline: none;
+    box-shadow: none;
+
+    .viewfinderHeader { flex-shrink: 0; padding: 0 10px; cursor: default; }
+    .pictureFrame {
+      container-type: size;
+      display: grid;
+      flex: 1;
+      min-height: 0;
+      place-items: center;
+      background: #000;
+
+      .viewfinderPicture {
+        width: min(100cqw, calc(100cqh * var(--viewfinderAspect)));
+        height: min(100cqh, calc(100cqw / var(--viewfinderAspect)));
+        border-radius: 0;
+      }
+      .pictureActions { opacity: 1; transform: none; pointer-events: auto; }
+    }
+    &.gesturing .pictureActions { opacity: 0; pointer-events: none; }
+  }
   * { box-sizing: border-box; }
   button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 160ms ease, color 160ms ease, opacity 160ms ease;
     &:hover:not(:disabled) { background: var(--studioHoverBackground); }
@@ -539,7 +550,7 @@ onBeforeUnmount(() => {
   .cameraDot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--cameraColor); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cameraColor) 24%, transparent); }
   .cameraName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .formatChip { flex-shrink: 0; height: 18px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 10px; font-weight: 600; line-height: 18px; cursor: pointer; font-variant-numeric: tabular-nums;
-    &:hover:not(:disabled) { color: var(--el-color-primary); }
+    &:hover:not(:disabled) { color: var(--vidora-accent-text, var(--el-color-primary)); }
   }
   .rangeChip { flex-shrink: 0; padding: 0 6px; border-radius: 999px; background: var(--studioControlBackground); color: var(--el-text-color-secondary); font-size: 10px; line-height: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .keyNav { flex-shrink: 0; display: inline-flex; align-items: center; gap: 1px; margin-left: auto; padding: 2px; border-radius: 8px; background: var(--studioControlBackground);
@@ -666,7 +677,7 @@ onBeforeUnmount(() => {
   button { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--el-text-color-regular); font-size: 12px; text-align: left; cursor: pointer;
     i { display: block; width: 22px; max-height: 20px; border: 1.5px solid currentColor; border-radius: 2px; flex-shrink: 0; }
     &:hover { background: var(--el-fill-color-light); }
-    &.active { color: var(--el-color-primary); font-weight: 600; }
+    &.active { color: var(--vidora-accent-text, var(--el-color-primary)); font-weight: 600; }
   }
   button i[style*="0.5625"] { width: 11px; }
 }
@@ -683,6 +694,6 @@ onBeforeUnmount(() => {
 <style lang="scss">
 .cameraFeelPopover .cameraMoves { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 6px; font-size: 12px;
   > div { display: flex; flex-wrap: wrap; gap: 4px; }
-  button { padding: 2px 7px; border: 0; border-radius: 10px; background: var(--el-fill-color-light); color: var(--el-text-color-regular); font-size: 11px; cursor: pointer; &:hover { color: var(--el-color-primary); } }
+  button { padding: 2px 7px; border: 0; border-radius: 10px; background: var(--el-fill-color-light); color: var(--el-text-color-regular); font-size: 11px; cursor: pointer; &:hover { color: var(--vidora-accent-text, var(--el-color-primary)); } }
 }
 </style>

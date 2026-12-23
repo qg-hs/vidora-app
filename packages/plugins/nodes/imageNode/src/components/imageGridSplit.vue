@@ -287,7 +287,7 @@ async function splitTiles(rowCount: number, columnCount: number, cells?: number[
       font-size: 13px;
       cursor: pointer;
 
-      &:hover, &.active { border-color: var(--el-color-primary); color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+      &:hover, &.active { border-color: var(--vidora-accent-text, var(--el-color-primary)); color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); }
       &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
       &:disabled { cursor: wait; opacity: 0.65; }
 

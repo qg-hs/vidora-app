@@ -1,190 +1,102 @@
 <template>
   <div class="pluginsPanel">
-    <div class="pluginToolbar">
+    <header class="pluginToolbar">
       <div class="pluginToolbarHeader">
+        <h2>插件管理</h2>
         <nav class="pluginNav" aria-label="插件列表">
-          <button class="navButton" type="button" :aria-pressed="activeTab === 'installed'" @click="activeTab = 'installed'">已安装</button>
-          <button class="navButton" type="button" :aria-pressed="activeTab === 'mcp'" @click="activeTab = 'mcp'">MCP</button>
-          <button class="navButton" type="button" :aria-pressed="activeTab === 'ffmpeg'" @click="activeTab = 'ffmpeg'">FFmpeg</button>
+          <button class="navButton" type="button" :aria-pressed="activeTab === 'installed'" @click="selectTab('installed')">已安装</button>
+          <button class="navButton" type="button" :aria-pressed="activeTab === 'mcp'" @click="selectTab('mcp')">MCP</button>
+          <button class="navButton" type="button" :aria-pressed="activeTab === 'ffmpeg'" @click="selectTab('ffmpeg')">FFmpeg</button>
         </nav>
         <el-button class="developerGuideButton" text size="small" :icon="IconBook" @click="developerGuideVisible = true">开发者文档</el-button>
       </div>
-      <div v-if="activeTab === 'installed'" class="pluginSearchControls">
-        <form class="pluginSearch" role="search" @submit.prevent="applySearch">
-          <el-input v-model="searchQuery" size="small" placeholder="搜索插件" aria-label="搜索插件" clearable @clear="applySearch" />
-          <el-button size="small" nativeType="submit">搜索</el-button>
-        </form>
-        <div class="pluginActions">
-          <template v-if="activeTab === 'installed'">
-            <el-button size="small" type="primary" :icon="IconUpload" :loading="installing" aria-label="安装本地插件" @click="pluginFileInput?.click()">
-              安装插件
-            </el-button>
+    </header>
+    <div v-if="activeTab === 'ffmpeg'" class="ffmpegContent"><ffmpeg :visible /></div>
+    <mcpServers v-else-if="activeTab === 'mcp'" ref="mcpRef" :visible />
+    <div v-else class="providerWorkspace">
+      <aside class="providerBrowser" aria-label="已安装插件列表">
+        <header class="browserHeader">
+          <form class="pluginSearch" role="search" @submit.prevent="applySearch">
+            <el-input v-model="searchQuery" size="small" placeholder="搜索插件" aria-label="搜索插件" clearable @clear="applySearch" />
+            <el-button size="small" nativeType="submit">搜索</el-button>
+          </form>
+          <div class="pluginActions">
+            <el-button size="small" type="primary" :icon="IconUpload" :loading="installing" aria-label="安装本地插件" @click="pluginFileInput?.click()">安装插件</el-button>
             <input ref="pluginFileInput" type="file" accept=".tool.js,.agent.zip,.zip,.md,.tar,.tar.gz,.tgz" hidden @change="installFile" />
             <template v-if="selectedType === 'agent'">
               <el-button size="small" :icon="IconLink" :disabled="loading || !canManageAgents" @click="agentConnectVisible = true">连接远程 Agent</el-button>
               <el-button size="small" :icon="IconSettings" :disabled="loading || !canManageAgents" @click="a2aSettingsVisible = true">A2A 服务</el-button>
             </template>
-          </template>
-        </div>
-      </div>
-      <div v-if="activeTab === 'installed'" class="pluginFilters">
-        <div class="typeFilters" role="group" aria-label="插件类型">
-          <button class="filterButton" type="button" :aria-pressed="selectedType === 'all'" @click="selectedType = 'all'">
-            全部
-            <span v-if="activeTab === 'installed' && installedCounts.all !== undefined" class="filterCount">{{ installedCounts.all }}</span>
-          </button>
-          <button
-            v-for="(category, type) in pluginTypes"
-            :key="type"
-            class="filterButton"
-            type="button"
-            :aria-pressed="selectedType === type"
-            @click="selectedType = type">
-            {{ category.label }}
-            <span v-if="activeTab === 'installed' && installedCounts[type] !== undefined" class="filterCount">{{ installedCounts[type] }}</span>
-          </button>
-        </div>
-        <div class="filterOptions">
-          <el-checkbox v-if="activeTab === 'installed'" v-model="hideBuiltin" class="builtinFilter" size="small">隐藏内置插件</el-checkbox>
-        </div>
-      </div>
-    </div>
-
-    <ffmpeg v-if="activeTab === 'ffmpeg'" :visible />
-    <mcpServers v-else-if="activeTab === 'mcp'" :visible />
-    <template v-else>
-        <el-alert v-for="message in visibleLoadErrors" :key="message" class="loadError" :title="message" type="error" :closable="false" showIcon />
-      <div
-        class="pluginList"
-        aria-label="已安装插件列表"
-        :aria-busy="loading">
-        <el-card
-          v-for="plugin in visiblePlugins"
-          :key="plugin.key"
-          class="pluginCard"
-          :class="{ viewable: canViewPlugin(plugin) }"
-          shadow="never"
-          role="group"
-          :aria-label="plugin.displayName"
-          :aria-haspopup="canViewPlugin(plugin) ? 'dialog' : undefined"
-          :tabindex="canViewPlugin(plugin) ? 0 : undefined"
-          @click="openPlugin(plugin)"
-          @keydown.enter.self.prevent="openPlugin(plugin)"
-          @keydown.space.self.prevent="openPlugin(plugin)">
-          <div class="pluginHeader">
-            <div class="pluginHeading">
-              <h3 class="pluginName">
-                <component :is="pluginTypes[plugin.type].icon" :size="18" aria-hidden="true" />
-                <span class="pluginTitle">{{ plugin.displayName }}</span>
-                <a
-                  v-if="plugin.github"
-                  class="repoLink"
-                  :href="plugin.github"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :aria-label="`${plugin.displayName} 的 GitHub`"
-                  title="GitHub"
-                  @click.stop>
-                  <icon-external-link :size="14" aria-hidden="true" />
-                </a>
-              </h3>
-              <span class="pluginId" :title="plugin.name">{{ plugin.name }}</span>
-            </div>
-            <div class="pluginTags">
-              <el-tag v-if="plugin.builtin" type="info" size="small" effect="plain">内置</el-tag>
-              <el-tag :type="pluginTypes[plugin.type].tagType" size="small">{{ pluginTypes[plugin.type].label }}</el-tag>
-            </div>
           </div>
-          <p v-if="plugin.description" class="pluginDescription">{{ plugin.description }}</p>
-          <el-text v-if="plugin.loadError" type="danger" size="small">{{ plugin.loadError }}</el-text>
-          <div v-if="plugin.author || plugin.version" class="pluginMeta">
-            <span v-if="plugin.author" class="pluginAuthor">{{ plugin.author }}</span>
-            <span v-if="plugin.version" class="pluginVersion" type="info" size="small" effect="plain">v{{ plugin.version }}</span>
+          <div class="typeFilters" role="group" aria-label="插件类型">
+            <button class="filterButton" type="button" :aria-pressed="selectedType === 'all'" @click="selectedType = 'all'">全部<span v-if="installedCounts.all !== undefined">{{ installedCounts.all }}</span></button>
+            <button v-for="(category, type) in pluginTypes" :key="type" class="filterButton" type="button" :aria-pressed="selectedType === type" @click="selectedType = type">
+              {{ category.label }}<span v-if="installedCounts[type] !== undefined">{{ installedCounts[type] }}</span>
+            </button>
           </div>
-          <div class="pluginFooter pluginControls" @click.stop>
-            <label class="pluginToggle">
-              <span>{{ plugin.enabled === false ? "已禁用" : "已启用" }}</span>
-              <el-switch
-                :modelValue="plugin.enabled !== false"
-                size="small"
-                :loading="pendingPlugins.has(plugin.key)"
-                :disabled="!canEditPlugin(plugin) || loading || pendingPlugins.has(plugin.key)"
-                :aria-label="`启用 ${plugin.displayName}`"
-                @change="updatePlugin(plugin, 'setEnabled', $event === true)" />
-            </label>
-            <div class="pluginActions">
-              <el-button
-                v-if="plugin.type === 'skill' || plugin.type === 'tool' || (plugin.type === 'agent' && plugin.kind === 'local')"
-                size="small"
-                :icon="IconShare"
-                :loading="exportingPlugins.has(plugin.key)"
-                :disabled="loading || pendingPlugins.has(plugin.key) || (plugin.type === 'tool' && !canManageTools) || (plugin.type === 'agent' && !canManageAgents)"
-                :aria-label="`导出分享 ${plugin.displayName}`"
-                title="导出分享"
-                @click="exportPlugin(plugin)" />
-              <el-button v-if="plugin.type === 'agent' && plugin.kind === 'local'" size="small" :disabled="!canManageAgents || loading || pendingPlugins.has(plugin.key)" @click="selectedAgent = plugin">编辑</el-button>
-              <el-button v-if="plugin.type === 'agent' && plugin.cardUrl" size="small" :icon="IconCopy" @click="copyCard(plugin.cardUrl)">Card</el-button>
-              <el-badge v-if="(plugin.type === 'tool' || plugin.type === 'node' || plugin.type === 'ext') && plugin.configRules?.length" isDot :hidden="!hasMissingConfig(plugin)">
-                <el-button
-                  size="small"
-                  :disabled="!canConfigurePlugin(plugin) || loading || pendingPlugins.has(plugin.key)"
-                  :aria-label="`配置 ${plugin.displayName}${hasMissingConfig(plugin) ? '，有必填配置未填写' : ''}`"
-                  @click="
-                    selectedConfigPlugin = plugin;
-                    configVisible = true;
-                  ">
-                  配置
-                </el-button>
-              </el-badge>
-              <el-popconfirm
-                v-if="canUninstallPlugin(plugin)"
-                :title="`确定卸载“${plugin.displayName}”${plugin.type === 'skill' ? '及其附属文件' : ''}吗？`"
-                width="280"
-                confirmButtonText="卸载"
-                cancelButtonText="取消"
-                confirmButtonType="danger"
-                hideIcon
-                @confirm="updatePlugin(plugin, 'uninstall')">
-                <template #reference>
-                  <el-button
-                    size="small"
-                    :loading="pendingPlugins.has(plugin.key)"
-                    :disabled="!canEditPlugin(plugin) || loading || pendingPlugins.has(plugin.key) || exportingPlugins.has(plugin.key)"
-                    :aria-label="`卸载 ${plugin.displayName}`">
-                    卸载
-                  </el-button>
-                </template>
+          <el-checkbox v-model="hideBuiltin" size="small">隐藏内置插件</el-checkbox>
+        </header>
+        <div class="browserScroll" :aria-busy="loading">
+          <el-alert v-for="message in visibleLoadErrors" :key="message" class="loadError" :title="message" type="error" :closable="false" showIcon />
+          <button v-for="plugin in visiblePlugins" :key="plugin.key" type="button" class="providerTreeRow"
+            :class="{ active: selectedPlugin?.key === plugin.key }" :aria-pressed="selectedPlugin?.key === plugin.key" :disabled="changing || loading" @click="selectPlugin(plugin)">
+            <span class="providerMark"><component :is="pluginTypes[plugin.type].icon" :size="17" aria-hidden="true" /></span>
+            <span class="treeLabel"><strong>{{ plugin.displayName }}</strong><small>{{ pluginTypes[plugin.type].label }}{{ plugin.builtin ? ' · 内置' : '' }}</small></span>
+            <span class="pluginState" :class="{ disabled: plugin.enabled === false }" :aria-label="plugin.enabled === false ? '已禁用' : '已启用'" />
+          </button>
+          <div v-if="loading" class="browserEmpty" role="status">正在加载插件…</div>
+          <div v-else-if="!visiblePlugins.length && !visibleLoadErrors.length" class="browserEmpty"><icon-box :size="22" aria-hidden="true" />暂无符合条件的已安装插件</div>
+        </div>
+      </aside>
+      <section class="providerDetail" aria-label="插件配置">
+        <div v-if="selectedPlugin" :key="selectedPlugin.key" class="inlineEditor">
+          <header class="editorHeading">
+            <div class="editorIdentity">
+              <div class="editorBreadcrumb">插件管理 / {{ pluginTypes[selectedPlugin.type].label }}</div>
+              <h3>{{ selectedPlugin.displayName }}</h3>
+              <span class="editorSubtitle">{{ selectedPlugin.name }}</span>
+            </div>
+            <div class="editorActions">
+              <el-button v-if="selectedPlugin.type === 'skill'" :disabled="loading || pendingPlugins.has(selectedPlugin.key)" size="small" @click="selectedSkill = selectedPlugin">编辑</el-button>
+              <el-button v-if="selectedPlugin.type === 'agent' && selectedPlugin.kind === 'local'" :disabled="!canManageAgents || loading || pendingPlugins.has(selectedPlugin.key)" size="small" @click="selectedAgent = selectedPlugin">编辑</el-button>
+              <el-button v-if="selectedPlugin.type === 'agent' && selectedPlugin.cardUrl" size="small" :icon="IconCopy" @click="copyCard(selectedPlugin.cardUrl)">Card</el-button>
+              <el-button v-if="selectedPlugin.type === 'skill' || selectedPlugin.type === 'tool' || (selectedPlugin.type === 'agent' && selectedPlugin.kind === 'local')"
+                text size="small" :icon="IconShare" :loading="exportingPlugins.has(selectedPlugin.key)" :disabled="loading || pendingPlugins.has(selectedPlugin.key) || (selectedPlugin.type === 'tool' && !canManageTools) || (selectedPlugin.type === 'agent' && !canManageAgents)" @click="exportPlugin(selectedPlugin)">导出分享</el-button>
+              <el-popconfirm v-if="canUninstallPlugin(selectedPlugin)" :title="'确定卸载“' + selectedPlugin.displayName + '”' + (selectedPlugin.type === 'skill' ? '及其附属文件' : '') + '吗？'" width="280"
+                confirmButtonText="卸载" cancelButtonText="取消" confirmButtonType="danger" hideIcon @confirm="updatePlugin(selectedPlugin!, 'uninstall')">
+                <template #reference><el-button text type="danger" size="small" :loading="pendingPlugins.has(selectedPlugin.key)" :disabled="!canEditPlugin(selectedPlugin) || loading || pendingPlugins.has(selectedPlugin.key) || exportingPlugins.has(selectedPlugin.key)">卸载</el-button></template>
               </el-popconfirm>
             </div>
+          </header>
+          <div class="editorScroll">
+            <el-alert v-if="selectedPlugin.loadError" :title="selectedPlugin.loadError" type="error" :closable="false" showIcon />
+            <p v-if="selectedPlugin.description" class="pluginDescription">{{ selectedPlugin.description }}</p>
+            <div class="pluginMeta">
+              <el-tag v-if="selectedPlugin.builtin" type="info" size="small" effect="plain">内置</el-tag>
+              <el-tag :type="pluginTypes[selectedPlugin.type].tagType" size="small" effect="plain">{{ pluginTypes[selectedPlugin.type].label }}</el-tag>
+              <span v-if="selectedPlugin.author">{{ selectedPlugin.author }}</span>
+              <span v-if="selectedPlugin.version">v{{ selectedPlugin.version }}</span>
+              <a v-if="selectedPlugin.github" :href="selectedPlugin.github" target="_blank" rel="noopener noreferrer" :aria-label="selectedPlugin.displayName + ' 的 GitHub'" title="GitHub"><icon-external-link :size="14" /></a>
+            </div>
+            <div class="pluginToggleRow">
+              <span>{{ selectedPlugin.enabled === false ? '已禁用' : '已启用' }}</span>
+              <el-switch :modelValue="selectedPlugin.enabled !== false" size="small" :loading="pendingPlugins.has(selectedPlugin.key)" :disabled="!canEditPlugin(selectedPlugin) || loading || pendingPlugins.has(selectedPlugin.key)" :aria-label="'启用 ' + selectedPlugin.displayName" @change="updatePlugin(selectedPlugin!, 'setEnabled', $event === true)" />
+            </div>
+            <el-alert v-if="hasMissingConfig(selectedPlugin)" title="有必填配置未填写" type="warning" :closable="false" showIcon />
+            <pluginConfigDialog v-if="(selectedPlugin.type === 'tool' || selectedPlugin.type === 'node' || selectedPlugin.type === 'ext') && selectedPlugin.configRules?.length" :key="selectedPlugin.key" ref="configRef" :plugin="selectedPlugin" :canManage="canConfigurePlugin(selectedPlugin) && !loading && !pendingPlugins.has(selectedPlugin.key)" />
+            <details v-if="selectedPlugin.readme" class="pluginReadme" :open="!selectedPlugin.configRules?.length">
+              <summary>说明</summary>
+              <messageMarkdown :content="selectedPlugin.readme" />
+            </details>
           </div>
-        </el-card>
-      </div>
-      <p v-if="loading" class="listStatus" role="status">正在加载插件…</p>
-      <p v-else-if="!visiblePlugins.length && !visibleLoadErrors.length" class="listStatus">暂无符合条件的已安装插件</p>
-      <pluginConfigDialog v-if="selectedConfigPlugin" v-model="configVisible" :plugin="selectedConfigPlugin" :canManage="canConfigurePlugin(selectedConfigPlugin)" />
+        </div>
+        <div v-else class="detailEmpty"><icon-box :size="30" aria-hidden="true" /><strong>未选择插件</strong><p>安装插件后可在此查看和管理插件。</p></div>
+      </section>
       <agentEditorDialog v-if="selectedAgent" :key="selectedAgent.key" :agent="selectedAgent" :canManage="canManageAgents" @saved="refreshInstalled" @closed="selectedAgent = undefined" />
       <agentConnectDialog v-if="agentConnectVisible" @saved="refreshInstalled" @closed="agentConnectVisible = false" />
       <a2aSettingsDialog v-if="a2aSettingsVisible" @saved="refreshInstalled" @closed="a2aSettingsVisible = false" />
-      <skillEditorDialog
-        v-if="selectedSkill"
-        :key="selectedSkill.key"
-        :skill="selectedSkill"
-        @saved="refreshInstalled"
-        @closed="selectedSkill = undefined" />
-      <el-dialog
-        v-if="selectedPlugin"
-        v-model="detailsVisible"
-        :title="selectedPlugin.displayName"
-        width="min(800px, calc(100vw - 32px))"
-        alignCenter
-        appendToBody
-        destroyOnClose
-        @closed="selectedPlugin = undefined">
-        <div class="pluginContent" tabindex="0" aria-label="插件详情">
-          <messageMarkdown v-if="selectedPlugin.readme" :content="selectedPlugin.readme" />
-        </div>
-      </el-dialog>
-    </template>
+      <skillEditorDialog v-if="selectedSkill" :key="selectedSkill.key" :skill="selectedSkill" @saved="refreshInstalled" @closed="selectedSkill = undefined" />
+    </div>
     <developerDocsDialog v-model="developerGuideVisible" />
   </div>
 </template>
@@ -238,11 +150,11 @@ const refreshInstalled = () => {
 };
 onMounted(() => window.addEventListener("vidora:plugin-installed", refreshInstalled));
 onBeforeUnmount(() => window.removeEventListener("vidora:plugin-installed", refreshInstalled));
-const selectedConfigPlugin = ref<Plugin>();
-const configVisible = ref(false);
 const selectedPlugin = ref<Plugin>();
+const configRef = ref<InstanceType<typeof pluginConfigDialog>>();
+const mcpRef = ref<InstanceType<typeof mcpServers>>();
+const changing = ref(false);
 const selectedSkill = ref<Plugin>();
-const detailsVisible = ref(false);
 const developerGuideVisible = ref(false);
 const messageMarkdown = defineAsyncComponent(() => import("@/components/messageMarkdown.vue"));
 const requestHeaders = { "x-vidora-workspace": "1" };
@@ -271,25 +183,38 @@ const visiblePlugins = computed(() => {
       )
   );
 });
-function canViewPlugin(plugin: Plugin) {
-  return activeTab.value === "installed" && (plugin.type === "skill" || (plugin.type === "agent" && plugin.kind === "local" && canManageAgents.value))
-    ? !loading.value && !pendingPlugins.value.has(plugin.key)
-    : !!plugin.readme?.trim();
+watch([visiblePlugins, loading], ([items, isLoading]) => {
+  if (isLoading || configRef.value?.dirty) return;
+  const selected = items.find(item => item.key === selectedPlugin.value?.key);
+  selectedPlugin.value = selected ?? items[0];
+});
+
+async function beforeLeave() {
+  if (changing.value) return false;
+  if (activeTab.value === "mcp") return await mcpRef.value?.beforeLeave() ?? true;
+  return await configRef.value?.requestLeave() ?? true;
 }
 
-function openPlugin(plugin: Plugin) {
-  if (!canViewPlugin(plugin)) return;
-  if (activeTab.value === "installed" && plugin.type === "agent" && plugin.kind === "local" && canManageAgents.value) {
-    selectedAgent.value = plugin;
-    return;
-  }
-  if (activeTab.value === "installed" && plugin.type === "skill") {
-    selectedSkill.value = plugin;
-    return;
-  }
-  selectedPlugin.value = plugin;
-  detailsVisible.value = true;
+async function selectTab(tab: typeof activeTab.value) {
+  if (tab === activeTab.value || changing.value) return;
+  changing.value = true;
+  try {
+    const allowed = activeTab.value === "mcp" ? await mcpRef.value?.beforeLeave() : await configRef.value?.requestLeave();
+    if (allowed === false) return;
+    activeTab.value = tab;
+  } finally { changing.value = false; }
 }
+
+async function selectPlugin(plugin: Plugin) {
+  if (plugin.key === selectedPlugin.value?.key || changing.value) return;
+  changing.value = true;
+  try {
+    if (await configRef.value?.requestLeave() === false) return;
+    selectedPlugin.value = plugin;
+  } finally { changing.value = false; }
+}
+
+defineExpose({ beforeLeave });
 
 function canConfigurePlugin(plugin: Plugin) {
   return plugin.type === "node" || plugin.type === "ext" ? plugin.canConfigure === true : plugin.type === "tool" && canManageTools.value;
@@ -464,14 +389,7 @@ async function updatePlugin(plugin: Plugin, action: "setEnabled" | "uninstall", 
       installedPlugins.value = installedPlugins.value.filter((item) => item.key !== plugin.key);
       if (selectedSkill.value?.key === plugin.key) selectedSkill.value = undefined;
       if (selectedAgent.value?.key === plugin.key) selectedAgent.value = undefined;
-      if (selectedConfigPlugin.value?.key === plugin.key) {
-        configVisible.value = false;
-        selectedConfigPlugin.value = undefined;
-      }
-      if (selectedPlugin.value?.key === plugin.key) {
-        detailsVisible.value = false;
-        selectedPlugin.value = undefined;
-      }
+      if (selectedPlugin.value?.key === plugin.key) selectedPlugin.value = undefined;
       ElMessage.success("插件已卸载");
     } else plugin.enabled = enabled;
     if (plugin.type === "node")
@@ -485,358 +403,105 @@ async function updatePlugin(plugin: Plugin, action: "setEnabled" | "uninstall", 
 }
 </script>
 
+<style lang="scss" scoped src="../../providerList.scss"></style>
+<style lang="scss" scoped src="../../providerEditor.scss"></style>
 <style lang="scss" scoped>
 .pluginsPanel {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   .pluginToolbar {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding-bottom: 20px;
-    background: var(--el-bg-color);
-
-    .el-button { margin-left: 0; }
-
-    .developerGuideButton {
-      color: var(--el-text-color-secondary);
-      white-space: nowrap;
-    }
-
+    flex-shrink: 0;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
     .pluginToolbarHeader {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px 24px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-
+      gap: 8px;
+      h2 { margin: 0; font-size: 16px; font-weight: 600; }
       .pluginNav {
         display: flex;
-        flex-wrap: wrap;
-        gap: 8px 24px;
-
+        align-items: center;
+        gap: 3px;
+        padding: 3px;
+        background: var(--el-fill-color-light);
+        border-radius: var(--el-border-radius-base);
         .navButton {
-          position: relative;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          min-height: 30px;
-          padding: 0 0 6px;
-          border: 0;
+          padding: 5px 12px;
+          border: 1px solid transparent;
           background: transparent;
+          border-radius: var(--el-border-radius-small);
           color: var(--el-text-color-secondary);
           font: inherit;
           cursor: pointer;
-
-          &[aria-pressed="true"] {
-            color: var(--el-text-color-primary);
-            font-weight: 600;
-            &::after {
-              position: absolute;
-              right: 0;
-              bottom: 0;
-              left: 0;
-              height: 2px;
-              border-radius: 2px;
-              background: currentColor;
-              content: "";
-            }
-          }
-          &:hover {
-            color: var(--el-text-color-primary);
-          }
-          &:focus-visible {
-            outline: 2px solid var(--el-color-primary);
-            outline-offset: 3px;
-          }
+          &[aria-pressed="true"] { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); border-color: var(--el-color-primary-light-7); }
         }
       }
-
     }
-
-    .pluginSearchControls {
-      display: flex;
+  }
+  > .providerWorkspace, > :deep(.mcpServers) { flex: 1; min-height: 0; height: auto; }
+  .ffmpegContent { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; }
+  .pluginSearch, .pluginActions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    .el-button { margin: 0; }
+  }
+  .pluginActions { margin-top: 8px; flex-wrap: wrap; }
+  .typeFilters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 10px 0 4px;
+    .filterButton {
+      display: inline-flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 12px 24px;
-
-      .pluginSearch {
-        display: flex;
-        flex: 1 1 220px;
-        min-width: 0;
-        max-width: 400px;
-        gap: 8px;
-
-        .el-input { flex: 1; min-width: 0; }
-      }
-
-      .pluginActions {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        flex-wrap: wrap;
-        max-width: 100%;
-        gap: 8px;
-        margin-left: auto;
-      }
-    }
-
-    .pluginFilters {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px 24px;
-
-      .typeFilters {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      .filterOptions {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-left: auto;
-
-        .builtinFilter { margin: 0; }
-      }
-
-      .filterButton {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 12px;
-        border: 0;
-        border-radius: var(--el-border-radius-base);
-        background: transparent;
-        color: var(--el-text-color-secondary);
-        font: inherit;
-        font-size: 12px;
-        cursor: pointer;
-
-        .filterCount {
-          padding: 1px 6px;
-          border-radius: 6px;
-          background: var(--el-fill-color);
-          font-size: 11px;
-          font-weight: 500;
-        }
-
-        &:hover:not(:disabled) {
-          background: var(--el-fill-color-light);
-        }
-        &:disabled {
-          color: var(--el-text-color-disabled);
-          cursor: not-allowed;
-        }
-        &[aria-pressed="true"] {
-          background: var(--el-color-primary-light-9);
-          color: var(--el-color-primary);
-        }
-        &:focus-visible {
-          outline: 2px solid var(--el-color-primary);
-          outline-offset: 2px;
-        }
-      }
+      gap: 3px;
+      padding: 4px 6px;
+      border: 1px solid transparent;
+      border-radius: var(--el-border-radius-small);
+      background: transparent;
+      color: var(--el-text-color-secondary);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      span { font-size: 10px; }
+      &[aria-pressed="true"] { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); border-color: var(--el-color-primary-light-7); }
     }
   }
-
-  .loadError {
-    margin-bottom: 12px;
+  .pluginState {
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--el-color-success);
+    &.disabled { background: var(--el-text-color-placeholder); }
   }
-
-  .pluginList {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-    gap: 16px;
-    padding-bottom: 4px;
-
-    .pluginCard {
-      min-width: 0;
-
-      &.viewable {
-        cursor: pointer;
-
-        &:focus-visible {
-          outline: 2px solid var(--el-color-primary);
-          outline-offset: 2px;
-        }
-      }
-
-      :deep(.el-card__body) {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        padding: 12px;
-        box-sizing: border-box;
-      }
-
-      .pluginHeader {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 12px;
-
-        .pluginTags {
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: flex-end;
-          gap: 4px;
-          flex-shrink: 0;
-          max-width: 50%;
-
-        }
-
-        .pluginHeading {
-          min-width: 0;
-
-          .pluginName {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            min-width: 0;
-            margin: 0;
-            font-size: 14px;
-            font-weight: 600;
-            overflow-wrap: anywhere;
-
-            .pluginTitle {
-              min-width: 0;
-            }
-
-            svg {
-              flex-shrink: 0;
-            }
-            .repoLink {
-              display: inline-flex;
-              flex-shrink: 0;
-              color: var(--el-text-color-secondary);
-              &:hover {
-                color: var(--el-color-primary);
-              }
-              &:focus-visible {
-                outline: 2px solid var(--el-color-primary);
-                outline-offset: 2px;
-              }
-            }
-          }
-
-          .pluginId {
-            display: block;
-            margin-top: 6px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            font-size: 12px;
-            line-height: 1.5;
-            color: var(--el-text-color-placeholder);
-          }
-        }
-      }
-
-      .pluginMeta {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 8px 12px;
-        margin-top: 12px;
-        font-size: 12px;
-        line-height: 1.5;
-        color: var(--el-text-color-secondary);
-        overflow-wrap: anywhere;
-
-        .pluginAuthor {
-          flex: 1;
-          min-width: 0;
-        }
-
-        .pluginVersion {
-          flex-shrink: 0;
-          margin-left: auto;
-        }
-      }
-      .pluginDescription {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 3;
-        overflow: hidden;
-        margin: 10px 0 0;
-        font-size: 13px;
-        line-height: 1.6;
-        color: var(--el-text-color-regular);
-        overflow-wrap: anywhere;
-      }
-
-      .pluginFooter {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: auto;
-        padding-top: 12px;
-
-        &.pluginControls {
-          align-items: stretch;
-          flex-direction: column;
-          gap: 12px;
-
-          &::before {
-            border-top: 1px solid var(--el-border-color-lighter);
-            content: "";
-          }
-        }
-
-        .pluginToggle {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          color: var(--el-text-color-secondary);
-          font-size: 12px;
-          cursor: pointer;
-
-          > .el-switch {
-            flex-shrink: 0;
-          }
-        }
-        .pluginActions {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          justify-content: flex-end;
-          gap: 8px;
-          max-width: 100%;
-          min-width: 0;
-          margin-left: auto;
-          .el-button {
-            margin-left: 0;
-          }
-        }
-      }
-    }
-  }
-
-  .listStatus {
-    margin: 24px 0;
+  .pluginDescription { margin: 0 0 12px; color: var(--el-text-color-regular); line-height: 1.7; }
+  .pluginMeta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
     color: var(--el-text-color-secondary);
-    text-align: center;
+    font-size: 12px;
+    a { color: var(--el-text-color-secondary); }
   }
-}
-
-.pluginContent {
-  max-height: min(65vh, calc(100dvh - 160px));
-  overflow: auto;
-  overflow-wrap: anywhere;
-  padding: 0 4px;
-  font-size: 14px;
-  line-height: 1.7;
-
+  .pluginToggleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 14px 0;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: var(--el-border-radius-base);
+    padding: 8px 12px;
+  }
+  .pluginReadme { margin-top: 16px; summary { cursor: pointer; font-weight: 500; } }
+  .loadError { margin-bottom: 8px; }
 }
 </style>

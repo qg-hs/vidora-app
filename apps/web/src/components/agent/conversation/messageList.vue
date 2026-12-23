@@ -485,8 +485,8 @@ const welcomeSuggestions = [
     .welcomeMessage {
       display: flex;
       flex-direction: column;
-      gap: 18px;
-      padding: 28px 16px 16px;
+      gap: 11px;
+      padding: 20px 13px 13px;
       color: var(--el-text-color-primary);
 
       .welcomeHeader {
@@ -498,20 +498,20 @@ const welcomeSuggestions = [
           display: grid;
           place-items: center;
           flex-shrink: 0;
-          width: 42px;
-          height: 42px;
+          width: 34px;
+          height: 34px;
           border-radius: var(--ui-radius-large);
           background: var(--el-color-primary-light-9);
-          color: var(--el-color-primary);
+          color: var(--vidora-accent-text, var(--el-color-primary));
 
           .welcomeLogo {
-            width: 28px;
-            height: 28px;
+            width: 24px;
+            height: 24px;
           }
         }
 
         .welcomeLabel { margin: 0 0 4px; font-size: 12px; color: var(--el-text-color-secondary); }
-        h3 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
+        h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; }
       }
 
       .welcomeDescription { margin: 0; font-size: 13px; line-height: 1.7; color: var(--el-text-color-regular); }
@@ -519,17 +519,18 @@ const welcomeSuggestions = [
       .welcomeSuggestions {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 6px;
 
         .welcomeSuggestion {
           height: auto;
           margin: 0;
-          padding: 12px;
+          padding: 8px;
+          border: 1px solid var(--el-border-color-lighter);
           text-align: left;
           white-space: normal;
           line-height: 1.5;
 
-          > span { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; }
+          > span { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
           svg { flex-shrink: 0; color: var(--el-text-color-secondary); }
           .suggestionContent {
             display: flex;
@@ -605,8 +606,8 @@ const welcomeSuggestions = [
 
       .messageContent {
         width: auto;
-        max-width: 80%;
-        padding: 6px 10px;
+        max-width: 88%;
+        padding: 7px 10px;
         border-radius: calc(var(--ui-radius) * 1.25);
         background: color-mix(in srgb, var(--el-text-color-secondary) 12%, var(--el-bg-color));
       }

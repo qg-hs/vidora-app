@@ -1,7 +1,7 @@
 <template>
   <div v-if="documentTarget" class="nodeDocumentPlaceholder" :style="canvasSize" aria-hidden="true" />
   <teleport :to="documentTarget ?? 'body'" :disabled="!documentTarget">
-  <div ref="skeletonElement" v-bind="$attrs" class="nodeSkeleton" :class="{ documentNode: documentTarget, resized: !!resizedStyle.height, resizing: !!resize }" :style="resizedStyle" @wheel.capture="zoomCanvas" @dblclick.stop="focusNode" @pointerdown.capture="prepareReference" @contextmenu="documentTarget && openMenu($event)">
+  <div ref="skeletonElement" v-bind="$attrs" class="nodeSkeleton" :class="{ documentNode: documentTarget, selectedNode: node.selected, resized: !!resizedStyle.height, resizing: !!resize }" :style="resizedStyle" @wheel.capture="zoomCanvas" @dblclick.stop="focusNode" @pointerdown.capture="prepareReference" @contextmenu="documentTarget && openMenu($event)">
     <el-dropdown
       v-if="!readOnly"
       ref="menu"
@@ -746,11 +746,14 @@ watch(
     }
   }
 
-  &:hover .cardContainer .nodeHandle .handleIcon {
+  &:hover .cardContainer .nodeHandle .handleIcon,
+  &.selectedNode .cardContainer .nodeHandle .handleIcon {
     opacity: 1;
   }
 
-  &:hover .titleBar .nodeActions {
+  &:hover .titleBar .nodeActions,
+  &:focus-within .titleBar .nodeActions,
+  &.selectedNode .titleBar .nodeActions {
     visibility: visible;
   }
 
@@ -773,12 +776,15 @@ watch(
     }
 
     .mediaToolbar {
+      background: color-mix(in srgb, var(--el-bg-color-overlay) 94%, transparent);
+      border-color: var(--el-border-color);
+      border-radius: var(--ui-radius-large, 12px);
       &:deep(.el-button) {
         width: auto;
-        min-width: 32px;
-        height: 32px;
+        min-width: 28px;
+        height: 30px;
         margin: 0;
-        padding: 0 8px;
+        padding: 0 6px;
         text-decoration: none;
       }
     }
@@ -869,7 +875,8 @@ watch(
     }
 
     .contentCard.selected {
-      border-color: color-mix(in srgb, var(--el-color-primary) 50%, var(--el-border-color-light));
+      border-color: var(--el-color-primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--el-color-primary) 13%, transparent);
     }
 
     .contentCard .loadingContent {
@@ -882,7 +889,7 @@ watch(
       font-size: 12px;
 
       .loadingIcon {
-        color: var(--el-color-primary);
+        color: var(--vidora-accent-text, var(--el-color-primary));
         animation: nodeLoading 1s linear infinite;
         @media (prefers-reduced-motion: reduce) {
           animation: none;
@@ -933,7 +940,7 @@ watch(
       &.linking,
       &.connecting,
       &[data-connection-status="valid"] {
-        color: var(--el-color-primary);
+        color: var(--vidora-accent-text, var(--el-color-primary));
       }
 
       &[data-connection-status="invalid"] {

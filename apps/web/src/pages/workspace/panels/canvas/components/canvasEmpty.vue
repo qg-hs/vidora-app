@@ -1,7 +1,7 @@
 <template>
   <div class="canvasEmpty">
     <div class="emptyHint">
-      <icon-click :size="24" aria-hidden="true" />
+      <icon-click :size="20" aria-hidden="true" />
       <span>双击画布 自由生成节点</span>
     </div>
     <div class="emptyActions">
@@ -14,7 +14,7 @@
         @pointerdown.stop
         @dblclick.stop
         @click.stop="emit('create', item.type)">
-        <span class="actionIcon"><component :is="getNodeIcon(item.type) ?? IconBox" :size="22" aria-hidden="true" /></span>
+        <span class="actionIcon"><component :is="getNodeIcon(item.type) ?? IconBox" :size="16" aria-hidden="true" /></span>
         <span>{{ item.label }}</span>
       </button>
     </div>
@@ -43,7 +43,7 @@ const actions = [
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 32px;
+  gap: 16px;
   padding: 24px;
   pointer-events: none;
   user-select: none;
@@ -51,9 +51,9 @@ const actions = [
   .emptyHint {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     color: var(--el-text-color-secondary);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
   }
 
@@ -61,32 +61,31 @@ const actions = [
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px;
+    gap: 7px;
     max-width: 100%;
 
     .emptyAction {
       display: flex;
       align-items: center;
-      gap: 16px;
-      width: 200px;
-      max-width: 100%;
-      min-height: 56px;
-      padding: 6px 8px;
+      gap: 8px;
+      min-height: 38px;
+      padding: 6px 10px;
       border: 1px solid var(--el-border-color-light);
-      border-radius: 16px;
-      background: var(--el-fill-color-light);
+      border-radius: var(--ui-radius);
+      background: var(--el-bg-color-overlay);
       color: var(--el-text-color-primary);
       font: inherit;
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 550;
       text-align: left;
       cursor: pointer;
       pointer-events: auto;
       transition: background-color 0.15s, border-color 0.15s;
 
       &:hover:not(:disabled) {
-        background: var(--el-fill-color);
-        border-color: var(--el-border-color-darker);
+        background: var(--el-color-primary-light-9);
+        color: var(--vidora-accent-text, var(--el-color-primary));
+        border-color: var(--el-color-primary-light-5);
       }
 
       &:focus-visible {
@@ -103,10 +102,11 @@ const actions = [
         display: flex;
         align-items: center;
         justify-content: center;
-        flex: 0 0 40px;
-        height: 40px;
-        border-radius: 12px;
-        background: var(--el-fill-color-darker);
+        flex: 0 0 24px;
+        height: 24px;
+        border-radius: var(--ui-radius-small);
+        background: var(--el-color-primary-light-9);
+        color: var(--vidora-accent-text, var(--el-color-primary));
       }
     }
   }

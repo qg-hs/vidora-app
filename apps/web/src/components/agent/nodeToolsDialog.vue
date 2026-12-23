@@ -119,7 +119,7 @@ async function saveConfig() {
   overscroll-behavior: contain;
 
   .description {
-    margin: 0 0 20px;
+    margin: 0 0 12px;
     color: var(--el-text-color-secondary);
     font-size: 13px;
     line-height: 1.6;
@@ -129,24 +129,26 @@ async function saveConfig() {
   .permissionList {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 0;
 
     .permissionRow {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 24px;
+      gap: 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--el-border-color-lighter);
 
       .permissionCopy {
         display: flex;
         flex: 1;
         min-width: 0;
         flex-direction: column;
-        gap: 6px;
+        gap: 3px;
         cursor: pointer;
         overflow-wrap: anywhere;
 
-        .permissionLabel { color: var(--el-text-color-primary); font-size: 14px; font-weight: 600; }
+        .permissionLabel { color: var(--el-text-color-primary); font-size: 13px; font-weight: 600; }
         .permissionDescription { color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.6; }
       }
 
@@ -155,13 +157,16 @@ async function saveConfig() {
   }
 
   .scopeHint {
-    margin: 20px 0 12px;
+    margin: 12px 0 10px;
     color: var(--el-text-color-secondary);
     font-size: 12px;
     line-height: 1.6;
   }
 
   .advancedSettings {
+    border-top: 1px solid var(--el-border-color-lighter);
+    padding-top: 5px;
+
     summary {
       width: fit-content;
       padding: 4px 0;

@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="默认打开方式" width="min(660px, calc(100vw - 32px))" alignCenter appendToBody>
+  <el-dialog class="settingsSubDialog" v-model="visible" title="默认打开方式" width="min(660px, calc(100vw - 32px))" alignCenter appendToBody>
     <div class="extensionAssociations" v-loading="loading">
       <p>按文件类型选择默认扩展。清除后，有多个可用扩展时会再次询问打开方式。</p>
       <el-alert v-if="error" :title="error" type="error" :closable="false" />

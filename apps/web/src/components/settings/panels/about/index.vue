@@ -44,7 +44,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="resultVisible" title="版本更新" width="min(480px, 92vw)" alignCenter appendToBody>
+    <el-dialog class="settingsSubDialog" v-model="resultVisible" title="版本更新" width="min(480px, 92vw)" alignCenter appendToBody>
       <div class="updateResult" aria-live="polite" :aria-busy="working">
         <div class="resultHeader">
           <span class="resultIcon" :class="{ warning: !!updateError, success: !working && !updateError && !snapshot?.updateAvailable }">
@@ -367,7 +367,7 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
       height: 40px;
       border-radius: calc(var(--ui-radius) * 1.25);
       background: var(--el-color-primary-light-9);
-      color: var(--el-color-primary);
+      color: var(--vidora-accent-text, var(--el-color-primary));
 
       &.warning {
         background: var(--el-color-warning-light-9);
@@ -444,7 +444,7 @@ async function runUpdate(nextAction: "read" | "check" | "download" | "apply") {
           overflow-wrap: anywhere;
         }
         &.latestVersion strong {
-          color: var(--el-color-primary);
+          color: var(--vidora-accent-text, var(--el-color-primary));
         }
       }
 

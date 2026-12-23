@@ -41,8 +41,8 @@
     <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll" @scroll="backgroundScrollTop = $event.scrollTop">
       <div class="pageBody">
         <el-main class="pageContent">
-          <homePage v-show="activeSection === 'home'" :disabled="creating || opening" :loading="creating" @create="createProject" @open="openProject" @showSection="showSection" />
-          <projectsPage v-show="activeSection === 'projects'" :disabled="creating || opening" :loading="creating || !!relocationPicker?.selecting" @create="createProject()" @open="openProject" />
+          <homePage v-show="activeSection === 'home'" :active="activeSection === 'home' && !settingsVisible" :disabled="creating || opening" :loading="creating" @create="request => createProject(request, undefined, !request)" @createBlank="createBlankProject" @open="openProject" @showSection="showSection" />
+          <projectsPage v-show="activeSection === 'projects'" :disabled="creating || opening" :loading="creating || !!relocationPicker?.selecting" @create="createProject(undefined, undefined, true)" @createBlank="createBlankProject" @open="openProject" />
           <component :is="trumanMapPage" v-if="trumanMapPage" v-show="activeSection === 'trumanMap'" />
         </el-main>
       </div>
@@ -165,15 +165,23 @@ async function openProject(project: Project) {
   } finally { opening.value = false; }
 }
 
-// 首页面板传入创作请求；项目面板不传，改为选择文件夹新建或打开。
-async function createProject(request?: NonNullable<typeof workspaceStore.pendingAgentMessage>, selectedDirectory?: string) {
+async function createBlankProject() {
+  if (creating.value || opening.value) return;
+  const directory = await relocationPicker.value?.chooseDirectory();
+  if (!directory) return;
+  await createProject({ directory, prompt: "", attachments: [], model: "", reasoningEffort: "" });
+}
+
+// 创作与新建空白项目需要空文件夹，显式打开已有项目时不创建画布。
+async function createProject(request?: NonNullable<typeof workspaceStore.pendingAgentMessage>, selectedDirectory?: string, openOnly = false) {
   if (creating.value || opening.value) return;
   const path = request?.directory ?? selectedDirectory ?? await relocationPicker.value?.chooseDirectory();
   if (!path || creating.value || opening.value || pageLifetime.signal.aborted) return;
   creating.value = true;
   try {
     const { directory, empty } = await useWorkspaceFiles(path).list();
-    if (request && !empty) return ElMessage.warning("该文件夹不为空，请重新选择空文件夹；已有项目请使用“新建项目”入口或点击项目列表打开。");
+    if (request && !empty) return ElMessage.warning("该文件夹不为空，请重新选择空文件夹；已有项目请使用“打开本地项目”入口或点击项目列表打开。");
+    if (openOnly && empty) return ElMessage.warning("当前目录为空");
     if (empty) await useWorkspaceFiles(directory).writeJson("画布1.json", { vidoraCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }, true);
     await workspaceStore.openProject(directory);
     if (request && (request.prompt.trim() || request.attachments?.length)) {
@@ -192,7 +200,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
 
 <style lang="scss" scoped>
 .home {
-  --sidebarWidth: 240px;
+  --sidebarWidth: 164px;
   --sidebarMotion: 220ms;
   --sidebarFade: 140ms;
   position: relative;
@@ -212,6 +220,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
     inset-block: 0;
     inset-inline-start: var(--sidebarWidth);
     width: calc(100% - var(--sidebarWidth));
+    opacity: 0.18;
     transition: inset-inline-start var(--sidebarMotion) ease, width var(--sidebarMotion) ease;
 
     @media (prefers-reduced-motion: reduce) { transition: none; }
@@ -256,11 +265,11 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
     flex: 0 0 var(--sidebarWidth);
     flex-direction: column;
     width: var(--sidebarWidth);
-    padding: 20px 12px 16px;
+    padding: 16px 10px 12px;
     overflow-x: hidden;
     overflow-y: auto;
     border-inline-end: 1px solid var(--el-border-color-lighter);
-    background: inherit;
+    background: color-mix(in srgb, var(--el-bg-color) 98%, var(--el-text-color-primary));
     transition: flex-basis var(--sidebarMotion) ease, width var(--sidebarMotion) ease;
 
     .sidebarHeader {
@@ -270,7 +279,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
       flex-shrink: 0;
       height: 30px;
       gap: 8px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       padding: 0 8px;
 
       .sidebarBrand {
@@ -326,7 +335,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
       display: flex;
       align-items: center;
       flex-shrink: 0;
-      min-height: 42px;
+      min-height: 38px;
       width: 100%;
       gap: 10px;
       padding: 10px 12px;
@@ -355,7 +364,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
       &:hover:not(:disabled) { background: var(--el-fill-color); color: var(--el-text-color-primary); }
       &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
       &:disabled { cursor: wait; opacity: 0.6; }
-      &.active { background: var(--el-fill-color-darker); color: var(--el-text-color-primary); font-weight: 500; }
+      &.active { background: var(--el-fill-color-darker); color: var(--el-text-color-primary); font-weight: 500; > svg { color: var(--vidora-accent-text); } }
     }
 
     .sidebarNav, .sidebarFooter { display: flex; flex-direction: column; gap: 4px; }
@@ -367,7 +376,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
       padding-top: 24px;
 
       .sidebarUpdate {
-        color: var(--el-color-primary);
+        color: var(--vidora-accent-text, var(--el-color-primary));
         background: var(--el-color-primary-light-9);
 
         &:hover { background: var(--el-color-primary-light-8); }
@@ -395,7 +404,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
       min-height: 100%;
 
       .pageContent {
-        padding: 24px clamp(20px, 4vw, 56px) 56px;
+        padding: 24px clamp(20px, 2vw, 38px) 44px;
       }
     }
   }
@@ -404,7 +413,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
     position: relative;
     grid-column: 2;
     grid-row: 1;
-    padding: 24px clamp(20px, 4vw, 56px);
+    padding: 24px clamp(20px, 2vw, 38px);
   }
 
   @media (max-width: 900px) {

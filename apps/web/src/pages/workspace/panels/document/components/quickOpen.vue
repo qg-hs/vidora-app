@@ -1,7 +1,7 @@
 <template>
   <el-dialog v-model="visible" title="快速打开" width="min(620px, 94vw)" top="12vh" :closeOnClickModal="false" @closed="cancel" @opened="input?.focus()">
     <div class="quickOpen" @keydown.down.prevent="step(1)" @keydown.up.prevent="step(-1)" @keydown.enter.prevent="choose(selected)">
-      <el-input ref="input" v-model="query" placeholder="输入文件路径或节点名称" aria-label="快速打开文件" clearable />
+      <el-input ref="input" v-model="query" size="default" :prefixIcon="IconSearch" placeholder="输入文件路径或节点名称" aria-label="快速打开文件" clearable />
       <p class="status" role="status">{{ loading ? '正在读取工作区…' : `已找到 ${entries.length} 个文件与节点` }}{{ results.length > 100 ? '，仅展示前 100 个匹配，请缩小范围' : '' }}</p>
       <el-alert v-if="error" :title="error" type="warning" :closable="false" />
       <div class="resultList" role="listbox" aria-label="快速打开结果">
@@ -9,7 +9,9 @@
           <img v-if="icon(item)" :src="icon(item)" alt="" />
           <span class="label">{{ item.selection.label }}</span><small>{{ item.path }}</small>
         </button>
+        <p v-if="!loading && !results.length" class="emptyResult">没有匹配的文件或节点</p>
       </div>
+      <div class="keyboardHint">↑ ↓ 选择 · Enter 打开 · Esc 关闭</div>
     </div>
   </el-dialog>
 </template>
@@ -17,6 +19,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import type { InputInstance } from "element-plus";
+import { IconSearch } from "@tabler/icons-vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { isCanvasFile } from "@/pages/workspace/canvasFile";
 import { documentError } from "../documentSession";
@@ -100,12 +103,15 @@ defineExpose({ open });
 
 <style scoped lang="scss">
 .quickOpen {
-  .status { color: var(--el-text-color-secondary); font-size: 12px; }
+  .status { margin: 8px 0; color: var(--el-text-color-secondary); font-size: 12px; }
+  .keyboardHint { padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--el-border-color-lighter); font-size: 11px; color: var(--el-text-color-secondary); }
+  .emptyResult { margin: 16px 0; text-align: center; font-size: 12px; color: var(--el-text-color-secondary); }
   .resultList {
     max-height: 50vh; overflow: auto; margin-top: 8px;
     .resultItem {
-      display: flex; align-items: center; gap: 8px; width: 100%; border: 0; padding: 9px; text-align: left; background: transparent; color: var(--el-text-color-primary); cursor: pointer;
-      &.selected, &:hover { background: var(--el-fill-color); }
+      display: flex; align-items: center; gap: 8px; width: 100%; min-height: 33px; border: 0; border-radius: var(--ui-radius-small); padding: 6px 8px; text-align: left; background: transparent; color: var(--el-text-color-primary); cursor: pointer;
+      &:hover { background: var(--el-fill-color-light); }
+      &.selected { background: var(--el-color-primary-light-9); color: var(--vidora-accent-text, var(--el-color-primary)); }
       img { width: 16px; height: 16px; object-fit: contain; }
       .label { flex-shrink: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--el-text-color-secondary); }

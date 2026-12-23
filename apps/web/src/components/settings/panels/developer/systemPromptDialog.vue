@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="Agent 系统提示词" width="min(960px, calc(100vw - 32px))" alignCenter appendToBody :closeOnClickModal="false" :closeOnPressEscape="!saving" :showClose="!saving">
+  <el-dialog class="settingsSubDialog" v-model="visible" title="Agent 系统提示词" width="min(960px, calc(100vw - 32px))" alignCenter appendToBody :closeOnClickModal="false" :closeOnPressEscape="!saving" :showClose="!saving">
     <div v-if="loading" class="loadState" role="status">正在读取系统提示词…</div>
     <div v-else-if="loadError" class="loadState">
       <el-text type="danger" role="alert">{{ loadError }}</el-text>

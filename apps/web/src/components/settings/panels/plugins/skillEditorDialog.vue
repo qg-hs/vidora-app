@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" :title="`编辑技能 · ${skill.displayName}`" width="min(1080px, calc(100vw - 32px))" alignCenter appendToBody :beforeClose="close" @closed="emit('closed')">
+  <el-dialog class="settingsSubDialog" v-model="visible" :title="`编辑技能 · ${skill.displayName}`" width="min(1080px, calc(100vw - 32px))" alignCenter appendToBody :beforeClose="close" @closed="emit('closed')">
     <div class="skillEditor" :aria-busy="filesLoading || fileLoading">
       <el-alert v-if="filesError" :title="filesError" type="error" :closable="false" showIcon />
       <template v-else>

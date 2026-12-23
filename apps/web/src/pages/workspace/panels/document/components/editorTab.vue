@@ -51,11 +51,11 @@ async function openMenu(event: MouseEvent) {
   display: flex;
   align-items: center;
   width: max-content;
-  min-width: 120px;
+  min-width: 100px;
   max-width: 240px;
   height: 100%;
-  gap: 7px;
-  padding: 0 10px;
+  gap: 5px;
+  padding: 0 8px;
   font-size: 12px;
   > svg { flex-shrink: 0; }
   .fileIcon { width: 14px; height: 14px; flex-shrink: 0; object-fit: contain; }
@@ -71,7 +71,7 @@ async function openMenu(event: MouseEvent) {
     width: 20px;
     height: 20px;
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--ui-radius-small);
     padding: 0;
     color: inherit;
     background: transparent;

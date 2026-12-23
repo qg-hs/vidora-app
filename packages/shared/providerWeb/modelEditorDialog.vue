@@ -1,12 +1,5 @@
 <template>
-  <el-dialog
-    v-model="visible"
-    :title="model ? '编辑模型' : '添加模型'"
-    width="min(640px, calc(100vw - 32px))"
-    alignCenter
-    appendToBody
-    destroyOnClose
-    :closeOnClickModal="false">
+  <component :is="inline ? 'div' : ElDialog" v-bind="inline ? {} : dialogProps" :class="{ inlineModelEditor: inline }" @update:modelValue="visible = $event">
     <div class="dialogContent">
       <el-form labelPosition="top" @submit.prevent>
         <el-form-item label="显示名称" required>
@@ -82,15 +75,15 @@
       </el-form>
     </div>
     <el-alert v-if="formError" class="formError" :title="formError" type="error" :closable="false" showIcon />
-    <template #footer>
+    <template v-if="!inline" #footer>
       <el-button @click="visible = false">取消</el-button>
       <el-button type="primary" @click="confirmModel">确定</el-button>
     </template>
-  </el-dialog>
+  </component>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { ElAlert, ElButton, ElCheckbox, ElCheckboxGroup, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElInputTag, ElOption, ElRadio, ElRadioGroup, ElSelect } from "element-plus";
 import "element-plus/es/components/alert/style/css";
 import "element-plus/es/components/button/style/css";
@@ -109,8 +102,17 @@ import "element-plus/es/components/select/style/css";
 import { IconArrowRight, IconPlus, IconTrash } from "@tabler/icons-vue";
 import type { MediaProviderModel } from "./types";
 
-const { model, models } = defineProps<{ model?: MediaProviderModel; models: MediaProviderModel[] }>();
+const { model, models, inline = false } = defineProps<{ model?: MediaProviderModel; models: MediaProviderModel[]; inline?: boolean }>();
 const visible = defineModel<boolean>({ default: false });
+const dialogProps = computed(() => ({
+  modelValue: visible.value,
+  title: model ? "编辑模型" : "添加模型",
+  width: "min(640px, calc(100vw - 32px))",
+  alignCenter: true,
+  appendToBody: true,
+  destroyOnClose: true,
+  closeOnClickModal: false,
+}));
 const emit = defineEmits<{ confirmed: [model: MediaProviderModel] }>();
 const modelTypes = [
   { value: "image", label: "图片" },
@@ -141,6 +143,9 @@ const formError = ref("");
 let original: Record<string, unknown> = {};
 let initialDraft = createDraft();
 let initialExtraMode: unknown;
+const baseline = ref("");
+const snapshot = () => JSON.stringify({ draft: draft.value, options: options.value });
+const dirty = computed(() => snapshot() !== baseline.value);
 
 function createDraft() {
   return {
@@ -152,7 +157,7 @@ function createDraft() {
   };
 }
 
-watch(visible, (isVisible) => {
+watch(() => inline || visible.value, (isVisible) => {
   if (!isVisible) return;
   draft.value = createDraft();
   formError.value = "";
@@ -195,6 +200,7 @@ watch(visible, (isVisible) => {
   options.value = JSON.stringify(extra, null, 2);
   initialDraft = JSON.parse(JSON.stringify(draft.value));
   initialExtraMode = extra.mode;
+  baseline.value = snapshot();
 }, { immediate: true });
 
 function confirmModel() {
@@ -243,11 +249,21 @@ function confirmModel() {
       });
     }
     emit("confirmed", value);
-    visible.value = false;
+    if (inline) {
+      original = JSON.parse(JSON.stringify(value));
+      initialDraft = JSON.parse(JSON.stringify(draft.value));
+      initialExtraMode = extra.mode;
+      baseline.value = snapshot();
+    } else {
+      visible.value = false;
+    }
+    return true;
   } catch (error) {
     formError.value = error instanceof Error ? error.message : "模型配置无效";
+    return false;
   }
 }
+defineExpose({ dirty, confirmModel });
 </script>
 
 <style lang="scss" scoped>
@@ -310,5 +326,6 @@ function confirmModel() {
   }
 }
 
+.inlineModelEditor .dialogContent { max-height: none; overflow: visible; padding: 0; }
 .formError { margin-top: 12px; }
 </style>

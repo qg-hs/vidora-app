@@ -99,8 +99,8 @@ onBeforeUnmount(() => { unlisten?.(); });
 }
 
 .quitPanel {
-  width: min(420px, calc(100vw - 32px));
-  padding: 18px;
+  width: min(392px, calc(100vw - 32px));
+  overflow: hidden;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--ui-radius-large);
   background: var(--el-bg-color-overlay);
@@ -109,15 +109,15 @@ onBeforeUnmount(() => { unlisten?.(); });
 
 .quitBody {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 19px 15px 16px;
 }
 
 .quitLogo {
   flex: none;
-  width: 28px;
-  height: 28px;
-  margin-top: -4px;
+  width: 32px;
+  height: 32px;
 }
 
 .quitMessage {
@@ -131,11 +131,13 @@ onBeforeUnmount(() => { unlisten?.(); });
 .quitActions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
+  gap: 6px;
+  padding: 9px 15px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .quitButton {
+  height: 32px;
   border-radius: var(--ui-radius);
 
   & + & { margin-left: 0; }
@@ -160,5 +162,8 @@ onBeforeUnmount(() => { unlisten?.(); });
 .quitDialog-leave-to .quitPanel {
   opacity: 0;
   transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  .quitDialog-enter-active, .quitDialog-leave-active, .quitDialog-enter-active .quitPanel, .quitDialog-leave-active .quitPanel { transition: none; }
 }
 </style>

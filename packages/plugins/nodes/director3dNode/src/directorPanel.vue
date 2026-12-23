@@ -32,7 +32,7 @@
     <footer class="chatFooter">
       <div class="inputContent"><slot name="input" /></div>
       <div class="inputActions">
-        <modelSelect :modelValue="selectedModel ? model : ''" :empty="!models.length" class="modelSelect" size="small" :loading="modelsLoading" filterable placeholder="选择模型" aria-label="生成模型" @update:modelValue="model = $event" @visibleChange="$event && emit('loadModels')">
+        <modelSelect :modelValue="selectedModel ? model : ''" :empty="!models.length" settingsPanel="languageModel" class="modelSelect" size="small" :loading="modelsLoading" filterable placeholder="选择模型" aria-label="生成模型" @update:modelValue="model = $event" @visibleChange="$event && emit('loadModels')">
           <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModel?.providerId" :modelId="selectedModel?.modelId" /></template>
           <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
             <el-option v-for="item in provider.models" :key="item.modelId" :label="item.label" :value="getNodeModelKey(item)">
@@ -40,7 +40,7 @@
             </el-option>
           </el-option-group>
         </modelSelect>
-        <el-button class="sendButton" type="primary" round :disabled="initializing || !prompt.trim() || !selectedModel" aria-label="生成动画" @click="sendInstruction">
+        <el-button class="sendButton" type="primary" :disabled="initializing || !prompt.trim() || !selectedModel" aria-label="生成动画" @click="sendInstruction">
           <icon-sparkles :size="14" /><span>生成方案</span>
         </el-button>
       </div>
@@ -80,15 +80,19 @@ function sendInstruction() {
   min-height: 0;
   height: 100%;
   color: var(--el-text-color-primary);
+  border-inline-start: 1px solid var(--el-border-color-lighter);
+  padding-inline-start: 10px;
 
   .chatHeader {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     gap: 8px;
-    padding: 4px 12px 14px;
-    font-size: 14px;
-    font-weight: 500;
+    padding: 5px 8px 10px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    font-size: 13px;
+    font-weight: 600;
+    > svg { color: var(--vidora-accent-text, var(--el-color-primary)); }
     small { color: var(--el-text-color-secondary); font-weight: 400; }
   }
 
@@ -96,7 +100,7 @@ function sendInstruction() {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 8px;
+    padding: 8px 2px;
     color: var(--el-text-color-secondary);
     font-size: 13px;
     line-height: 1.7;
@@ -104,18 +108,18 @@ function sendInstruction() {
     .itemList {
       display: flex; flex-direction: column; gap: 8px;
       .planItem {
-        display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px;
-        border: 0; border-radius: calc(var(--el-border-radius-base) * 2);
+        display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px;
+        border: 1px solid transparent; border-radius: var(--ui-radius-large, 8px);
         background: transparent; color: var(--el-text-color-regular); text-align: left; font: inherit;
         &:is(button) { cursor: pointer; }
         &:is(button):hover { background: var(--el-fill-color); }
         &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
-        &.selected { background: var(--el-fill-color); color: var(--el-text-color-primary); }
+        &.selected { background: color-mix(in srgb, var(--el-color-primary) 5%, var(--el-bg-color-overlay)); border-color: color-mix(in srgb, var(--el-color-primary) 35%, var(--el-border-color)); color: var(--el-text-color-primary); > svg { color: var(--vidora-accent-text, var(--el-color-primary)); } }
         > svg { flex-shrink: 0; }
         .itemContent { flex: 1; min-width: 0;
           strong { display: block; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
           span { display: block; margin-top: 3px; color: var(--el-text-color-secondary); font-size: 11px; }
-          .planInstruction { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; user-select: text; }
+          .planInstruction { margin: 5px 0 0; padding-top: 5px; border-top: 1px solid var(--el-border-color-lighter); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; user-select: text; }
           .generationError { color: var(--el-color-danger); overflow-wrap: anywhere; }
         }
       }
@@ -125,14 +129,14 @@ function sendInstruction() {
     .loadingIcon { animation: directorLoading 1.2s linear infinite; }
   }
 
-  .instructionHint { flex-shrink: 0; margin: 12px; font-size: 11px; line-height: 1.5; color: var(--el-text-color-secondary); overflow-wrap: anywhere; }
+  .instructionHint { flex-shrink: 0; margin: 8px 4px; font-size: 11px; line-height: 1.5; color: var(--el-text-color-secondary); overflow-wrap: anywhere; }
 
   .chatFooter {
     flex-shrink: 0;
-    margin: 0 8px 4px;
+    margin: 0 2px 4px;
     padding: 4px;
     border: 1px solid var(--el-border-color-light);
-    border-radius: calc(var(--ui-radius, 4px) * 2.75);
+    border-radius: var(--ui-radius-large, 9px);
     background: var(--el-bg-color);
 
     &:focus-within { border-color: var(--el-color-primary-light-5); }

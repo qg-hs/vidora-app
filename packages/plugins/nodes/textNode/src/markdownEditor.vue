@@ -14,7 +14,10 @@
       <span class="toolbarSpacer" />
       <div class="toolbarGroup">
         <el-button class="toolButton" text title="复制正文" aria-label="复制正文" @click="copyText"><icon-copy :size="17" /></el-button>
-        <el-button class="toolButton" :class="{ active: sourceMode }" text :title="sourceMode ? '富文本' : '原文'" :aria-label="sourceMode ? '切换到富文本' : '切换到原文'" :aria-pressed="sourceMode" @click="sourceMode = !sourceMode"><component :is="sourceMode ? IconFileText : IconFileCode" :size="17" /></el-button>
+        <div class="modeSwitch" role="group" aria-label="编辑模式">
+          <el-button text :class="{ active: !sourceMode }" :aria-pressed="!sourceMode" @click="sourceMode = false">富文本</el-button>
+          <el-button text :class="{ active: sourceMode }" :aria-pressed="sourceMode" @click="sourceMode = true">原文</el-button>
+        </div>
       </div>
     </div>
     <p v-if="error" class="editorError" role="alert">{{ error }}</p>
@@ -28,7 +31,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { Editor, EditorContent } from "@tiptap/vue-3";
 import { ElButton } from "element-plus";
-import { IconHeading, IconBold, IconItalic, IconList, IconArrowBackUp, IconArrowForwardUp, IconCopy, IconFileCode, IconFileText } from "@tabler/icons-vue";
+import { IconHeading, IconBold, IconItalic, IconList, IconArrowBackUp, IconArrowForwardUp, IconCopy } from "@tabler/icons-vue";
 import type { MarkdownProps } from "./markdownContent";
 import markdownExtensions, { parseMarkdownContent, serializeMarkdown } from "./markdownExtensions";
 
@@ -116,8 +119,12 @@ async function copyText() {
   .editorToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 0 8px; flex-shrink: 0;
     .toolbarGroup { display: flex; align-items: center; gap: 2px;
       + .toolbarGroup { margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--el-border-color-lighter); }
+      .modeSwitch {
+        display: flex; gap: 2px; padding: 2px; background: var(--el-fill-color-light); border-radius: var(--ui-radius, 8px);
+        .el-button { height: 27px; margin: 0; padding: 0 10px; &.active { background: var(--el-bg-color-overlay); color: var(--vidora-accent-text, var(--el-color-primary)); } }
+      }
       .toolButton { width: 30px; height: 30px; margin-left: 0; padding: 0; border-radius: 6px;
-        &.active { color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+        &.active { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); }
       }
     }
     .toolbarSpacer { flex: 1; }

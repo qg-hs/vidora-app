@@ -122,7 +122,7 @@ defineExpose({ open });
     font-size: 12px;
     cursor: pointer;
     input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-    &.checked { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
+    &.checked { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); color: var(--vidora-accent-text, var(--el-color-primary)); }
     &:has(input:focus-visible) { outline: 2px solid var(--el-color-primary); outline-offset: 1px; }
     &:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
   }

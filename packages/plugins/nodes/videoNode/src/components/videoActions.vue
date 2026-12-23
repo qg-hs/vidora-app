@@ -62,6 +62,7 @@
           <label><span>开始时间</span><input v-model.number="start" class="timeInput" type="number" min="0" :max="clipLimit" step="0.01" :disabled="processing || !duration" aria-label="片段开始时间" @input="seekPreview(($event.target as HTMLInputElement).valueAsNumber)" /><span>秒</span></label>
           <label><span>结束时间</span><input v-model.number="end" class="timeInput" type="number" min="0" :max="clipLimit" step="0.01" :disabled="processing || !duration" aria-label="片段结束时间" @input="seekPreview(($event.target as HTMLInputElement).valueAsNumber)" /><span>秒</span></label>
           <span class="selectionDuration">时长 {{ validRange ? (end - start).toFixed(2) : '—' }} 秒</span>
+          <el-button size="small" :disabled="processing || !validRange" @click="previewRange">预览片段</el-button>
         </div>
         <p class="actionHint">{{ validRange ? '截取后生成新视频节点，原视频会保留。' : '请选择有效的起止时间。' }}</p>
       </template>
@@ -310,6 +311,13 @@ function readTime() {
   if (!preview.value.paused && validRange.value && currentTime.value >= end.value) preview.value.pause();
 }
 
+async function previewRange() {
+  if (!preview.value || !validRange.value || processing.value) return;
+  seekPreview(start.value);
+  try { await preview.value.play(); }
+  catch (error) { showNodeError(error, "片段预览失败"); }
+}
+
 function playSelection() {
   if (preview.value && validRange.value && (preview.value.currentTime < start.value || preview.value.currentTime >= end.value)) preview.value.currentTime = start.value;
 }
@@ -447,12 +455,12 @@ async function process() {
 
 <style scoped lang="scss">
 .videoActionPanel {
-  .clipPreview { display: block; width: 100%; height: min(30vh, 300px); background: #0c0e13; border-radius: 12px; object-fit: contain; }
+  .clipPreview { display: block; width: 100%; height: min(30vh, 300px); background: #101010; border-radius: var(--ui-radius, 8px); object-fit: contain; }
   .clipTimeline {
-    margin-top: 20px;
-    padding: 16px 18px 12px;
+    margin-top: 14px;
+    padding: 12px 14px 10px;
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 12px;
+    border-radius: var(--ui-radius, 8px);
     background: var(--el-fill-color-light);
     &.unavailable { opacity: 0.55; }
     .timelineHeader {
@@ -511,7 +519,7 @@ async function process() {
           padding: 0;
           border: 0;
           background: var(--el-color-primary);
-          color: #fff;
+          color: var(--vidora-primary-ink, #fff);
           cursor: ew-resize;
           touch-action: none;
           &.startHandle { transform: translateX(-100%); border-radius: 6px 0 0 6px; }

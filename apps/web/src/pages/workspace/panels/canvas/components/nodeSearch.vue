@@ -28,6 +28,7 @@
         </button>
         <p v-if="!results.length" class="empty">没有匹配的节点</p>
       </div>
+      <div class="keyboardHint">↑ ↓ 选择 · Enter 聚焦 · Esc 关闭</div>
     </div>
   </el-dialog>
 </template>
@@ -92,8 +93,9 @@ defineExpose({ open });
 .nodeSearch {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 
+  .keyboardHint { padding: 8px 0 0; border-top: 1px solid var(--el-border-color-lighter); color: var(--el-text-color-secondary); font-size: 11px; }
   .resultList {
     max-height: min(360px, 50vh);
     overflow-y: auto;
@@ -104,16 +106,16 @@ defineExpose({ open });
       justify-content: space-between;
       gap: 12px;
       width: 100%;
-      padding: 10px 12px;
+      padding: 7px 9px;
       border: 0;
-      border-radius: var(--el-border-radius-base);
+      border-radius: var(--ui-radius-small);
       background: transparent;
       color: var(--el-text-color-primary);
       font: inherit;
       text-align: left;
       cursor: pointer;
 
-      &[aria-selected="true"] { background: var(--el-color-primary-light-9); }
+      &[aria-selected="true"] { background: var(--el-color-primary-light-9); color: var(--vidora-accent-text, var(--el-color-primary)); }
       .nodeLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .nodeType { flex-shrink: 0; color: var(--el-text-color-secondary); font-size: 12px; }
     }

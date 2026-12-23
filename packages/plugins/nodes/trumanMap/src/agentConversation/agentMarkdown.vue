@@ -49,7 +49,7 @@ const html = computed(() => {
   :deep(code) { padding: 1px 4px; border-radius: 4px; background: var(--el-fill-color-light); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
   :deep(pre) { max-height: 320px; margin: 8px 0; padding: 12px; overflow: auto; border: 1px solid var(--el-border-color-lighter); border-radius: var(--ui-radius); background: var(--el-fill-color-light); }
   :deep(pre code) { padding: 0; background: transparent; white-space: pre; font-size: 12px; line-height: 1.6; }
-  :deep(a) { color: var(--el-color-primary); text-decoration: underline; text-underline-offset: 3px; }
+  :deep(a) { color: var(--vidora-accent-text, var(--el-color-primary)); text-decoration: underline; text-underline-offset: 3px; }
   :deep(table) { width: 100%; margin: 8px 0; border-collapse: collapse; font-size: 12px; }
   :deep(th), :deep(td) { padding: 5px 7px; border: 1px solid var(--el-border-color-lighter); text-align: left; vertical-align: top; }
   :deep(th) { background: var(--el-fill-color-light); font-weight: 500; }

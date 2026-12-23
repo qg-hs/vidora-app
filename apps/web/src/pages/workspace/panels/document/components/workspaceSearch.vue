@@ -12,7 +12,7 @@
         <el-input v-model="replacement" placeholder="替换为（留空表示删除）" aria-label="替换文本" :disabled="replacing" />
         <el-button :disabled="searching || replacing || !selectedFiles.length || !active" @click="previewing = true">预览替换</el-button>
       </div>
-      <p class="searchScope">搜索磁盘内容；跳过回收目录、二进制和画布 JSON。单文件最多 2 MiB，本次最多检查 1000 个文件、1000 个目录、20 MiB 文本，展示 500 处匹配。</p>
+      <details class="searchLimit"><summary>搜索范围与读取限制</summary><p class="searchScope">搜索磁盘内容；跳过回收目录、二进制和画布 JSON。单文件最多 2 MiB，本次最多检查 1000 个文件、1000 个目录、20 MiB 文本，展示 500 处匹配。</p></details>
       <p class="searchStatus" role="status" aria-live="polite">{{ status ? translate(status) : '输入文本后搜索当前工作区及其子目录。' }}</p>
       <p v-if="searched" class="searchCounts">
         已读取 {{ scanned }} 个文本文件，{{ results.length }} 个文件命中 {{ matchCount }} 处。
@@ -297,24 +297,32 @@ defineExpose({ open });
 
 <style scoped lang="scss">
 .workspaceSearch {
-  .searchControls, .replaceControls { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .searchControls { .el-input { flex: 1; } }
+  .searchControls, .replaceControls { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+  .searchControls { flex-wrap: wrap; .el-input { flex: 1; min-width: 140px; } }
   .replaceControls { .el-input { flex: 1; } }
+  .searchLimit {
+    margin: 8px 0;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    summary { width: fit-content; cursor: pointer; }
+  }
   .searchScope, .searchCounts, .replaceNotice { color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.6; margin: 8px 0; }
   .searchStatus { margin: 10px 0; font-size: 13px; }
+  .replaceNotice { padding: 6px 9px; background: var(--el-fill-color-light); border-radius: var(--ui-radius-small); }
   .previewHeader { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
   .searchResults {
-    max-height: min(52vh, 560px); overflow: auto; margin-top: 12px; border-top: 1px solid var(--el-border-color-lighter);
+    display: flex; flex-direction: column; gap: 8px;
+    max-height: min(52vh, 560px); overflow: auto; margin-top: 8px;
     .fileResult {
-      padding: 10px 0; border-bottom: 1px solid var(--el-border-color-lighter);
-      .fileHeader { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 12px;
+      padding: 0 0 4px; border: 1px solid var(--el-border-color-light); border-radius: var(--ui-radius); overflow: hidden; flex-shrink: 0;
+      .fileHeader { display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 2px 8px; font-size: 12px; background: var(--el-fill-color-light);
         .filePath { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
         .savedStatus { color: var(--el-color-success); }
       }
       .fileNotice, .fileError { margin: 6px 8px; font-size: 12px; color: var(--el-color-warning); overflow-wrap: anywhere; }
       .fileError { color: var(--el-color-danger); }
       .matchResult {
-        .matchButton, .matchPreview { display: flex; width: 100%; gap: 10px; padding: 5px 8px; box-sizing: border-box; text-align: left; font: 12px/1.7 Consolas, monospace; }
+        .matchButton, .matchPreview { display: flex; width: 100%; gap: 10px; padding: 5px 8px; border-radius: var(--ui-radius-small); box-sizing: border-box; text-align: left; font: 12px/1.7 Consolas, monospace; }
         .matchButton { border: 0; background: transparent; color: var(--el-text-color-primary); cursor: pointer;
           &:hover { background: var(--el-fill-color-light); }
           &:focus-visible { outline: 1px solid var(--el-color-primary); }
@@ -322,8 +330,9 @@ defineExpose({ open });
         }
         .matchPosition { flex-shrink: 0; min-width: 48px; color: var(--el-text-color-secondary); }
         .matchSnippet, .previewLines { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-        mark { background: var(--el-color-warning-light-5); color: inherit; }
+        mark { background: var(--el-color-warning-light-7); color: inherit; border-radius: 2px; padding-inline: 1px; }
         .previewLines { flex: 1;
+          .beforeLine, .afterLine { padding-inline: 5px; border-radius: var(--ui-radius-small); }
           .beforeLine { background: var(--el-color-danger-light-9); }
           .afterLine { background: var(--el-color-success-light-9); }
         }

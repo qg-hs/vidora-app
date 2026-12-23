@@ -6,6 +6,7 @@
       <button type="button" :disabled="disabled || !selection.length" title="将所选物体放入新分组" @click="emit('group')"><icon-folder-plus :size="15" />打组</button>
       <button type="button" class="deleteAction" :disabled="disabled || !selection.length" title="删除所选物体（Delete）" @click="emit('remove', selection)"><icon-trash :size="15" />删除</button>
     </div>
+    <p v-if="!rows.length" class="emptyAssets">当前场景暂无物体。<br />从素材库添加物件，或使用 Agent 搭建场景。</p>
     <div class="assetTree" role="list" aria-label="场景物体和分组">
       <div v-for="row in rows" :key="row.key" class="assetRow" :class="{ groupRow: row.kind === 'group', childRow: row.kind === 'object' && row.grouped, selected: row.kind === 'group' ? groupSelected(row.ids) : selectedSet.has(row.object.id), hiddenObject: row.kind === 'object' && !row.object.visible }" role="listitem">
         <template v-if="row.kind === 'group'">
@@ -84,6 +85,7 @@ function cancelRename() { renaming.value = ""; panel.value?.focus({ preventScrol
   min-width: 0;
   color: var(--el-text-color-primary);
   font-size: 12px;
+  .emptyAssets { margin: 12px 2px; color: var(--el-text-color-secondary); font-size: 11px; line-height: 1.7; }
   button, input { color: inherit; font: inherit; }
   button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 5px; background: transparent; cursor: pointer; &:hover:not(:disabled) { background: var(--studioHoverBackground); } &:disabled { opacity: 0.4; cursor: default; } &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; } }
   .selectionActions { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding-bottom: 12px; background: var(--studioGlassBackground); > span { margin-inline-end: auto; color: var(--el-text-color-regular); white-space: nowrap; strong { font-weight: 500; font-variant-numeric: tabular-nums; } } > button { min-height: 32px; padding: 5px 8px; background: var(--studioControlBackground); } }

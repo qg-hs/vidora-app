@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>维景 · UI 设计审阅</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #141414;
+      color: #e7e9ed;
+      font-size: 14px;
+      --panel: #141414;
+      --raised: #1d1e1f;
+      --line: #292929;
+      --border: #38393a;
+      --muted: #979ba2;
+      --blue: #d9ed9a;
+      --selected: color-mix(in srgb, var(--blue) 13%, #1d1e1f);
+      --themeText: color-mix(in srgb, var(--blue) 85%, #fff);
+      --logoStart:#FFE96B;--logoMiddle:#F7E35A;--logoEnd:#91E66E;--logoInk:#1D1D1D;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    button, input { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    button:disabled { opacity: .35; cursor: default; }
+    .reviewShell { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100dvh; }
+    .sidebar { min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 23px 19px 17px; }
+    .brandMark { width: 34px; height: 34px; color: var(--logoInk); flex: 0 0 auto; }
+    .brandName { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+    .brandCaption { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .navigation { overflow-y: auto; padding: 0 10px 12px; scrollbar-color: #373737 transparent; }
+    .navGroup { margin-top: 13px; }
+    .groupTitle { display: flex; align-items: center; justify-content: space-between; padding: 0 9px 6px; margin: 0; color: var(--muted); font-size: 11px; font-weight: 500; }
+    .designLink { display: flex; align-items: center; gap: 8px; margin: 2px 0; min-height: 34px; padding: 7px 10px; border: 1px solid transparent; border-radius: 7px; color: #c4c8cf; font-size: 12.5px; }
+    .designLink:hover { background: var(--raised); color: #fff; }
+    .designLink[aria-current="page"] { background: var(--selected); border-color: color-mix(in srgb,var(--blue) 25%,var(--line)); color: var(--themeText); }
+    .linkLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .latest { margin-left: auto; color: var(--themeText); font-size: 10px; white-space: nowrap; }
+    .sidebarFooter { border-top: 1px solid var(--line); padding: 13px 17px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11px; color: var(--muted); }
+    .sidebarFooter a:hover { color: var(--blue); }
+    .reviewMain { display: flex; min-width: 0; min-height: 0; flex-direction: column; background: #181818; }
+    .reviewHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+    .headingBlock { min-width: 0; }
+    .reviewGroup { color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+    .reviewTitle { margin: 0; font-size: 19px; letter-spacing: -.02em; font-weight: 620; line-height: 1.5; }
+    .reviewSummary { color: #aeb3ba; font-size: 12px; margin: 3px 0 0; line-height: 1.55; }
+    .headerActions { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+    .reviewTheme { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; white-space:nowrap; padding:0 4px; }
+    .reviewData {display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;white-space:nowrap;}
+    .reviewData select {color:#e7e9ed;background:var(--raised);border:1px solid var(--border);border-radius:6px;padding:6px;font:inherit;min-height:29px;cursor:pointer;}
+    .reviewData select:focus-visible {outline:2px solid var(--blue);outline-offset:2px;}
+    .reviewTheme input { width:28px;height:28px;padding:2px;background:var(--raised);border:1px solid var(--border);border-radius:7px;cursor:pointer; }
+    .pageCount { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin: 0 4px; white-space: nowrap; }
+    .iconButton, .openLink { border: 1px solid var(--border); background: var(--raised); border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; color: #c4c8cf; cursor: pointer; }
+    .iconButton { width: 34px; padding: 0; }
+    .openLink { padding: 0 11px; font-size: 12px; white-space: nowrap; }
+    .iconButton:hover:not(:disabled), .openLink:hover { border-color: color-mix(in srgb,var(--blue) 60%,var(--border)); color: var(--themeText); }
+    .iconButton svg, .openLink svg { width: 15px; height: 15px; }
+    .previewWrap { flex: 1; min-height: 0; padding: 12px; }
+    .previewFrame { display: block; border: 1px solid var(--line); width: 100%; height: 100%; min-height: 300px; border-radius: 9px; background: #1d1d1d; }
+    @media (min-width: 1100px) { .previewWrap { padding: 16px; } }
+    @media (max-width: 850px) {
+      .reviewShell { grid-template-columns: 210px minmax(0, 1fr); }
+      .reviewHeader { align-items: flex-start; flex-wrap: wrap; padding: 13px 14px; }
+      .headerActions { flex-wrap: wrap; }
+      .previewWrap { padding: 8px; }
+    }
+    @media (max-width: 635px) {
+      .reviewShell { display: block; height: auto; }
+      .brand { padding: 13px 15px; }
+      .navigation { display: flex; gap: 10px; padding: 0 10px 12px; overflow-x: auto; overflow-y: visible; }
+      .navGroup { flex: 0 0 166px; margin: 0; }
+      .sidebarFooter { padding: 10px 16px; }
+      .reviewHeader { position: sticky; top: 0; z-index: 1; }
+      .reviewMain { min-height: 78vh; }
+      .previewFrame { min-height: 76vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="reviewShell">
+    <aside class="sidebar">
+      <div class="brand">
+        <svg class="brandMark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <defs><linearGradient id="brandGradient" x1="0" y1="0" x2="48" y2="48"><stop style="stop-color:var(--logoStart)"/><stop offset=".52" style="stop-color:var(--logoMiddle)"/><stop offset="1" style="stop-color:var(--logoEnd)"/></linearGradient></defs>
+          <rect x="2" y="2" width="44" height="44" rx="11" fill="url(#brandGradient)"/>
+          <path d="M13 16L24 34L35 16" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div><div class="brandName">维景 · UI 设计</div><div class="brandCaption">整体方案审阅</div></div>
+      </div>
+      <nav class="navigation" aria-label="设计稿目录">
+        <section class="navGroup" aria-labelledby="mainPages">
+          <h2 id="mainPages" class="groupTitle">主要页面 <span>6</span></h2>
+          <a class="designLink" id="dataDirectory" href="dataDirectoryDesign.html" target="designPreview" data-group="主要页面" data-title="首次启动 · 数据目录" data-summary="首启配置、电影画面滚动动效及目录确认。"><span class="linkLabel">首次启动 · 数据目录</span></a>
+          <a class="designLink" id="homeLibraryUx" data-empty-supported="true" href="uxRevision/homeLibraryUxDesign.html" target="designPreview" data-group="主要页面" data-title="首页、项目与素材管理" data-summary="创作与继续项目双入口、目录确认接续创作、列表与详情联动、素材预览与引用确认。" aria-current="page"><span class="linkLabel">首页、项目与素材管理</span></a>
+          <a class="designLink" id="workspaceUx" data-empty-supported="true" href="uxRevision/workspaceUxDesign.html" target="designPreview" data-group="主要页面" data-title="项目工作区 · 悬浮画布与主题联动" data-summary="透明悬浮导航、完整画布工具组、节点下方生成编辑、Agent 全功能输入区和应用主题色联动。"><span class="linkLabel">项目工作区</span></a>
+          <a class="designLink" id="trumanHome" data-empty-supported="true" href="trumanHomeDesign.html" target="designPreview" data-group="主要页面" data-title="白模预演首页" data-summary="白模机位展示、创作描述与场景管理。"><span class="linkLabel">白模预演首页</span></a>
+          <a class="designLink" id="trumanUx" data-empty-supported="true" href="uxRevision/trumanUxDesign.html" target="designPreview" data-group="主要页面" data-title="白模预演 · 镜头与演绎" data-summary="主工作区按需切换场景、机位及成片，时间线选中项联动右侧编辑属性。"><span class="linkLabel">白模预演工作台</span></a>
+          <a class="designLink" id="settingsUx" data-empty-supported="true" href="uxRevision/settingsUxDesign.html" target="designPreview" data-group="主要页面" data-title="设置与模型管理" data-summary="供应商及模型树与长期编辑区联动，集中保存、放弃、测试及确认流程。"><span class="linkLabel">设置与模型管理</span></a>
+        </section>
+        <section class="navGroup" aria-labelledby="creationPages">
+          <h2 id="creationPages" class="groupTitle">专业创作 <span>4</span></h2>
+          <a class="designLink" id="directorStudio" href="drafts/directorStudioDesign.html" target="designPreview" data-group="专业创作" data-title="3D 导演台" data-summary="镜头取景、光照、关键帧与动画方案。"><span class="linkLabel">3D 导演台</span></a>
+          <a class="designLink" id="generationControls" href="drafts/generationControlsDesign.html" target="designPreview" data-group="专业创作" data-title="生成节点与参数设置" data-summary="图片、视频、音频生成与提示词、引用和参数控制。"><span class="linkLabel">生成节点与参数设置</span></a>
+          <a class="designLink" id="imageTools" href="drafts/imageToolsDesign.html" target="designPreview" data-group="专业创作" data-title="图片编辑工具" data-summary="局部重绘、打光、多角度、全景、宫格切分、标记与历史。"><span class="linkLabel">图片编辑工具</span></a>
+          <a class="designLink" id="mediaWorkflows" href="drafts/mediaWorkflowsDesign.html" target="designPreview" data-group="专业创作" data-title="视频与音频处理" data-summary="拉片报告、截取、重拍、音频编辑与分离音视频。"><span class="linkLabel">视频与音频处理</span></a>
+        </section>
+        <section class="navGroup" aria-labelledby="interactionPages">
+          <h2 id="interactionPages" class="groupTitle">工作区与 Agent <span>4</span></h2>
+          <a class="designLink" id="workspaceDialogs" href="drafts/workspaceDialogsDesign.html" target="designPreview" data-group="工作区与 Agent" data-title="画布与文档操作" data-summary="节点菜单、搜索、分组、画布管理、保存素材及文档操作。"><span class="linkLabel">画布与文档操作</span></a>
+          <a class="designLink" id="editorDialogs" href="drafts/editorDialogsDesign.html" target="designPreview" data-group="工作区与 Agent" data-title="文本编辑与开发文档" data-summary="文本节点、Markdown、TXT 编辑与开发者文档。"><span class="linkLabel">文本编辑与开发文档</span></a>
+          <a class="designLink" id="agentInteractions" href="drafts/agentInteractionsDesign.html" target="designPreview" data-group="工作区与 Agent" data-title="Agent 交互" data-summary="模型与思考、引用、技能、附件、权限及工具调用确认。"><span class="linkLabel">Agent 交互</span></a>
+          <a class="designLink" id="browserPanel" href="drafts/browserPanelDesign.html" target="designPreview" data-group="工作区与 Agent" data-title="Agent 浏览器工具" data-summary="缩略和放大画面、导航、地址栏及连接状态。"><span class="linkLabel">Agent 浏览器工具</span></a>
+        </section>
+        <section class="navGroup" aria-labelledby="settingsPages">
+          <h2 id="settingsPages" class="groupTitle">设置与全局交互 <span>4</span></h2>
+          <a class="designLink" id="settingsDialogs" href="drafts/settingsDialogsDesign.html" target="designPreview" data-group="设置与全局交互" data-title="模型与供应商配置" data-summary="添加和编辑供应商、动态模型表单、导入及测试。"><span class="linkLabel">模型与供应商配置</span></a>
+          <a class="designLink" id="settingsPluginDialogs" href="drafts/settingsPluginDialogsDesign.html" target="designPreview" data-group="设置与全局交互" data-title="插件与开发工具配置" data-summary="Agent、Skill、MCP、A2A、插件配置及关键确认。"><span class="linkLabel">插件与开发工具配置</span></a>
+          <a class="designLink" id="systemDialogs" href="drafts/systemDialogsDesign.html" target="designPreview" data-group="设置与全局交互" data-title="系统级交互与提示弹窗" data-summary="工作目录、退出、保存失败、服务异常、版本更新与加载。"><span class="linkLabel">系统级交互与提示弹窗</span></a>
+          <a class="designLink" id="assetPicker" data-empty-supported="true" href="drafts/assetPickerDesign.html" target="designPreview" data-group="设置与全局交互" data-title="全局素材库弹窗" data-summary="全局素材筛选、上传、引用及无素材的首次使用状态。"><span class="linkLabel">全局素材库弹窗</span></a>
+        </section>
+      </nav>
+      <div class="sidebarFooter"><span>18 组设计 · 待整体确认</span><a href="designRecord.md" target="_blank" rel="noopener">设计记录 ↗</a></div>
+    </aside>
+    <main class="reviewMain">
+      <header class="reviewHeader">
+        <div class="headingBlock"><div class="reviewGroup" id="reviewGroup">主要页面</div><h1 class="reviewTitle" id="reviewTitle">首页、项目与素材管理</h1><p class="reviewSummary" id="reviewSummary">创作与继续项目双入口、目录确认接续创作、列表与详情联动、素材预览与引用确认。</p></div>
+        <div class="headerActions">
+          <label class="reviewData" title="切换有数据与首次使用的空数据状态">数据状态 <select id="reviewDataMode" aria-label="审阅数据状态"><option value="sample">示例数据</option><option value="empty">空数据 · 首次使用</option></select></label>
+          <label class="reviewTheme" title="统一审阅主题色">主题色<input type="color" id="reviewTheme" value="#d9ed9a" aria-label="审阅主题颜色"></label>
+          <button type="button" class="iconButton" id="previousDesign" aria-label="上一个设计" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+          <span class="pageCount" id="reviewCount" aria-live="polite">2 / 18</span>
+          <button type="button" class="iconButton" id="nextDesign" aria-label="下一个设计"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          <a class="openLink" id="openDesign" href="uxRevision/homeLibraryUxDesign.html" target="_blank" rel="noopener">独立打开<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9m8 0v5H5V6h5"/></svg></a>
+        </div>
+      </header>
+      <div class="previewWrap"><iframe class="previewFrame" id="designPreview" name="designPreview" src="uxRevision/homeLibraryUxDesign.html" title="首页、项目与素材管理"></iframe></div>
+    </main>
+  </div>
+  <script>
+    const designLinks = Array.from(document.querySelectorAll(".designLink"));
+    const designPreview = document.getElementById("designPreview");
+    const previousDesign = document.getElementById("previousDesign");
+    const nextDesign = document.getElementById("nextDesign");
+    const openDesign = document.getElementById("openDesign");
+    let currentIndex = 0;
+    let themeColor = /^#[0-9a-f]{6}$/i.test(new URLSearchParams(location.search).get("theme") || "") ? new URLSearchParams(location.search).get("theme") : "#d9ed9a";
+    let reviewMode = new URLSearchParams(location.search).get("data") === "empty" ? "empty" : "sample";
+    let requestedView = new URLSearchParams(location.search).get("view") || "";
+    const reviewDataMode = document.getElementById("reviewDataMode");
+    const reviewTheme = document.getElementById("reviewTheme");
+    const validTheme = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+    function themedPath(path) {
+      if (path === "dataDirectoryDesign.html") return path;
+      const query = new URLSearchParams({theme:themeColor,data:reviewMode});
+      if(path==="uxRevision/homeLibraryUxDesign.html" && ["home","projects","assets","picker"].includes(requestedView)) query.set("view",requestedView);
+      return path + "?" + query.toString();
+    }
+    function applyReviewTheme(color, forward = true) {
+      if (!validTheme(color)) return;
+      themeColor = color.toLowerCase();
+      const style = document.documentElement.style;
+      style.setProperty("--blue", themeColor);
+      const brand = themeColor === "#d9ed9a";
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      const base = dark ? "#141414" : "#fff";
+      ["Start","Middle","End"].forEach((key, i) => style.setProperty("--logo" + key, brand ? ["#FFE96B","#F7E35A","#91E66E"][i] : `color-mix(in srgb, ${themeColor} ${(dark ? [52,40,28] : [28,40,54])[i]}%, ${base})`));
+      style.setProperty("--logoInk", brand || !dark ? "#1D1D1D" : "#F7F8F5");
+      reviewTheme.value = themeColor;
+      openDesign.setAttribute("href", themedPath(designLinks[currentIndex].getAttribute("href")));
+      if (forward) designPreview.contentWindow?.postMessage({type:"vidora-review-theme",color:themeColor},"*");
+    }
+    reviewTheme.addEventListener("input", event => applyReviewTheme(event.target.value));
+    function updateSummary(){
+      const link=designLinks[currentIndex];
+      const note=reviewMode==="empty" && !link.dataset.emptySupported && link.id!=="dataDirectory" ? " 此专用操作页需要先有对应内容，保留有内容后的操作示例。" : "";
+      document.getElementById("reviewSummary").textContent=link.dataset.summary+note;
+    }
+    function applyReviewData(mode,forward=true){
+      if(mode!=="sample" && mode!=="empty") return;
+      reviewMode=mode;reviewDataMode.value=mode;updateSummary();
+      const url=new URL(location.href);url.searchParams.set("data",mode);history.replaceState(null,"",url);
+      openDesign.setAttribute("href",themedPath(designLinks[currentIndex].getAttribute("href")));
+      if(forward)designPreview.contentWindow?.postMessage({type:"vidora-review-data",mode:reviewMode},"*");
+    }
+    reviewDataMode.addEventListener("change",event=>applyReviewData(event.target.value));
+    designPreview.addEventListener("load", () => { applyReviewTheme(themeColor); applyReviewData(reviewMode); if(designLinks[currentIndex].id==="homeLibraryUx"&&["home","projects","assets","picker"].includes(requestedView)) designPreview.contentWindow?.postMessage({type:"vidora-review-view",view:requestedView},"*"); });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyReviewTheme(themeColor));
+    window.addEventListener("message", event => {
+      if(event.source!==designPreview.contentWindow)return;
+      if(event.data?.type==="vidora-review-theme-changed")applyReviewTheme(event.data.color,false);
+      if(event.data?.type==="vidora-review-data-changed")applyReviewData(event.data.mode,false);
+      if(event.data?.type==="vidora-review-navigate"){
+        const next=designLinks.findIndex(link=>link.id===event.data.target);
+        if(next<0)return;
+        if(["home","projects","assets","picker"].includes(event.data.view)){requestedView=event.data.view;const url=new URL(location.href);url.searchParams.set("view",requestedView);history.replaceState(null,"",url)}
+        if(next===currentIndex&&event.data.view)designPreview.contentWindow?.postMessage({type:"vidora-review-view",view:event.data.view},"*");
+        else selectDesign(next);
+      }
+    });
+
+    function selectDesign(index, updateHash = true) {
+      const link = designLinks[index];
+      if (!link) return;
+      const path = link.getAttribute("href");
+      if (designPreview.getAttribute("src").split("?")[0] !== path) designPreview.setAttribute("src", themedPath(path));
+      designLinks.forEach(item => item.removeAttribute("aria-current"));
+      link.setAttribute("aria-current", "page");
+      document.getElementById("reviewGroup").textContent = link.dataset.group;
+      document.getElementById("reviewTitle").textContent = link.dataset.title;
+      document.getElementById("reviewSummary").textContent = link.dataset.summary;
+      document.getElementById("reviewCount").textContent = `${index + 1} / ${designLinks.length}`;
+      designPreview.title = link.dataset.title;
+      openDesign.setAttribute("href", themedPath(path));
+      previousDesign.disabled = index === 0;
+      nextDesign.disabled = index === designLinks.length - 1;
+      currentIndex = index;
+      updateSummary();
+      if (updateHash && location.hash !== `#${link.id}`) location.hash = link.id;
+      link.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    function selectFromHash() {
+      const id = location.hash.slice(1);
+      const currentEntry = {home:"homeLibraryUx",projects:"homeLibraryUx",assets:"homeLibraryUx",workspace:"workspaceUx",settings:"settingsUx",trumanStudio:"trumanUx"}[id] || id || "homeLibraryUx";
+      const index = designLinks.findIndex(link => link.id === currentEntry);
+      selectDesign(index >= 0 ? index : designLinks.findIndex(link => link.id === "homeLibraryUx"), Boolean(id && id !== currentEntry));
+    }
+
+    designLinks.forEach((link, index) => link.addEventListener("click", event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selectDesign(index);
+    }));
+    previousDesign.addEventListener("click", () => selectDesign(currentIndex - 1));
+    nextDesign.addEventListener("click", () => selectDesign(currentIndex + 1));
+    window.addEventListener("hashchange", selectFromHash);
+    selectFromHash();
+    applyReviewTheme(themeColor);
+    applyReviewData(reviewMode);
+  </script>
+</body>
+</html>

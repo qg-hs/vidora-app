@@ -3,8 +3,8 @@
     <div v-if="!collapsed" class="resizeGrip" role="separator" aria-orientation="horizontal" aria-label="拖动调整时间轴高度" title="拖动调整高度" @pointerdown.stop="beginResize" @pointermove.stop="moveResize" @pointerup.stop="endResize" @pointercancel.stop="endResize" @lostpointercapture.stop="endResize" @dblclick="emit('update:height', defaultHeight)" />
     <header class="timelineHeader">
       <div class="transportGroup">
-        <button type="button" :disabled="disabled || interacting" aria-label="回到开头" title="回到开头（Home）" @click="seekTo(playbackRange.start)"><icon-player-skip-back :size="16" /></button>
-        <button type="button" class="playButton" :disabled="disabled || interacting" :aria-label="playLabel" :title="playLabel" @click="emit('togglePlayback')"><component :is="completed ? IconRotate : running ? IconPlayerPause : IconPlayerPlay" :size="17" /></button>
+        <button type="button" :disabled="disabled || interacting || (!cameraCount && !tracks.length)" aria-label="回到开头" title="回到开头（Home）" @click="seekTo(playbackRange.start)"><icon-player-skip-back :size="16" /></button>
+        <button type="button" class="playButton" :disabled="disabled || interacting || (!cameraCount && !tracks.length)" :aria-label="playLabel" :title="playLabel" @click="emit('togglePlayback')"><component :is="completed ? IconRotate : running ? IconPlayerPause : IconPlayerPlay" :size="17" /></button>
       </div>
       <output class="timeReadout" aria-label="当前位置及总时长"><b><span ref="elapsedWhole" /><span ref="elapsedFraction" class="fraction" /></b><span class="total">/ {{ totalLabel }}</span></output>
       <template v-if="!collapsed">
@@ -48,7 +48,8 @@
           <i v-if="minorStep" class="rulerMinor" aria-hidden="true" :style="{ left: `${150 + filmX(0)}px`, width: `${Math.max(0, width - filmX(0))}px`, '--minor': `${minorStep}px` }" />
           <time v-for="tick in ticks" :key="tick" :style="{ left: `${150 + filmX(tick)}px` }">{{ tickLabel(tick) }}</time>
         </div>
-        <div class="timelineRows" :style="{ height: `${rows.length * 34}px` }">
+        <div class="timelineRows" :class="{ emptyRows: !rows.length }" :style="{ height: `${rows.length * 34}px` }">
+          <div v-if="!rows.length" class="emptyTimeline"><strong>暂无轨道</strong><span>添加机位，或在场景中安排人物动线。</span></div>
           <div v-for="(row, index) in visibleRows" :key="row.key" class="timelineRow" :class="{ selected: selectedRowKey === row.key, stopped: row.kind !== 'folder' && row.kind !== 'program' && row.enabled === false, cameraRow: row.kind === 'camera', folderRow: row.kind === 'folder', programRow: row.kind === 'program', inFolder: folderOf.has(row.key), dropTarget: dropKey === row.key, lastCamera: row.kind === 'camera' && rows[firstRow + index + 1]?.kind === 'track' }" :style="{ top: `${(firstRow + index) * 34}px`, '--trackColor': row.color }" @keydown="removeRow($event, row)">
             <div class="rowHeader" @dragover="dragOverRow($event, row)" @dragleave="dropKey === row.key && (dropKey = '')" @drop="dropOnRow($event, row)">
               <template v-if="row.kind === 'folder'">
@@ -1172,8 +1173,8 @@ function removeRow(event: KeyboardEvent, row: Row) {
 .scriptSpeakers { display: block; margin: 2px 0 4px; color: var(--el-text-color-secondary); font-size: 11px; }
 .lineFix { color: #b7791f !important; font-weight: 600; white-space: nowrap; }
 .exportHint { animation: exportHint 1.6s ease-in-out infinite; }
-@keyframes exportHint { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-color-primary) 0%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 30%, transparent); color: var(--el-color-primary); } }
-@media (prefers-reduced-motion: reduce) { .exportHint { animation: none; color: var(--el-color-primary); } }
+@keyframes exportHint { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-color-primary) 0%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 30%, transparent); color: var(--vidora-accent-text, var(--el-color-primary)); } }
+@media (prefers-reduced-motion: reduce) { .exportHint { animation: none; color: var(--vidora-accent-text, var(--el-color-primary)); } }
 .coverageMore { min-width: 0 !important; width: 16px !important; padding: 0 !important; margin-left: -6px; }
 .performanceTimeline {
   container: performanceTimeline / inline-size;
@@ -1198,7 +1199,7 @@ function removeRow(event: KeyboardEvent, row: Row) {
     display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px; white-space: nowrap;
     button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; min-width: 30px; height: 30px; padding: 0 7px; &:active:not(:disabled) { background: var(--studioPressedBackground); transform: scale(0.94); } }
     .transportGroup { display: flex; align-items: center; gap: 2px; flex-shrink: 0; padding: 2px; border-radius: 8px; background: var(--studioControlBackground); }
-    .playButton { width: 38px; color: var(--el-color-white, #fff); background: var(--el-color-primary); box-shadow: 0 1px 3px color-mix(in srgb, var(--el-color-primary) 40%, transparent); &:hover:not(:disabled) { background: color-mix(in srgb, var(--el-color-primary) 84%, #fff); } &:active:not(:disabled) { background: color-mix(in srgb, var(--el-color-primary) 86%, #000); } }
+    .playButton { width: 38px; color: var(--vidora-primary-ink, var(--el-color-white, #fff)); background: var(--el-color-primary); box-shadow: none; &:hover:not(:disabled) { background: var(--el-color-primary-light-3); } &:active:not(:disabled) { background: var(--el-color-primary-dark-2); } }
     .timeReadout { flex-shrink: 0; font-variant-numeric: tabular-nums; b { font-weight: 600; } .total { margin-inline-start: 4px; color: var(--el-text-color-secondary); } }
     .headerDivider { flex-shrink: 0; width: 1px; height: 18px; background: var(--el-border-color-lighter); }
     .editTools, .zoomGroup { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
@@ -1218,7 +1219,28 @@ function removeRow(event: KeyboardEvent, row: Row) {
     .rulerMinor { position: absolute; bottom: 0; height: 5px; background-image: linear-gradient(to right, var(--el-border-color) 1px, transparent 1px); background-size: var(--minor) 100%; pointer-events: none; }
     .rulerLabel { position: sticky; left: 0; z-index: 1; display: block; width: 150px; height: 25px; background: var(--el-bg-color-overlay); }
   }
-  .timelineRows { position: relative; cursor: grab; touch-action: pan-y; }
+  .timelineRows {
+    position: relative;
+    cursor: grab;
+    touch-action: pan-y;
+    &.emptyRows { min-height: 74px; }
+
+    .emptyTimeline {
+      position: sticky;
+      left: 150px;
+      display: grid;
+      gap: 4px;
+      width: max-content;
+      max-width: calc(100% - 150px);
+      min-height: 74px;
+      padding: 14px 12px;
+      color: var(--el-text-color-secondary);
+      font-size: 11px;
+      cursor: default;
+      pointer-events: none;
+      strong { color: var(--el-text-color-regular); font-size: 12px; font-weight: 550; }
+    }
+  }
   .timelineRow {
     position: absolute; width: 100%; height: 34px; border-bottom: 1px solid var(--el-border-color-lighter); transition: background-color 140ms ease;
     &.selected { background: var(--studioActiveBackground); .rowHeader { background: linear-gradient(var(--studioActiveBackground) 0 0), var(--el-bg-color-overlay); box-shadow: inset 3px 0 0 var(--trackColor); } .rowName { font-weight: 600; } }
@@ -1304,21 +1326,21 @@ function removeRow(event: KeyboardEvent, row: Row) {
 
 <style lang="scss">
 .dialogueCoveragePopover .dialogueCoverage { display: flex; flex-direction: column; gap: 8px;
-  .coveragePace { display: flex; align-items: center; gap: 4px; font-size: 12px; span { margin-right: 4px; color: var(--el-text-color-secondary); } button { padding: 2px 10px; border: 0; border-radius: 11px; cursor: pointer; background: var(--el-fill-color-light); color: var(--el-text-color-regular); &.active { background: var(--el-color-primary); color: #fff; } } }
-  .paceApply { align-self: flex-end; padding: 2px 4px; border: 0; cursor: pointer; background: none; color: var(--el-color-primary); font-size: 12px; }
+  .coveragePace { display: flex; align-items: center; gap: 4px; font-size: 12px; span { margin-right: 4px; color: var(--el-text-color-secondary); } button { padding: 2px 10px; border: 0; border-radius: 11px; cursor: pointer; background: var(--el-fill-color-light); color: var(--el-text-color-regular); &.active { background: var(--el-color-primary); color: var(--vidora-primary-ink, #fff); } } }
+  .paceApply { align-self: flex-end; padding: 2px 4px; border: 0; cursor: pointer; background: none; color: var(--vidora-accent-text, var(--el-color-primary)); font-size: 12px; }
   textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--el-border-color); border-radius: 6px; background: var(--el-fill-color-blank); color: var(--el-text-color-primary); font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; outline: none; &:focus { border-color: var(--el-color-primary); } }
-  .dialogueApply { align-self: flex-end; padding: 4px 12px; border: 0; cursor: pointer; border-radius: 6px; background: var(--el-color-primary); color: #fff; font-size: 12px; &:disabled { opacity: 0.5; } }
+  .dialogueApply { align-self: flex-end; padding: 4px 12px; border: 0; cursor: pointer; border-radius: 6px; background: var(--el-color-primary); color: var(--vidora-primary-ink, #fff); font-size: 12px; &:disabled { opacity: 0.5; } }
 }
 </style>
 
 <style lang="scss">
-.exportMenuPopover .videoQuality { flex-shrink: 0; height: 22px; padding: 0 8px; margin-right: auto; border: 1px solid var(--el-border-color); border-radius: 11px; background: transparent; color: var(--el-text-color-regular); font-size: 11px; font-weight: 600; cursor: pointer; &:hover { color: var(--el-color-primary); border-color: var(--el-color-primary); } }
+.exportMenuPopover .videoQuality { flex-shrink: 0; height: 22px; padding: 0 8px; margin-right: auto; border: 1px solid var(--el-border-color); border-radius: 11px; background: transparent; color: var(--el-text-color-regular); font-size: 11px; font-weight: 600; cursor: pointer; &:hover { color: var(--vidora-accent-text, var(--el-color-primary)); border-color: var(--el-color-primary); } }
 // 勾选式导出面板：每镜、整场两组，两列勾选；底部清晰度和导出按钮。
 .exportMenuPopover .exportPanel { display: flex; flex-direction: column; gap: 10px;
   section > header { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; color: var(--el-text-color-secondary); font-size: 11px; font-weight: 600; small { font-weight: 400; } }
   .exportChoices { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px;
     .el-checkbox { height: 28px; margin-right: 0; }
-    .el-checkbox__label { display: inline-flex; align-items: center; gap: 5px; padding-left: 6px; font-size: 12px; svg { flex-shrink: 0; color: var(--el-color-primary); } }
+    .el-checkbox__label { display: inline-flex; align-items: center; gap: 5px; padding-left: 6px; font-size: 12px; svg { flex-shrink: 0; color: var(--vidora-accent-text, var(--el-color-primary)); } }
   }
   footer { display: flex; align-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid var(--el-border-color-lighter); .el-button + .el-button { margin-left: 0; } }
 }

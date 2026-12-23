@@ -168,7 +168,7 @@ async function renameHistory(item: { id: string; name: string }) {
     color: var(--el-text-color-regular);
 
     &:hover, &.selected {
-      color: var(--el-color-primary);
+      color: var(--vidora-accent-text, var(--el-color-primary));
       background: var(--el-fill-color-light);
     }
 

@@ -98,10 +98,10 @@ watch([pcmData, sampleRate, channels, format], ([data, rate, count, sampleFormat
 .mediaDocument {
   display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0;
   .pcmToolbar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--el-border-color-lighter);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--el-border-color-lighter);
     label {
-      display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--el-text-color-primary);
-      .el-select { width: 170px; }
+      display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--el-text-color-primary);
+      .el-select { width: 145px; }
     }
     p { flex-basis: 100%; margin: 0; color: var(--el-text-color-secondary); font-size: 12px; }
   }

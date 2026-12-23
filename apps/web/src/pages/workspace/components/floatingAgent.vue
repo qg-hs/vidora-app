@@ -57,9 +57,9 @@ const docked = ref(false);
 const viewport = reactive({ width: window.innerWidth, height: window.innerHeight });
 const topInset = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--desktop-titlebar-height")) || 0;
 const contentHeight = computed(() => Math.max(0, viewport.height - topInset));
-const gap = computed(() => Math.min(15, viewport.width / 2, contentHeight.value / 2));
+const gap = computed(() => Math.min(12, viewport.width / 2, contentHeight.value / 2));
 const maxWidth = computed(() => Math.max(0, docked.value ? viewport.width * 0.45 : viewport.width - gap.value * 2));
-const preferredWidth = ref(420);
+const preferredWidth = ref(380);
 const width = computed(() => Math.min(preferredWidth.value, maxWidth.value));
 const preferredHeight = ref<number>();
 const height = computed(() =>
@@ -77,8 +77,8 @@ const resizeHandles = computed(
           ]),
     ] as { edge: ResizeEdge; label: string }[]
 );
-const right = ref(15);
-const bottom = ref(15);
+const right = ref(12);
+const bottom = ref(12);
 const left = computed(() => Math.max(gap.value, Math.min(viewport.width - width.value - right.value, viewport.width - gap.value - width.value)));
 const top = computed(() => Math.max(topInset + gap.value, Math.min(viewport.height - height.value - bottom.value, viewport.height - gap.value - height.value)));
 const panelStyle = computed(() => ({
@@ -205,8 +205,8 @@ onBeforeUnmount(() => {
   max-height: calc(100dvh - var(--desktop-titlebar-height));
   border: 1px solid var(--el-border-color-light);
   border-radius: var(--ui-radius-large, 12px);
-  background: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
-  backdrop-filter: blur(6px);
+  background: color-mix(in srgb, var(--el-bg-color-overlay) 90%, transparent);
+  backdrop-filter: blur(12px);
   box-shadow: var(--el-box-shadow-light);
 
   &.docked {

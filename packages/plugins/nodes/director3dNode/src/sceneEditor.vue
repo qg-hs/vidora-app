@@ -114,7 +114,7 @@
             </div>
           </el-popover>
           <el-button :icon="IconPlus" :disabled="!ready" aria-label="添加关键帧" @click="addAnchor">添加关键帧</el-button>
-          <el-button :icon="IconMovie" :disabled="!ready || !result || exportingVideo" :loading="exportingVideo" aria-label="导出视频节点" @click="emit('exportVideo', sceneAspect)">
+          <el-button type="primary" :icon="IconMovie" :disabled="!ready || !result || exportingVideo" :loading="exportingVideo" aria-label="导出视频节点" @click="emit('exportVideo', sceneAspect)">
             {{ exportingVideo ? `导出视频 ${exportProgress ?? 0}%` : '导出视频节点' }}
           </el-button>
         </div>
@@ -133,8 +133,10 @@
               <icon-camera v-else :size="22" />
               <span>{{ String(index + 1).padStart(2, "0") }}</span>
             </button>
-            <el-button class="removeReference" :icon="IconTrash" text circle :aria-label="'删除关键帧 ' + (index + 1)" @click="removeAnchor(anchor.id)" />
-            <el-button class="exportReference" :icon="IconPhotoPlus" text circle size="small" title="导出画布" :disabled="!ready || !!exportingImage" :loading="exportingImage === anchor.id" :aria-label="'导出关键帧 ' + (index + 1) + ' 到画布'" @click="emit('exportImage', anchor, sceneAspect, anchor.time ?? currentTime)" />
+            <div class="referenceActions">
+              <el-button class="exportReference" :icon="IconPhotoPlus" text circle size="small" title="导出画布" :disabled="!ready || !!exportingImage" :loading="exportingImage === anchor.id" :aria-label="'导出关键帧 ' + (index + 1) + ' 到画布'" @click="emit('exportImage', anchor, sceneAspect, anchor.time ?? currentTime)" />
+              <el-button class="removeReference" :icon="IconTrash" text circle :aria-label="'删除关键帧 ' + (index + 1)" @click="removeAnchor(anchor.id)" />
+            </div>
           </div>
         </vue-draggable>
       </section>
@@ -594,6 +596,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   color: var(--el-text-color-primary);
+  font-weight: 600;
+  > svg { color: var(--vidora-accent-text, var(--el-color-primary)); }
   small {
     font-size: 12px;
     font-weight: 400;
@@ -605,8 +609,8 @@ onBeforeUnmount(() => {
 }
 .directorWorkspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 12px;
   height: min(760px, calc(100dvh - 148px));
   min-height: 0;
   .stagePanel {
@@ -622,6 +626,8 @@ onBeforeUnmount(() => {
       flex: 1;
       min-height: 180px;
       overflow: hidden;
+      border: 1px solid var(--el-border-color);
+      border-radius: var(--ui-radius-large, 9px);
       background: var(--el-fill-color-light);
       .sceneCanvas,
       .captureFlash {
@@ -636,7 +642,7 @@ onBeforeUnmount(() => {
         outline-offset: -3px;
         transition: outline-color 0.2s, box-shadow 0.2s;
         &.playing {
-          outline-color: var(--el-color-primary);
+          outline-color: var(--vidora-accent-text, var(--el-color-primary));
           box-shadow: 0 0 18px color-mix(in srgb, var(--el-color-primary) 35%, transparent);
         }
       }
@@ -656,16 +662,16 @@ onBeforeUnmount(() => {
       }
       .viewportInfo {
         position: absolute;
-        top: 14px;
-        left: 16px;
-        right: 16px;
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
         display: flex;
         justify-content: space-between;
         color: #fff;
         font-size: 11px;
-        text-shadow: 0 1px 4px #000;
         pointer-events: none;
         font-variant-numeric: tabular-nums;
+        > span { padding: 3px 6px; border-radius: 4px; background: rgb(17 24 33 / 72%); &:empty { visibility: hidden; } }
       }
       .stageLoading {
         position: absolute;
@@ -687,8 +693,8 @@ onBeforeUnmount(() => {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      padding: 10px 0;
+      gap: 6px;
+      padding: 9px 0 6px;
       flex-shrink: 0;
       .iconButton {
         width: 30px;
@@ -712,9 +718,7 @@ onBeforeUnmount(() => {
         width: 86px;
         flex-shrink: 0;
       }
-      > .el-button {
-        margin: 0;
-      }
+      > .el-button { height: 30px; margin: 0; padding-inline: 8px; font-size: 12px; }
     }
     .controlHint {
       color: var(--el-text-color-placeholder);
@@ -725,8 +729,11 @@ onBeforeUnmount(() => {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 18px 0 10px;
-      font-size: 12px;
+      margin-top: 12px;
+      padding: 10px 0 8px;
+      border-top: 1px solid var(--el-border-color-lighter);
+      font-size: 13px;
+      font-weight: 550;
       color: var(--el-text-color-regular);
       small {
         color: var(--el-text-color-secondary);
@@ -744,21 +751,19 @@ onBeforeUnmount(() => {
       scrollbar-width: thin;
       .referenceItem {
         position: relative;
-        flex: 0 0 108px;
-        height: 64px;
-        border: 1px solid transparent;
-        border-radius: var(--el-border-radius-base);
-        overflow: hidden;
-        &.selected {
-          border-color: var(--el-color-primary);
-        }
+        flex: 0 0 clamp(98px, 16vw, 150px);
+        min-width: 0;
+        &.selected .referenceImage { border-color: var(--vidora-accent-text, var(--el-color-primary)); }
         .referenceImage {
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 108px;
-          height: 64px;
-          border: 0;
+          position: relative;
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          overflow: hidden;
+          border: 1px solid var(--el-border-color);
+          border-radius: var(--el-border-radius-base);
           padding: 0;
           background: var(--el-fill-color);
           color: var(--el-text-color-placeholder);
@@ -770,7 +775,7 @@ onBeforeUnmount(() => {
           }
           span {
             position: absolute;
-            bottom: 5px;
+            top: 5px;
             left: 7px;
             color: #fff;
             background: #0006;
@@ -779,25 +784,12 @@ onBeforeUnmount(() => {
             font-size: 10px;
           }
         }
-        .removeReference {
-          position: absolute;
-          top: 3px;
-          right: 3px;
-          width: 22px;
-          height: 22px;
-          padding: 0;
-          background: var(--el-bg-color-overlay);
-          color: var(--el-text-color-regular);
-          opacity: 0;
-        }
-        .exportReference {
-          position: absolute; right: 3px; bottom: 3px; width: 22px; height: 22px; padding: 0; margin: 0; opacity: 0;
-          background: var(--el-bg-color-overlay); color: var(--el-text-color-regular);
-        }
-        &:hover .exportReference, &:focus-within .exportReference { opacity: 1; }
-        &:hover .removeReference,
-        &:focus-within .removeReference {
-          opacity: 1;
+        .referenceActions {
+          display: flex;
+          justify-content: flex-end;
+          gap: 2px;
+          padding-top: 4px;
+          .el-button { width: 25px; height: 25px; padding: 0; margin: 0; color: var(--el-text-color-secondary); }
         }
       }
     }
@@ -814,8 +806,8 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 1000px) {
   .directorWorkspace {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 10px;
   }
 }
 @media (max-width: 760px) {

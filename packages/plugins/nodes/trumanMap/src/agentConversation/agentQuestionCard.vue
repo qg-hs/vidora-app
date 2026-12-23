@@ -134,7 +134,7 @@ async function submit(skip: boolean) {
   background: var(--el-bg-color);
 
   .questionHeader { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--el-text-color-primary); font-size: 13px; font-weight: 500;
-    > svg { flex-shrink: 0; color: var(--el-color-primary); }
+    > svg { flex-shrink: 0; color: var(--vidora-accent-text, var(--el-color-primary)); }
     .questionTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   .questionText, .answerText { margin: 0; color: var(--el-text-color-regular); font-size: 12px; line-height: 1.7; white-space: pre-wrap; }

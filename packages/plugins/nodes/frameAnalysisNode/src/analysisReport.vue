@@ -59,6 +59,10 @@
                   <div class="movementDetail"><span class="detailLabel">镜头运动</span><p>{{ selectedScene.annotation.movement }}</p></div>
                 </div>
               </div>
+              <div v-else class="emptyScene">
+                <icon-movie :size="32" />
+                <span>暂无镜头明细</span>
+              </div>
             </el-scrollbar>
           </div>
         </el-tab-pane>
@@ -175,8 +179,8 @@ watch(() => props.result.overview, overview => {
 
   .sceneLayout {
     display: grid;
-    grid-template-columns: 214px minmax(0, 1fr);
-    gap: 20px;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 14px;
 
     .sceneNavigation {
       border-right: 1px solid var(--el-border-color-lighter);
@@ -189,7 +193,7 @@ watch(() => props.result.overview, overview => {
 
         .sceneItem {
           min-width: 0;
-          padding: 12px 10px;
+          padding: 9px 10px;
           border: 1px solid transparent;
           border-radius: var(--el-border-radius-base);
           background: transparent;
@@ -199,7 +203,11 @@ watch(() => props.result.overview, overview => {
           cursor: pointer;
 
           &:hover { background: var(--el-fill-color-light); }
-          &.selected { border-color: var(--el-color-primary-light-5); background: var(--el-color-primary-light-9); }
+          &.selected {
+            border-color: var(--el-color-primary-light-5);
+            background: var(--el-color-primary-light-9);
+            .sceneNumber { color: var(--vidora-accent-text, var(--el-color-primary)); }
+          }
           &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
 
           .sceneItemHeading {
@@ -214,12 +222,13 @@ watch(() => props.result.overview, overview => {
     }
 
     .sceneDetailScroll { min-width: 0; }
+    .emptyScene { display: grid; place-content: center; justify-items: center; gap: 10px; min-height: 180px; color: var(--el-text-color-secondary); font-size: 13px; }
 
     .sceneDetail {
       padding: 0 12px 4px 0;
 
       .sceneHeading {
-        display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 2px 0 16px;
+        display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 2px 0 12px;
         .sceneTitle {
           h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--el-text-color-primary); }
           > span { color: var(--el-text-color-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }

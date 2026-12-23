@@ -1,70 +1,150 @@
 <template>
-  <div class="providerList">
-    <div class="itemList">
-      <el-card v-for="item in visibleProviders" :key="item.id" class="providerItem" shadow="never">
-        <div class="providerHeader">
-          <div v-if="item.icon" class="providerMark" aria-hidden="true">
-            <img class="providerLogo" :src="item.icon" alt="" />
-          </div>
-          <div class="providerInfo">
-            <div class="providerHeading">
-              <el-text class="providerName" tag="strong">{{ item.label }}</el-text>
-            </div>
-            <el-text class="providerId" size="small" type="info" :title="item.id">{{ item.id }}</el-text>
-          </div>
-          <el-button
-            class="providerDownload" text :icon="IconDownload"
-            title="下载供应商配置（不含密钥）" aria-label="下载供应商配置"
-            :loading="downloadingId === item.id" :disabled="busy" @click="downloadProvider(item)" />
+  <div class="providerWorkspace">
+    <aside class="providerBrowser" aria-label="文本供应商">
+      <header class="browserHeader">
+        <h2>文本模型</h2>
+        <div class="browserActions">
+          <span>{{ visibleProviders.length }} 个供应商 · {{ modelCount }} 个模型</span>
+          <el-button type="primary" size="small" :icon="IconPlus" :disabled="busy" @click="openProvider()">添加供应商</el-button>
         </div>
-        <div class="providerFooter">
-          <div class="providerMeta">
-            <el-tag v-if="getProviderVersion(item)" size="small" type="info" effect="plain">v{{ getProviderVersion(item) }}</el-tag>
-            <el-text size="small" type="info">{{ item.models.length }} 个模型</el-text>
+      </header>
+      <div class="browserScroll">
+        <div v-for="provider in visibleProviders" :key="provider.id" class="providerGroup">
+          <button type="button" class="providerTreeRow" :class="{ active: editingProvider?.id === provider.id && !editorRef?.selectedModelKey }"
+            :aria-expanded="editingProvider?.id === provider.id" :disabled="busy" @click="openProvider(provider)">
+            <span class="providerMark">
+              <img v-if="provider.icon" :src="provider.icon" alt="" />
+              <icon-database v-else :size="16" aria-hidden="true" />
+            </span>
+            <span class="treeLabel">
+              <strong>{{ provider.label }}</strong>
+              <small>{{ provider.id }}</small>
+            </span>
+            <span class="treeCount">{{ providerModels(provider).length }}</span>
+            <component :is="editingProvider?.id === provider.id ? IconChevronDown : IconChevronRight" :size="14" aria-hidden="true" />
+          </button>
+          <div v-if="editingProvider?.id === provider.id" class="modelTree">
+            <span v-if="!providerModels(provider).length" class="treeEmpty">暂无模型</span>
+            <button v-for="(model, index) in providerModels(provider)" :key="model.key" type="button" class="modelTreeRow"
+              :aria-pressed="editorRef?.selectedModelKey === model.key" :disabled="busy" @click="openProvider(provider, index)">
+              <icon-message-circle :size="14" aria-hidden="true" />
+              <span class="treeLabel"><strong>{{ model.label || '新模型' }}</strong><small>{{ model.id }}</small></span>
+            </button>
+            <el-button text type="primary" size="small" :icon="IconPlus" :disabled="busy" @click="editorRef?.addManualModel()">手动添加模型</el-button>
           </div>
-          <el-space class="itemActions" wrap>
-            <el-button text :icon="IconEdit" :disabled="busy" @click="openProvider(item)">编辑</el-button>
-            <el-popconfirm title="确定删除此供应商及其模型？" confirmButtonText="删除" cancelButtonText="取消" @confirm="deleteProvider(item.id)">
-              <template #reference><el-button text type="danger" :icon="IconTrash" :loading="deletingId === item.id" :disabled="busy">删除</el-button></template>
-            </el-popconfirm>
-          </el-space>
         </div>
-      </el-card>
-    </div>
-    <div class="providerActions">
-      <el-button class="addButton" :icon="IconPlus" @click="openProvider()">添加供应商</el-button>
-    </div>
-    <component :is="addCustomProviderDialog" v-model="providerDialogVisible" :provider="editingProvider" />
+        <div v-if="creating" class="providerGroup">
+          <button type="button" class="providerTreeRow active" :disabled="busy" @click="editorRef?.selectModel()">
+            <span class="providerMark"><icon-plus :size="16" aria-hidden="true" /></span>
+            <span class="treeLabel"><strong>新建供应商</strong></span>
+          </button>
+          <div class="modelTree">
+            <span v-if="!editorRef?.models.length" class="treeEmpty">暂无模型</span>
+            <button v-for="model in editorRef?.models" :key="model.key" type="button" class="modelTreeRow"
+              :aria-pressed="editorRef?.selectedModelKey === model.key" :disabled="busy" @click="editorRef?.selectModel(model.key)">
+              <icon-message-circle :size="14" aria-hidden="true" />
+              <span class="treeLabel"><strong>{{ model.label || '新模型' }}</strong><small>{{ model.id }}</small></span>
+            </button>
+            <el-button text type="primary" size="small" :icon="IconPlus" :disabled="busy" @click="editorRef?.addManualModel()">手动添加模型</el-button>
+          </div>
+        </div>
+        <div v-if="!visibleProviders.length && !creating" class="browserEmpty"><icon-database :size="22" aria-hidden="true" /><span>暂无供应商</span></div>
+      </div>
+    </aside>
+    <section class="providerDetail" aria-label="供应商配置">
+      <addCustomProviderDialog v-if="props.visible && (editingProvider || creating)" :key="editorKey" ref="editorRef" :provider="editingProvider" @saved="handleSaved" @cancelled="selectFirstProvider">
+        <template v-if="editingProvider" #actions>
+          <el-button text size="small" :icon="IconDownload" :loading="downloadingId === editingProvider.id" :disabled="busy" title="下载供应商配置（不含密钥）" @click="downloadProvider(editingProvider)">下载配置</el-button>
+          <el-popconfirm title="确定删除此供应商及其模型？" confirmButtonText="删除" cancelButtonText="取消" @confirm="deleteProvider(editingProvider!.id)">
+            <template #reference><el-button text type="danger" :icon="IconTrash" size="small" :loading="deletingId === editingProvider.id" :disabled="busy">删除</el-button></template>
+          </el-popconfirm>
+        </template>
+      </addCustomProviderDialog>
+      <div v-else class="detailEmpty">
+        <icon-database :size="30" aria-hidden="true" />
+        <strong>未选择供应商</strong>
+        <p>添加供应商后可在此设置连接与管理模型。</p>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { translate } from "@vidora/i18n/vue";
 import { thinkingLevels } from "@vidora/server/modelReasoning";
-import { computed, defineAsyncComponent, ref, shallowRef, type Component } from "vue";
+import { computed, ref, shallowRef, watch, nextTick } from "vue";
 import { ElMessage } from "element-plus";
 import { customProviders, saveSettings, type CustomProvider } from "@/stores/settings";
-import { IconPlus, IconEdit, IconTrash, IconDownload } from "@tabler/icons-vue";
+import { IconPlus, IconTrash, IconDownload, IconDatabase, IconChevronRight, IconChevronDown, IconMessageCircle } from "@tabler/icons-vue";
+import addCustomProviderDialog from "./addCustomProviderDialog.vue";
 import saveFile from "@/lib/saveFile";
 
-defineProps<{ visible?: boolean }>();
-const addCustomProviderDialog = shallowRef<Component>();
-const providerDialogVisible = ref(false);
-const editingProvider = ref<CustomProvider>();
+const props = defineProps<{ visible?: boolean }>();
+const editorRef = ref<InstanceType<typeof addCustomProviderDialog>>();
+const editingProvider = shallowRef<CustomProvider>();
+const editorKey = ref(0);
+const creating = ref(false);
+const changing = ref(false);
 const deletingId = ref("");
 const downloadingId = ref("");
-const busy = computed(() => !!deletingId.value || !!downloadingId.value);
+const busy = computed(() => changing.value || !!deletingId.value || !!downloadingId.value || !!editorRef.value?.saving);
 const visibleProviders = computed(() => customProviders.value);
+const modelCount = computed(() => visibleProviders.value.reduce((count, item) => count + item.models.length, 0));
+
+function selectFirstProvider() {
+  creating.value = false;
+  editingProvider.value = visibleProviders.value[0];
+  editorKey.value++;
+}
+
+watch([() => props.visible, visibleProviders], ([visible]) => {
+  if (!visible) return;
+  if (!creating.value && !editingProvider.value && visibleProviders.value.length) selectFirstProvider();
+}, { immediate: true });
+watch(() => props.visible, (visible, previous) => {
+  if (visible && !previous && creating.value) selectFirstProvider();
+});
+
+async function beforeLeave() {
+  if (deletingId.value || downloadingId.value || changing.value) return false;
+  return await editorRef.value?.requestLeave() ?? true;
+}
+
+async function openProvider(provider?: CustomProvider, modelIndex?: number) {
+  if (busy.value) return;
+  if (provider?.id === editingProvider.value?.id && !creating.value && provider) {
+    editorRef.value?.selectModel(modelIndex === undefined ? undefined : editorRef.value.models[modelIndex]?.key);
+    return;
+  }
+  changing.value = true;
+  try {
+    if (!(await editorRef.value?.requestLeave() ?? true)) return;
+    editingProvider.value = provider;
+    creating.value = !provider;
+    editorKey.value++;
+    await nextTick();
+    if (modelIndex !== undefined) editorRef.value?.selectModel(editorRef.value.models[modelIndex]?.key);
+  } finally {
+    changing.value = false;
+  }
+}
+
+function handleSaved(id: string) {
+  creating.value = false;
+  editingProvider.value = visibleProviders.value.find(item => item.id === id);
+}
+
+function providerModels(provider: CustomProvider) {
+  return editingProvider.value?.id === provider.id && editorRef.value
+    ? editorRef.value.models
+    : provider.models.map((model, index) => ({ ...model, key: String(index) }));
+}
+
+defineExpose({ beforeLeave });
 
 function getProviderVersion(provider: CustomProvider) {
   const version = provider.version;
   return typeof version === "string" ? version.trim() : "";
-}
-
-function openProvider(provider?: CustomProvider) {
-  addCustomProviderDialog.value ??= defineAsyncComponent(() => import("./addCustomProviderDialog.vue"));
-  editingProvider.value = provider;
-  providerDialogVisible.value = true;
 }
 
 async function downloadProvider(provider: CustomProvider) {
@@ -97,6 +177,7 @@ async function deleteProvider(id: string) {
       if (!Array.isArray(current)) throw new Error("配置格式错误");
       return { customProviders: current.filter(item => item?.id !== id) };
     });
+    if (editingProvider.value?.id === id) selectFirstProvider();
   } catch { ElMessage.error("删除失败，请重试"); }
   finally { deletingId.value = ""; }
 }

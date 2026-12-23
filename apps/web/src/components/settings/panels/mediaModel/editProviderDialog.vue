@@ -1,82 +1,64 @@
 <template>
-  <el-dialog
-    v-model="visible"
-    :title="`编辑媒体供应商：${provider?.label ?? ''}`"
-    width="min(800px, calc(100vw - 32px))"
-    alignCenter
-    appendToBody
-    destroyOnClose
-    :closeOnClickModal="false"
-    :closeOnPressEscape="!saving"
-    :showClose="!saving"
-    @closed="formApi = undefined">
-    <div class="providerEditor">
-      <messageMarkdown v-if="provider?.readme" class="providerReadme" :content="provider.readme" />
-      <form-create v-model="formValues" v-model:api="formApi" :rule="formRules" :option="formOptions" />
-      <div class="modelHeader">
-        <h4>模型配置 <el-text type="info">{{ models.length }}</el-text></h4>
-        <el-button :icon="IconPlus" size="small" :disabled="saving" @click="editModel()">手动添加</el-button>
+  <div class="inlineEditor">
+    <div class="editorHeading">
+      <div class="editorIdentity">
+        <div class="editorBreadcrumb">媒体模型 <span>/</span> {{ provider?.label }}<template v-if="modelEditorVisible || testVisible"><span>/</span> {{ testVisible ? '测试' : '模型配置' }}</template></div>
+        <h3>{{ testVisible ? '测试媒体模型' : modelEditorVisible ? selectedModel?.label || '添加模型' : provider?.label }}</h3>
+        <span class="editorSubtitle">{{ modelEditorVisible || testVisible ? selectedModel?.id : provider?.fileName }}</span>
       </div>
-      <div class="modelList">
-        <el-card v-for="(item, index) in models" :key="index" class="modelCard" shadow="never">
-          <div class="topInfo">
-            <div class="modelNameWrap">
-              <modelIcon :model="item.id" :size="24" />
-              <div class="modelInfo">
-                <span class="modelName">{{ item.label }}</span>
-                <el-text class="modelId" type="info" size="small">{{ item.id }}</el-text>
-              </div>
-            </div>
-            <div class="actionButtons">
-              <el-button text size="small" :icon="IconPlayerPlay" :loading="loadingTestModel === index" :disabled="saving || loadingTestModel !== undefined || item.type === 'text'" :title="item.type === 'text' ? '此处支持图片、视频和音频模型测试' : undefined" :aria-label="`测试模型 ${item.label}`" @click="testModel(index)">测试</el-button>
-              <el-button text size="small" :icon="IconEdit" :disabled="saving" :aria-label="`编辑模型 ${item.label}`" @click="editModel(index)">编辑</el-button>
-              <el-button text size="small" type="danger" :icon="IconTrash" :disabled="saving" :aria-label="`删除模型 ${item.label}`" @click="models.splice(index, 1)">删除</el-button>
-            </div>
-          </div>
-          <div class="modelTags">
-            <el-tag size="small">{{ modelTypes[item.type] }}</el-tag>
-            <el-tag v-for="(tag, tagIndex) in modelTags(item)" :key="tagIndex" size="small" type="info">{{ tag }}</el-tag>
-          </div>
-        </el-card>
-        <el-text v-if="!models.length" type="info">暂无模型</el-text>
+      <div class="editorActions">
+        <el-button v-if="testVisible" text size="small" :icon="IconArrowLeft" :disabled="testBusy || saving" @click="editModel(editingModelIndex)">返回模型配置</el-button>
+        <template v-else-if="modelEditorVisible">
+          <el-button text size="small" :icon="IconArrowLeft" :disabled="saving" @click="selectProvider">返回配置</el-button>
+          <el-button v-if="selectedModel && selectedModel.type !== 'text'" type="primary" size="small" :icon="IconPlayerPlay" :loading="loadingTestModel !== undefined" :disabled="saving" @click="testModel(editingModelIndex!)">测试</el-button>
+          <el-popconfirm v-if="selectedModel" title="确定删除此模型？" confirmButtonText="删除" cancelButtonText="取消" @confirm="removeModel(editingModelIndex!)">
+            <template #reference><el-button text size="small" type="danger" :icon="IconTrash" :disabled="saving">删除</el-button></template>
+          </el-popconfirm>
+        </template>
+        <slot v-else name="actions" />
       </div>
     </div>
-    <el-alert v-if="formError" class="formError" :title="formError" type="error" :closable="false" showIcon />
-    <template #footer>
-      <el-button :disabled="saving" @click="visible = false">取消</el-button>
-      <el-button type="primary" :icon="IconDeviceFloppy" :loading="saving" :disabled="!formApi" @click="saveModels">保存</el-button>
-    </template>
-    <component
-      :is="modelEditorDialog"
-      v-model="modelEditorVisible"
-      :model="editingModelIndex === undefined ? undefined : models[editingModelIndex]"
-      :models="models"
-      @confirmed="confirmModel" />
-  </el-dialog>
-  <el-dialog v-model="testVisible" :title="`测试媒体模型：${testProvider?.label ?? ''}`" width="min(1120px, calc(100vw - 32px))" alignCenter appendToBody destroyOnClose :closeOnClickModal="false">
-    <div class="modelTestBody">
-      <providerTestPanel v-if="testVisible && testProvider" :source="testSource" :provider="testProvider" :config="testConfig" :modelId="testModelId" :models="testProvider.models" />
+    <div class="editorScroll">
+      <section v-show="!modelEditorVisible && !testVisible" class="providerForm">
+        <messageMarkdown v-if="provider?.readme" class="providerReadme" :content="provider.readme" />
+        <h4>连接配置</h4>
+        <form-create v-model="formValues" v-model:api="formApi" :rule="formRules" :option="formOptions" />
+        <div class="modelHeader">
+          <h4>模型配置</h4>
+          <el-button :icon="IconPlus" size="small" :disabled="saving" @click="editModel()">手动添加</el-button>
+        </div>
+        <div class="modelSummary">
+          <strong>{{ models.length ? models.length + ' 个模型' : '暂无模型' }}</strong>
+          <p>{{ models.length ? '从左侧选择模型，编辑其独立配置。' : '手动添加模型或获取模型列表。' }}</p>
+        </div>
+      </section>
+      <modelEditor v-if="modelEditorVisible" :key="modelEditorKey" ref="modelEditorRef" inline :model="selectedModel" :models="models" @confirmed="confirmModel" />
+      <providerTestPanel v-if="testVisible && testProvider" :source="testSource" :provider="testProvider" :config="testConfig" :modelId="testModelId" :models="testProvider.models" compact @busyChange="testBusy = $event" />
+      <el-alert v-if="formError" class="formError" :title="formError" type="error" :closable="false" showIcon />
     </div>
-  </el-dialog>
+    <draftFooter :dirty="dirty" :saving="saving" :confirming="leavePending" :canSave="!!formApi && !testBusy && loadingTestModel === undefined" @save="saveModels" @discard="discardChanges" @continue="finishLeave(false)" />
+  </div>
 </template>
 
 <script setup lang="ts">
 import { translate } from "@vidora/i18n/vue";
 
 import axios from "axios";
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, toRaw, watch, type Component } from "vue";
-import { IconPlus, IconTrash, IconDeviceFloppy, IconEdit, IconPlayerPlay } from "@tabler/icons-vue";
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRaw, watch } from "vue";
+import { IconPlus, IconTrash, IconArrowLeft, IconPlayerPlay } from "@tabler/icons-vue";
 import formCreate, { copyProviderRules, type Api, type Options } from "@vidora/provider-web/formCreate";
-import { modelIcon } from "@vidora/model-icons";
 import messageMarkdown from "@/components/messageMarkdown.vue";
 import type { MediaProvider, MediaProviderModel } from "@vidora/provider-web/types";
 import { settings, saveSettings } from "@/stores/settings";
 import { invalidateNodeModels } from "@vidora/nodes-scaffold/nodeAi";
 import providerTestPanel from "./providerTestPanel.vue";
+import modelEditor from "@vidora/provider-web/modelEditor";
+import draftFooter from "../../draftFooter.vue";
+import useSettingsDraft from "../../useSettingsDraft";
 
 const { provider } = defineProps<{ provider?: MediaProvider }>();
-const modelEditorDialog = shallowRef<Component>();
-const visible = defineModel<boolean>({ default: false });
+const modelEditorRef = ref<InstanceType<typeof modelEditor>>();
+const modelEditorKey = ref(0);
 const emit = defineEmits<{ saved: [provider: MediaProvider] }>();
 const models = ref<MediaProviderModel[]>([]);
 const modelEditorVisible = ref(false);
@@ -89,25 +71,25 @@ const formOptions = computed<Options>(() => ({ form: { labelPosition: "top", dis
 const revision = ref("");
 const formError = ref("");
 const testVisible = ref(false);
+const testBusy = ref(false);
+const baseline = ref("");
+const snapshot = () => JSON.stringify({ models: models.value, config: formValues.value });
+const dirty = computed(() => snapshot() !== baseline.value || !!modelEditorRef.value?.dirty);
+const { leavePending, requestLeave, finishLeave } = useSettingsDraft(dirty, computed(() => saving.value || testBusy.value));
+const selectedModel = computed(() => editingModelIndex.value === undefined ? undefined : models.value[editingModelIndex.value]);
 const loadingTestModel = ref<number>();
 const testModelId = ref("");
 const testProvider = shallowRef<MediaProvider>();
 const testSource = ref("");
 const testConfig = ref<Record<string, unknown>>({});
 let testLoading: AbortController | undefined;
-const modelTypes = { get image() { return translate("图片"); }, get video() { return translate("视频"); }, get audio() { return translate("音频"); }, get text() { return translate("文本"); } };
-const modeLabels: Record<string, string> = {
-  singleImage: "单图参考", multiReference: "多图参考", startEndRequired: "首尾帧必填",
-  endFrameOptional: "尾帧可选", startFrameOptional: "首帧可选",
-  imageReference: "图片参考", videoReference: "视频参考", audioReference: "音频参考",
-};
-
-watch(visible, isVisible => {
+let baselineReady = false;
+function resetEditor() {
   testLoading?.abort();
   testLoading = undefined;
   loadingTestModel.value = undefined;
   testVisible.value = false;
-  if (!isVisible) return;
+  testBusy.value = false;
   formError.value = "";
   modelEditorVisible.value = false;
   editingModelIndex.value = undefined;
@@ -116,10 +98,20 @@ watch(visible, isVisible => {
   formValues.value = structuredClone(toRaw((provider && configs?.[provider.id]) ?? {}));
   revision.value = provider?.revision ?? "";
   models.value = JSON.parse(JSON.stringify(provider?.models ?? []));
-}, { immediate: true });
+  baseline.value = snapshot();
+}
+
+resetEditor();
+watch(formApi, async api => {
+  if (!api || baselineReady) return;
+  await nextTick();
+  baselineReady = true;
+  baseline.value = snapshot();
+});
 onBeforeUnmount(() => testLoading?.abort());
 
 async function testModel(index: number) {
+  if (!commitModel()) return;
   const model = models.value[index];
   if (saving.value || loadingTestModel.value !== undefined || !provider || !model || model.type === "text") return;
   const controller = new AbortController();
@@ -142,6 +134,8 @@ async function testModel(index: number) {
     testConfig.value = config;
     testModelId.value = modelId;
     testVisible.value = true;
+    modelEditorVisible.value = false;
+    editingModelIndex.value = index;
   } catch (error) {
     if (!controller.signal.aborted) formError.value = axios.isAxiosError(error) ? error.response?.data?.message || error.message : error instanceof Error ? error.message : "读取供应商代码失败";
   } finally {
@@ -149,36 +143,63 @@ async function testModel(index: number) {
   }
 }
 
-function modelTags(model: MediaProviderModel) {
-  const modes = Array.isArray(model.mode) ? model.mode.flat().filter((mode): mode is string => typeof mode === "string") : [];
-  return modes.map(mode => {
-    if (mode === "text") return model.type === "image" ? translate("文生图") : translate("文生视频");
-    const reference = /^(imageReference|videoReference|audioReference):(\d+)$/.exec(mode);
-    return reference ? `${modeLabels[reference[1]!]} ×${reference[2]}` : modeLabels[mode] ?? mode;
-  });
+function commitModel() {
+  return !modelEditorVisible.value || !modelEditorRef.value?.dirty || modelEditorRef.value.confirmModel();
+}
+
+function selectProvider() {
+  if (saving.value || testBusy.value || loadingTestModel.value !== undefined || !commitModel()) return;
+  testVisible.value = false;
+  modelEditorVisible.value = false;
+  editingModelIndex.value = undefined;
 }
 
 function editModel(index?: number) {
-  modelEditorDialog.value ??= defineAsyncComponent(() => import("@vidora/provider-web/modelEditor"));
+  if (saving.value || testBusy.value || loadingTestModel.value !== undefined || !commitModel()) return;
+  testVisible.value = false;
   editingModelIndex.value = index;
+  modelEditorKey.value++;
   modelEditorVisible.value = true;
 }
 
 function confirmModel(model: MediaProviderModel) {
   const index = editingModelIndex.value;
-  if (index === undefined) models.value.push(model);
-  else models.value.splice(index, 1, model);
+  if (index === undefined) {
+    models.value.push(model);
+    editingModelIndex.value = models.value.length - 1;
+  } else {
+    models.value.splice(index, 1, model);
+  }
+}
+
+function removeModel(index: number) {
+  if (saving.value) return;
+  models.value.splice(index, 1);
+  modelEditorVisible.value = false;
+  editingModelIndex.value = undefined;
+}
+
+async function discardChanges() {
+  resetEditor();
+  await nextTick();
+  baseline.value = snapshot();
+  finishLeave(true);
 }
 
 async function saveModels() {
-  if (saving.value || !provider || !formApi.value) return;
+  if (saving.value || testBusy.value || !provider || !formApi.value || !commitModel()) return;
   const { id: providerId, fileName } = provider;
   formError.value = "";
   let modelsSaved = false;
   let configSaved = false;
   saving.value = true;
   try {
-    if (!(await formApi.value.validate().then(() => true, () => false))) return;
+    if (!(await formApi.value.validate().then(() => true, () => false))) {
+      testVisible.value = false;
+      modelEditorVisible.value = false;
+      editingModelIndex.value = undefined;
+      return;
+    }
     const config = formApi.value.formData();
     if ("apiKey" in config) {
       config.apiKey = typeof config.apiKey === "string" ? config.apiKey.trim() : "";
@@ -199,6 +220,7 @@ async function saveModels() {
     if (data.code !== 200 || !data.data) throw new Error(data.message || "保存模型失败");
     revision.value = data.data.revision;
     modelsSaved = true;
+    emit("saved", data.data);
     invalidateNodeModels("media");
     await saveSettings(settings => {
       const configs = settings.mediaProviderConfigs as Record<string, Record<string, unknown>> | undefined;
@@ -214,8 +236,11 @@ async function saveModels() {
     const latest = response.data.data.find(item => item.fileName === fileName);
     if (!latest) throw new Error("供应商已不存在");
     revision.value = latest.revision;
+    models.value = JSON.parse(JSON.stringify(latest.models));
+    baseline.value = snapshot();
+    modelEditorKey.value++;
+    finishLeave(true);
     emit("saved", latest);
-    visible.value = false;
   } catch (error) {
     const message = axios.isAxiosError(error) ? error.response?.data?.message || error.message : error instanceof Error ? error.message : translate("保存失败，请重试");
     formError.value = configSaved ? `模型与连接配置已保存，读取最新模型失败：${message}。请重新打开编辑。`
@@ -224,75 +249,30 @@ async function saveModels() {
     saving.value = false;
   }
 }
+defineExpose({ models, selectedModelIndex: editingModelIndex, modelEditorVisible, testVisible, editModel, selectProvider, requestLeave, saving, testBusy });
 </script>
 
+<style lang="scss" scoped src="../../providerEditor.scss"></style>
 <style lang="scss" scoped>
-.providerEditor {
-  max-height: 65dvh;
-  padding: 8px 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-
-  .providerReadme { margin-bottom: 20px; }
-
+.providerForm {
+  .providerReadme { margin-bottom: 16px; }
+  h4 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
   .modelHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 12px;
-
+    gap: 8px;
+    margin: 16px 0 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--el-border-color-lighter);
     h4 { margin: 0; }
   }
-
-  .modelList {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-
-    .modelCard {
-      .topInfo {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-
-        .modelNameWrap {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          min-width: 0;
-
-          .modelInfo {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            min-width: 0;
-            overflow-wrap: anywhere;
-
-            .modelName { font-size: 15px; font-weight: 600; }
-            .modelId { align-self: flex-start; }
-          }
-        }
-
-        .actionButtons {
-          display: flex;
-          flex-shrink: 0;
-          margin-left: auto;
-        }
-      }
-
-      .modelTags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 16px;
-      }
-    }
+  .modelSummary {
+    padding: 12px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: var(--el-border-radius-base);
+    strong { font-size: 13px; }
+    p { margin: 4px 0 0; color: var(--el-text-color-secondary); font-size: 12px; }
   }
 }
-
-.formError { margin-top: 16px; }
-.modelTestBody { height: min(660px, calc(100dvh - 160px)); min-height: 0; }
 </style>

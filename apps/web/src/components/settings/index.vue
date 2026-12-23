@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="设置" width="min(1080px, calc(100vw - 32px))" alignCenter appendToBody>
+  <el-dialog v-model="visible" class="settingsDialog" title="设置" width="min(1120px, calc(100vw - 24px))" alignCenter appendToBody :beforeClose="closeSettings" :closeOnClickModal="false">
     <div class="settings">
       <aside class="sidebar" aria-label="设置分类">
         <template v-for="item in settingsPanels" :key="item.id">
@@ -9,7 +9,7 @@
             type="button"
             :aria-label="item.id === 'about' && hasDesktopUpdate ? `${item.label}，有新版本可用` : item.label"
             :aria-pressed="activePanel.id === item.id"
-            @click="activePanel = item">
+            @click="selectPanel(item)">
             <el-badge class="panelIcon" isDot :hidden="item.id !== 'about' || !hasDesktopUpdate">
               <component :is="item.icon" :size="18" aria-hidden="true" />
             </el-badge>
@@ -17,13 +17,14 @@
           </button>
         </template>
       </aside>
-      <section class="content" :aria-label="activePanel.label" tabindex="0">
-        <h2 class="panelTitle">{{ activePanel.label }}</h2>
+      <section class="content" :class="{ splitContent }" :aria-label="activePanel.label">
+        <h2 v-if="!splitContent" class="panelTitle">{{ activePanel.label }}</h2>
         <div class="panelContent">
           <transition name="el-fade-in" mode="out-in">
             <keep-alive include="personalization">
               <component
                 :is="activePanel.component"
+                ref="activePanelRef"
                 v-bind="
                   ['plugins', 'languageModel', 'mediaModel', 'personalization'].includes(activePanel.id) ? { visible } : {}
                 " />
@@ -36,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, shallowRef } from "vue";
+import { computed, defineAsyncComponent, ref, shallowRef } from "vue";
 import { hasDesktopUpdate } from "@/stores/desktopUpdate";
 import {
   IconSettings,
@@ -75,129 +76,167 @@ const settingsPanels = [
 ];
 const activePanel = shallowRef(settingsPanels[0]!);
 const visible = defineModel<boolean>({ default: false });
+const activePanelRef = shallowRef<{ beforeLeave?: () => Promise<boolean> }>();
+const changingPanel = ref(false);
+const splitContent = computed(() => ["general", "languageModel", "mediaModel", "plugins", "mcp"].includes(activePanel.value.id));
+
+async function selectPanel(panel: (typeof settingsPanels)[number]) {
+  if (panel.id === activePanel.value.id || changingPanel.value) return;
+  changingPanel.value = true;
+  try {
+    if (await activePanelRef.value?.beforeLeave?.() === false) return;
+    activePanel.value = panel;
+  } finally {
+    changingPanel.value = false;
+  }
+}
+
+async function closeSettings(done: () => void) {
+  if (changingPanel.value) return;
+  changingPanel.value = true;
+  try {
+    if (await activePanelRef.value?.beforeLeave?.() === false) return;
+    done();
+  } finally {
+    changingPanel.value = false;
+  }
+}
 
 function openPanel(id: string) {
   const panel = settingsPanels.find(item => item.id === id);
   if (!panel) return false;
-  activePanel.value = panel;
-  visible.value = true;
+  if (visible.value) void selectPanel(panel);
+  else {
+    activePanel.value = panel;
+    visible.value = true;
+  }
   return true;
 }
 
 defineExpose({ openPanel });
 </script>
 
+<style lang="scss">
+.settingsDialog {
+  padding: 0;
+  overflow: hidden;
+
+  > .el-dialog__header {
+    margin: 0;
+    padding: 13px 46px 13px 18px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+
+    .el-dialog__title { font-size: 15px; font-weight: 600; }
+  }
+  > .el-dialog__body { padding: 0; }
+}
+.settingsSubDialog {
+  padding: 0;
+  overflow: hidden;
+
+  > .el-dialog__header {
+    margin: 0;
+    padding: 13px 46px 13px 18px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    .el-dialog__title { font-size: 15px; font-weight: 600; }
+  }
+  > .el-dialog__body { padding: 16px 18px; }
+  > .el-dialog__footer {
+    padding: 10px 18px;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+}
+</style>
+
 <style lang="scss" scoped>
 .settings {
   display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  height: min(72vh, calc(100dvh - 140px));
+  grid-template-columns: 150px minmax(0, 1fr);
+  height: min(76vh, calc(100dvh - 100px));
+  min-height: 0;
   overflow: hidden;
 
   .sidebar {
     min-height: 0;
     overflow-y: auto;
-    padding: 2px;
+    padding: 12px 8px;
+    border-inline-end: 1px solid var(--el-border-color-lighter);
+    background: var(--el-bg-color-page);
 
     .settingsGroupLabel {
-      margin: 14px 12px 6px;
+      margin: 14px 10px 6px;
       color: var(--el-text-color-secondary);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 400;
-      line-height: 1.5;
     }
 
     .settingsItem {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       width: 100%;
-      padding: 10px 12px;
-      margin-bottom: 4px;
-      border: 0;
+      padding: 8px 10px;
+      margin-bottom: 2px;
+      border: 1px solid transparent;
       border-radius: var(--el-border-radius-base);
       background: transparent;
       color: var(--el-text-color-regular);
       font: inherit;
+      font-size: 13px;
       text-align: start;
       cursor: pointer;
 
-      .panelIcon {
-        display: inline-flex;
-        flex-shrink: 0;
-      }
-
-      > span {
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-
-      &:hover {
-        background: var(--el-fill-color-light);
-      }
-
+      .panelIcon { display: inline-flex; flex-shrink: 0; }
+      > span { min-width: 0; overflow-wrap: anywhere; }
+      &:hover { background: var(--el-fill-color-light); }
       &[aria-pressed="true"] {
         background: var(--el-color-primary-light-9);
-        color: var(--el-color-primary);
+        border-color: var(--el-color-primary-light-7);
+        color: var(--vidora-accent-text, var(--el-color-primary));
       }
-
-      &:focus-visible {
-        outline: 2px solid var(--el-color-primary);
-      }
+      &:focus-visible { outline: 2px solid var(--el-color-primary); }
     }
   }
 
   .content {
     display: flex;
     flex-direction: column;
+    min-width: 0;
     min-height: 0;
-    padding: 0 20px;
+    padding: 16px 20px 0;
     overflow: hidden;
 
     .panelTitle {
       flex-shrink: 0;
-      margin: 0 0 20px;
+      margin: 0 0 14px;
       font-size: 18px;
+      font-weight: 600;
     }
-
     .panelContent {
       flex: 1;
       min-height: 0;
-      overflow-x: hidden;
-      overflow-y: auto;
+      overflow: auto;
       overscroll-behavior: contain;
-      padding-left: 5px;
-      padding-right: 5px;
-      padding-bottom: 50px;
-
-      > :deep(.el-fade-in-enter-active),
-      > :deep(.el-fade-in-leave-active) {
-        transition-duration: 100ms;
-      }
+      padding-bottom: 20px;
+    }
+    &.splitContent {
+      padding: 0;
+      .panelContent { overflow: hidden; padding-bottom: 0; }
     }
   }
 
   @media (max-width: 700px) {
     grid-template-columns: 44px minmax(0, 1fr);
-
     .sidebar {
-      .settingsGroupLabel {
-        margin: 12px 0 6px;
-        text-align: center;
-      }
-
+      padding: 10px 3px;
+      .settingsGroupLabel { margin: 10px 0 4px; text-align: center; }
       .settingsItem {
         justify-content: center;
-        padding: 12px;
-        span {
-          display: none;
-        }
+        padding: 8px 2px;
+        span { display: none; }
       }
     }
-
-    .content {
-      padding: 0 8px 0 16px;
-    }
+    .content { padding: 12px; &.splitContent { padding: 0; } }
   }
 }
 </style>

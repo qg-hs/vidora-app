@@ -98,7 +98,7 @@ const listVirtualizer = useVirtualizer<HTMLDivElement, HTMLButtonElement>(comput
   count: rows.value.length,
   getScrollElement: () => listScrollbar.value?.wrapRef ?? null,
   getItemKey: (index: number) => `${rows.value[index]!.kind}-${rows.value[index]!.id}`,
-  estimateSize: () => 52,
+  estimateSize: () => 45,
   overscan: 3,
   enabled: visible.value,
 })));
@@ -398,12 +398,12 @@ defineExpose({ handleKeydown, openMenu, closeMenu });
     .mentionScopes {
       display: flex;
       gap: 3px;
-      padding: 6px 9px;
+      padding: 5px 8px;
 
       button {
         flex: 1;
         min-width: 0;
-        padding: 6px 2px;
+        padding: 5px 2px;
         border: 0;
         border-radius: 5px;
         background: transparent;
@@ -413,7 +413,7 @@ defineExpose({ handleKeydown, openMenu, closeMenu });
         white-space: nowrap;
         cursor: pointer;
 
-        &.selected { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
+        &.selected { background: var(--el-color-primary-light-9); color: var(--vidora-accent-text, var(--el-color-primary)); }
         &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
       }
     }
@@ -442,9 +442,9 @@ defineExpose({ handleKeydown, openMenu, closeMenu });
           align-items: center;
           gap: 8px;
           width: 100%;
-          height: 52px;
+          height: 45px;
           box-sizing: border-box;
-          padding: 8px 7px;
+          padding: 5px 7px;
           border: 0;
           border-radius: 5px;
           background: transparent;
@@ -479,7 +479,7 @@ defineExpose({ handleKeydown, openMenu, closeMenu });
             border: 1px solid var(--el-border-color);
             border-radius: 3px;
 
-            &.selected { background: var(--el-color-primary); border-color: var(--el-color-primary); color: white; }
+            &.selected { background: var(--el-color-primary); border-color: var(--el-color-primary); color: var(--vidora-primary-ink, var(--el-color-white)); }
           }
         }
       }

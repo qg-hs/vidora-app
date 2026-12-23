@@ -141,6 +141,7 @@ onBeforeUnmount(() => {
   direction: ltr;
   color: var(--el-text-color-primary);
   background: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-lighter);
 
   &.homeChrome { background: var(--home-window-background); }
   &.macTitlebar { padding-left: 88px; }
@@ -149,7 +150,7 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: stretch;
     min-width: 0;
-    padding-inline: 6px;
+    padding-inline: 5px;
 
     .regularMenu { display: flex; min-width: 0; }
     .compactMenu { display: none; }
@@ -158,14 +159,18 @@ onBeforeUnmount(() => {
       display: flex;
       align-items: center;
       min-width: 0;
-      padding: 0 10px;
+      padding: 0 8px;
+      margin-block: 4px;
       border: 0;
+      border-radius: var(--ui-radius-small);
+      font-size: 12px;
       color: inherit;
       background: transparent;
       white-space: nowrap;
 
       span { overflow: hidden; text-overflow: ellipsis; }
-      &:hover, &[aria-expanded="true"] { background: var(--el-fill-color); }
+      &:hover { background: var(--el-fill-color-light); }
+      &[aria-expanded="true"] { background: var(--el-color-primary-light-9); color: var(--vidora-accent-text, var(--el-color-primary)); }
       &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -3px; }
     }
 
@@ -205,7 +210,7 @@ onBeforeUnmount(() => {
   max-width: calc(100vw - 16px);
 
   .el-dropdown-menu { max-height: min(65vh, 440px); overflow: auto; }
-  .el-dropdown-menu__item { gap: 16px; }
+  .el-dropdown-menu__item { gap: 12px; font-size: 13px; min-height: 30px; }
   .el-dropdown-menu__item bdi { overflow: hidden; text-overflow: ellipsis; }
   .el-dropdown-menu__item.menuHeading { font-weight: 600; color: var(--el-text-color-secondary); }
   .el-dropdown-menu__item.recentMenuEntry { padding-inline-start: 28px; }

@@ -145,7 +145,7 @@ defineExpose({ closeMenu, getDisplayName, handleKeydown });
         display: grid;
         grid-template-columns: 18px minmax(0, 1fr);
         align-items: start;
-        gap: 10px;
+        gap: 7px;
         width: 100%;
         padding: 12px;
         border: none;
@@ -164,7 +164,7 @@ defineExpose({ closeMenu, getDisplayName, handleKeydown });
         &.active {
           background: var(--el-color-primary-light-9);
 
-          .skillIcon { color: var(--el-color-primary); }
+          .skillIcon { color: var(--vidora-accent-text, var(--el-color-primary)); }
         }
 
         &:focus-visible {

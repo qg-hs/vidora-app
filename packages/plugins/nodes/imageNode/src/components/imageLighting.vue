@@ -113,9 +113,9 @@ function selectPreset(preset: typeof lightingPresets[number]) {
 
 <style scoped lang="scss">
 .lightingPanel {
-  padding: 14px;
+  padding: 11px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 14px;
+  border-radius: var(--ui-radius-large, 12px);
   background: var(--el-bg-color-overlay);
   color: var(--el-text-color-primary);
   box-shadow: var(--el-box-shadow-light);
@@ -134,7 +134,7 @@ function selectPreset(preset: typeof lightingPresets[number]) {
   .lightingWorkspace {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    gap: 18px;
+    gap: 12px;
     .stageColumn {
       min-width: 0;
       .directionButtons {
@@ -142,7 +142,7 @@ function selectPreset(preset: typeof lightingPresets[number]) {
         gap: 4px;
         margin-top: 8px;
         button { flex: 1; padding: 5px 0; font-size: 11px; border: 1px solid var(--el-border-color-lighter); border-radius: 6px; background: var(--el-fill-color-light); color: inherit; cursor: pointer; }
-        button[aria-pressed="true"] { border-color: var(--el-color-primary); color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+        button[aria-pressed="true"] { border-color: var(--vidora-accent-text, var(--el-color-primary)); color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); }
         button:disabled { opacity: .5; cursor: default; }
       }
     }
@@ -153,9 +153,9 @@ function selectPreset(preset: typeof lightingPresets[number]) {
       gap: 12px;
       padding: 4px 2px;
       .lightSelector {
-        display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--el-fill-color-light);
+        display: flex; gap: 4px; padding: 3px; border-radius: var(--ui-radius, 8px); background: var(--el-fill-color-light);
         button { flex: 1; padding: 6px 3px; border: 0; border-radius: 5px; color: var(--el-text-color-secondary); background: transparent; font: inherit; cursor: pointer; }
-        button[aria-pressed="true"] { color: var(--el-color-primary); background: var(--el-bg-color-overlay); box-shadow: 0 1px 3px #0001; }
+        button[aria-pressed="true"] { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-bg-color-overlay); box-shadow: 0 1px 3px #0001; }
         button:disabled { opacity: .5; cursor: default; }
       }
       .rangeControl {
@@ -174,12 +174,12 @@ function selectPreset(preset: typeof lightingPresets[number]) {
   }
   .switchControl { display: flex; align-items: center; justify-content: space-between; }
   .presetSection {
-    margin-top: 16px;
+    margin-top: 12px;
     .sectionLabel { color: var(--el-text-color-secondary); }
     .presetGrid {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px;
       button { padding: 7px 4px; border: 1px solid var(--el-border-color-lighter); border-radius: 7px; color: var(--el-text-color-regular); background: var(--el-fill-color-light); cursor: pointer; font: inherit; }
-      button.active { border-color: var(--el-color-primary); color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+      button.active { border-color: var(--vidora-accent-text, var(--el-color-primary)); color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); }
       button:disabled { opacity: .5; cursor: default; }
     }
   }

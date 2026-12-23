@@ -467,10 +467,10 @@ defineExpose({ mode, busy, start, cancel, createInpaint, previewSrc });
   box-shadow: var(--el-box-shadow-light);
   white-space: nowrap;
 
-  .el-button { margin: 0; padding: 0 8px; min-width: 32px; }
+  .el-button { margin: 0; padding: 0 6px; min-width: 28px; }
   .exitButton { margin-right: 4px; }
   .saveButton { margin-left: 8px; padding: 0 12px; }
   .brushColor { width: 26px; height: 26px; padding: 2px; border: 1px solid var(--el-border-color); border-radius: 5px; background: transparent; cursor: pointer; }
-  .brushSize { display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 12px; input { width: 70px; accent-color: var(--el-color-primary); } span { min-width: 18px; } }
+  .brushSize { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 12px; input { width: 70px; accent-color: var(--el-color-primary); } span { min-width: 18px; } }
 }
 </style>

@@ -119,7 +119,7 @@ function ratioStyle(value: string) {
     gap: 8px;
 
     .ratioButton {
-      height: 60px;
+      height: 48px;
       margin: 0;
       padding: 8px 4px;
       color: var(--el-text-color-secondary);
@@ -129,16 +129,16 @@ function ratioStyle(value: string) {
       --el-button-hover-border-color: var(--el-border-color-darker);
 
       &[aria-pressed="true"] {
-        color: var(--el-text-color-primary);
-        border-color: var(--el-text-color-regular);
-        background: var(--el-fill-color);
+        color: var(--vidora-accent-text, var(--el-color-primary));
+        border-color: var(--el-color-primary);
+        background: var(--el-color-primary-light-9);
       }
 
       .ratioContent {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 8px;
+        gap: 5px;
         font-size: 12px;
       }
     }

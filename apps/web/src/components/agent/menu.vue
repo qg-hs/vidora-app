@@ -162,10 +162,11 @@ async function renameHistory(item: AgentHistory) {
 .agentMenu {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   flex-shrink: 0;
   min-width: 0;
-  padding: 12px 12px 0;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
 
   .backButton {
     flex-shrink: 0;
@@ -183,8 +184,8 @@ async function renameHistory(item: AgentHistory) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 600;
 
     .conversationTitle {
       cursor: text;
@@ -196,7 +197,7 @@ async function renameHistory(item: AgentHistory) {
   .menuActions {
     display: flex;
     flex-shrink: 0;
-    gap: 4px;
+    gap: 2px;
 
     .subAgentTrigger {
       position: relative;
@@ -213,7 +214,7 @@ async function renameHistory(item: AgentHistory) {
         border: 1px solid var(--el-bg-color);
         border-radius: 7px;
         background: var(--el-color-primary);
-        color: var(--el-color-white);
+        color: var(--vidora-primary-ink, var(--el-color-white));
         font-size: 10px;
         line-height: 12px;
         font-variant-numeric: tabular-nums;
@@ -221,8 +222,8 @@ async function renameHistory(item: AgentHistory) {
     }
 
     :deep(.el-button) {
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       margin: 0;
       padding: 0;
       color: var(--el-text-color-secondary);
@@ -316,7 +317,7 @@ async function renameHistory(item: AgentHistory) {
           }
         }
 
-        .selectedIcon { flex-shrink: 0; margin-top: 2px; color: var(--el-color-primary); }
+        .selectedIcon { flex-shrink: 0; margin-top: 2px; color: var(--vidora-accent-text, var(--el-color-primary)); }
       }
     }
   }
@@ -344,9 +345,10 @@ async function renameHistory(item: AgentHistory) {
     border-radius: var(--el-border-radius-base);
     color: var(--el-text-color-regular);
 
-    &:hover, &.selected {
-      color: var(--el-color-primary);
-      background: var(--el-fill-color-light);
+    &:hover { background: var(--el-fill-color-light); }
+    &.selected {
+      color: var(--vidora-accent-text, var(--el-color-primary));
+      background: var(--el-color-primary-light-9);
     }
 
     .historySelect {
@@ -355,7 +357,7 @@ async function renameHistory(item: AgentHistory) {
       min-width: 0;
       align-items: center;
       gap: 8px;
-      padding: 9px 8px;
+      padding: 7px 8px;
       border: 0;
       border-radius: inherit;
       color: inherit;

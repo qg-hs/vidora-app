@@ -106,7 +106,7 @@ defineExpose({ preview });
     border: none;
     border-radius: var(--el-border-radius-small);
     background: var(--el-color-primary-light-9);
-    color: var(--el-color-primary);
+    color: var(--vidora-accent-text, var(--el-color-primary));
     font: inherit;
     text-align: left;
     vertical-align: middle;

@@ -358,7 +358,7 @@ defineExpose({ send, pause, resume, stop, sessionId, msgList, tools, status });
     flex: 1;
     min-width: 0;
     min-height: 0;
-    gap: 24px;
+    gap: 14px;
 
     &.withAside { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); }
 
@@ -420,15 +420,15 @@ defineExpose({ send, pause, resume, stop, sessionId, msgList, tools, status });
         .formError { max-height: 80px; margin-bottom: 10px; overflow: auto; color: var(--el-color-danger); overflow-wrap: anywhere; }
         .messageComposer {
           border: 1px solid var(--el-border-color-light);
-          border-radius: calc(var(--ui-radius) * 2.75);
+          border-radius: var(--ui-radius-large);
           background: var(--el-bg-color);
-          box-shadow: 0 4px 16px rgb(0 0 0 / 8%);
+          box-shadow: none;
           transition: border-color .2s;
           &:focus-within { border-color: var(--el-color-primary-light-5); }
 
           .el-textarea__inner {
-            min-height: 80px;
-            padding: 12px 12px 4px;
+            min-height: 72px;
+            padding: 9px 10px 3px;
             background: transparent;
             box-shadow: none;
             line-height: 24px;
@@ -450,14 +450,14 @@ defineExpose({ send, pause, resume, stop, sessionId, msgList, tools, status });
               gap: 4px;
               margin-left: auto;
               .el-button { margin: 0; padding-inline: 10px; }
-              .sendButton { width: 34px; height: 34px; padding: 0; border: none; }
+              .sendButton { width: 30px; height: 30px; padding: 0; border: none; border-radius: var(--ui-radius); color: var(--vidora-primary-ink, var(--el-color-white)); }
             }
           }
         }
       }
     }
 
-    .auxiliaryArea { min-width: 0; min-height: 0; overflow: hidden; }
+    .auxiliaryArea { min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--el-border-color-light); border-radius: var(--ui-radius); }
   }
 
   @media (max-width: 960px) {

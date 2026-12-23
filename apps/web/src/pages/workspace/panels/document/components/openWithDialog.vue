@@ -61,7 +61,7 @@ defineExpose({ choose });
 .openWithBody {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 
   .resourceName {
     margin: 0;
@@ -73,14 +73,16 @@ defineExpose({ choose });
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
     max-height: 360px;
     overflow: auto;
 
     .extensionOption {
       height: auto;
       margin: 0;
-      padding: 12px;
+      padding: 9px 10px;
+
+      &.is-checked { background: var(--el-color-primary-light-9); border-color: var(--el-color-primary-light-5); }
 
       :deep(.el-radio__label) {
         min-width: 0;
@@ -90,7 +92,7 @@ defineExpose({ choose });
       .optionInfo {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 2px;
         overflow-wrap: anywhere;
 
         .optionName { font-weight: 500; }

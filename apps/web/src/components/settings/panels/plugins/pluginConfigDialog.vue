@@ -1,38 +1,56 @@
 <template>
-  <el-dialog v-model="visible" :title="`${plugin.displayName}配置`" width="min(520px, 94vw)" alignCenter appendToBody destroyOnClose :closeOnClickModal="false" :closeOnPressEscape="!saving" :showClose="!saving" @closed="formApi = undefined">
+  <div class="pluginConfig">
+    <h4>配置</h4>
     <form-create v-model="formValues" v-model:api="formApi" :rule="formRules" :option="formOptions" />
     <el-alert v-if="configError" :title="configError" type="error" :closable="false" showIcon />
-    <template #footer>
-      <el-button :disabled="saving" @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="saving" :disabled="!canManage || !formApi" @click="saveConfig">保存</el-button>
-    </template>
-  </el-dialog>
+    <draftFooter :dirty="dirty" :saving="saving" :confirming="leavePending" :canSave="canManage && !!formApi" @save="saveConfig" @discard="discardChanges" @continue="finishLeave(false)" />
+  </div>
 </template>
 
 <script setup lang="ts">
 import axios from "axios";
-import { computed, ref, shallowRef, toRaw, watch } from "vue";
+import { computed, nextTick, ref, shallowRef, toRaw, watch } from "vue";
 import formCreate, { type Api, type Options } from "@vidora/provider-web/formCreate";
 import { ElMessage } from "element-plus";
 import type { Plugin } from "./types";
 import { extensionConfig, saveExtensionConfig } from "@/pages/workspace/panels/document/extensions";
+import draftFooter from "../../draftFooter.vue";
+import useSettingsDraft from "../../useSettingsDraft";
 
 const { plugin, canManage } = defineProps<{ plugin: Plugin; canManage: boolean }>();
-const visible = defineModel<boolean>({ default: false });
 const formApi = shallowRef<Api>();
 const formRules = shallowRef<ReturnType<typeof formCreate.copyRules>>([]);
 const formValues = ref<Record<string, unknown>>({});
 const saving = ref(false);
 const configError = ref("");
-const formOptions = computed<Options>(() => ({ form: { labelPosition: "top", size: "small", disabled: saving.value }, submitBtn: false, resetBtn: false }));
+const baseline = ref("");
+const snapshot = () => JSON.stringify(formValues.value);
+const dirty = computed(() => snapshot() !== baseline.value);
+const { leavePending, requestLeave, finishLeave } = useSettingsDraft(dirty, saving);
+const formOptions = computed<Options>(() => ({ form: { labelPosition: "top", size: "small", disabled: saving.value || !canManage }, submitBtn: false, resetBtn: false }));
 
-watch(() => [visible.value, plugin], () => {
-  if (!visible.value) return;
-  formApi.value = undefined;
+function resetForm() {
   formRules.value = formCreate.copyRules(plugin.configRules ?? []);
   formValues.value = structuredClone(toRaw(plugin.config ?? {}));
   configError.value = "";
-}, { immediate: true });
+  baseline.value = snapshot();
+}
+
+resetForm();
+watch(formApi, async api => {
+  if (!api) return;
+  await nextTick();
+  baseline.value = snapshot();
+}, { once: true });
+
+watch(() => plugin, () => resetForm());
+
+async function discardChanges() {
+  resetForm();
+  await nextTick();
+  baseline.value = snapshot();
+  finishLeave(true);
+}
 
 async function saveConfig() {
   if (!canManage || saving.value || !formApi.value) return;
@@ -50,7 +68,9 @@ async function saveConfig() {
       plugin.config = data.data;
     }
     if (plugin.type === "node") window.dispatchEvent(new Event("vidora:node-config-updated"));
-    visible.value = false;
+    formValues.value = structuredClone(toRaw(plugin.config ?? {}));
+    baseline.value = snapshot();
+    finishLeave(true);
     ElMessage.success("插件配置已保存");
   } catch (error) {
     configError.value = axios.isAxiosError(error)
@@ -58,4 +78,15 @@ async function saveConfig() {
       : error instanceof Error ? error.message : "保存失败，请重试";
   } finally { saving.value = false; }
 }
+defineExpose({ requestLeave, dirty, saving });
 </script>
+
+<style lang="scss" scoped>
+.pluginConfig {
+  margin-top: 18px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding-top: 14px;
+  h4 { margin: 0 0 12px; font-size: 14px; }
+  :deep(.draftFooter) { margin-top: 12px; position: sticky; bottom: 0; z-index: 1; }
+}
+</style>

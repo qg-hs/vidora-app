@@ -969,7 +969,7 @@ onBeforeUnmount(() => {
   width: 320px;
   .sceneCover { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; width: 100%; min-height: 180px; padding: 0; overflow: hidden; border: 0; border-radius: var(--el-border-radius-base); color: var(--el-text-color-secondary); background: var(--el-fill-color-light); cursor: pointer;
     span { font: inherit; font-size: 12px; padding-bottom: 12px; }
-    &:hover { background: var(--el-fill-color); color: var(--el-color-primary); }
+    &:hover { background: var(--el-fill-color); color: var(--vidora-accent-text, var(--el-color-primary)); }
     &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
   }
   .nodeError { margin: 8px 0 0; color: var(--el-color-danger); font-size: 12px; }

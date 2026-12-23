@@ -1,15 +1,6 @@
 <template>
-  <div ref="studioRoot" class="sceneStudio" :class="{ splitLayout: timelineVisible, filmPreview, inspectorBeside: !!editorPanel && editorPanel !== 'life' }" :style="{ '--performanceBottom': timelineVisible ? (timelineCollapsed ? '68px' : `${timelineHeight + 24}px`) : '0px', '--chatHeight': `${chatHeight}px` }" tabindex="-1" @keydown.stop="handleKeyDown">
-    <main class="worldCanvas" :class="{ dragOver, trackPicking }" @dragover.prevent.stop @drop.prevent.stop @pointerdown.capture="cancelTrackPick">
-      <canvas ref="canvas" tabindex="0" aria-label="3D 场景，左键拖动框选，中键平移，按住右键环视，WASD 移动，Shift 下降，空格上升，滚轮放大缩小" @contextmenu.prevent />
-      <div v-if="filmPreview && filmAspectValue < 1" class="filmSafeFrame" aria-hidden="true"><i /></div>
-    </main>
-
-    <div v-if="performanceLabels.length" class="performanceLabels" aria-label="演绎动线与关键事件">
-      <button v-for="label in performanceLabels" :key="label.key" type="button" :class="{ eventLabel: label.event, warningLabel: label.warning, selected: selectedTrackId === label.trackId }" :style="{ left: `${label.x}px`, top: `${label.y}px`, '--trackColor': label.color }" :disabled="locked" @click="selectPerformance(label.trackId, label.pointIndex)"><span class="trackDot" />{{ label.text }}</button>
-    </div>
-
-    <header class="worldHeader">
+  <div ref="studioRoot" class="sceneStudio" :class="{ filmPreview, inspectorCollapsed }" tabindex="-1" @keydown.stop="handleKeyDown">
+    <header v-if="!filmPreview" class="worldHeader">
       <div class="worldInfo">
         <span>世界时间 {{ worldTimeLabel }}</span>
       </div>
@@ -18,7 +9,7 @@
         <button type="button" :disabled="locked || (performanceDraft ? performanceDraft.points.length < 2 : !history.length)" aria-label="撤销" title="撤销 Ctrl+Z" @click="undo"><icon-arrow-back-up :size="18" /></button>
         <button type="button" class="redoAction" :disabled="locked || !!performanceDraft || !redoHistory.length" aria-label="重做" title="重做 Ctrl+Shift+Z" @click="redo"><icon-arrow-forward-up :size="18" /></button>
         <el-popover v-model:visible="exportMenuOpen" trigger="click" placement="bottom-end" :width="288" popperClass="exportMenuPopover" :disabled="locked || !studioCameras.length">
-          <template #reference><button type="button" :class="{ exportHint: exportHint && studioCameras.length }" :disabled="locked || !studioCameras.length" aria-label="导出" :title="studioCameras.length ? '导出：分镜图、四视图、白模视频、场景微缩图、预演小样、镜头表（保存用 Ctrl+S，关闭时自动保存）' : '先分镜或加机位，再导出（保存用 Ctrl+S，关闭时自动保存）'"><icon-table-export :size="19" /></button></template>
+          <template #reference><button type="button" class="exportButton" :class="{ exportHint: exportHint && studioCameras.length }" :disabled="locked || !studioCameras.length" aria-label="导出" :title="studioCameras.length ? '导出：分镜图、四视图、白模视频、场景微缩图、预演小样、镜头表（保存用 Ctrl+S，关闭时自动保存）' : '先分镜或加机位，再导出（保存用 Ctrl+S，关闭时自动保存）'"><icon-table-export :size="17" />导出</button></template>
           <div class="exportPanel">
             <section v-for="group in exportGroups" :key="group.name" :aria-label="group.name">
               <header>{{ group.name }}<small v-if="group.perShot && exportShotCount">{{ exportShotCount }} 镜</small></header>
@@ -36,240 +27,304 @@
         <button type="button" class="closeStudio" aria-label="关闭场景" title="保存并关闭场景" @click="requestClose"><icon-x :size="19" /></button>
       </div>
     </header>
-
-    <p v-if="filmPreview && programCaption" class="filmCaption" :class="{ portrait: filmAspectValue < 1 }">{{ programCaption }}</p>
-    <transition v-bind="panelTransition">
-      <div v-if="filmPreview" class="filmPreviewBar floatingPanel" aria-label="全屏预演"><i class="cameraDot" :style="{ backgroundColor: monitorCamera ? cameraColor(monitorCamera.id) : undefined }" /><span>{{ monitorCamera && monitorCamera.id === programCamera?.id ? programLabel : monitorCamera?.name }}</span><button type="button" title="退出预演（Esc）" @click="setFilmPreview(false)"><icon-minimize :size="15" /><kbd>Esc</kbd></button></div>
-    </transition>
-
-    <transition v-bind="panelTransition">
-      <div v-if="error || notice" class="studioNotice" role="alert"><span>{{ error || notice }}</span><button type="button" aria-label="关闭提示" @click="notice = ''"><icon-x :size="14" /></button></div>
-    </transition>
-    <transition v-bind="panelTransition">
-      <div v-if="exportProgress" class="exportProgress">
-        <div class="exportProgressCard floatingPanel" role="progressbar" aria-label="导出进度" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="exportPercent">
-          <canvas ref="exportPreview" class="exportPreview" :width="exportPreviewSize.width" :height="exportPreviewSize.height" aria-hidden="true" />
-          <div class="exportProgressInfo"><strong>{{ exportPercent }}%</strong><span>{{ exportProgress.phase }}</span><small v-if="exportEtaText">{{ exportEtaText }}</small></div>
-          <el-progress :percentage="exportPercent" :showText="false" :strokeWidth="6" />
-          <el-button size="small" @click="cancelExport"><icon-player-stop :size="14" />停止</el-button>
-        </div>
+    <nav v-if="!filmPreview" class="worldDock" aria-label="场景工具">
+      <button type="button" :class="{ active: editorPanel === 'view' }" :aria-expanded="editorPanel === 'view'" :disabled="locked" aria-label="世界设置" title="世界" @click="toggleView"><icon-world :size="17" stroke="1.4" /><span>世界</span></button>
+      <button type="button" :class="{ active: assetsOpen }" :aria-expanded="assetsOpen" title="素材库" @click="toggleAssets"><icon-package :size="17" stroke="1.4" /><span>素材</span></button>
+      <button type="button" :class="{ active: brushPanelOpen }" :aria-expanded="brushPanelOpen" :disabled="locked" aria-label="画笔，地形与物件绘制" title="画笔" @click="toggleBrushPanel"><icon-brush :size="17" stroke="1.4" /><span>画笔</span></button>
+      <button type="button" :class="{ active: editorPanel === 'life', hinting: performanceHint && editorPanel !== 'life' }" :aria-expanded="editorPanel === 'life'" :disabled="locked" aria-label="场景演绎" :title="performanceHint ? '演绎：播放、一键分镜、导出镜头表' : '演绎'" @click="toggleLife"><icon-heartbeat :size="17" stroke="1.4" /><span>演绎</span></button>
+      <div class="workspaceTools">
+        <button type="button" :class="{ active: !inspectorCollapsed }" :aria-expanded="!inspectorCollapsed" @click="inspectorCollapsed = !inspectorCollapsed"><icon-layout-sidebar-right :size="16" /><span>编辑属性</span></button>
+        <button type="button" :class="{ active: chatOpen }" :disabled="!messages.length && !historySessions.length" :aria-expanded="chatOpen" @click="toggleChat"><icon-sparkles :size="16" /><span>Agent</span></button>
       </div>
-    </transition>
-
-    <nav class="worldDock" aria-label="场景工具">
-      <button type="button" :class="{ active: editorPanel === 'view' }" :aria-expanded="editorPanel === 'view'" :disabled="locked" aria-label="世界设置" title="世界" @click="toggleView"><icon-world :size="23" stroke="1.4" /><span>世界</span></button>
-      <button type="button" :class="{ active: assetsOpen }" :aria-expanded="assetsOpen" title="素材库" @click="toggleAssets"><icon-package :size="23" stroke="1.4" /><span>素材</span></button>
-      <button type="button" :class="{ active: brushPanelOpen }" :aria-expanded="brushPanelOpen" :disabled="locked" aria-label="画笔，地形与物件绘制" title="画笔" @click="toggleBrushPanel"><icon-brush :size="23" stroke="1.4" /><span>画笔</span></button>
-      <button type="button" :class="{ active: editorPanel === 'life', hinting: performanceHint && editorPanel !== 'life' }" :aria-expanded="editorPanel === 'life'" :disabled="locked" aria-label="场景演绎" :title="performanceHint ? '演绎：播放、一键分镜、导出镜头表' : '演绎'" @click="toggleLife"><icon-heartbeat :size="23" stroke="1.4" /><span>演绎</span></button>
     </nav>
-    <transition v-bind="panelTransition">
-      <cameraViewfinder v-if="viewfinderVisible && monitorCamera" class="cameraViewfinder" :aspect="filmAspectValue" :name="monitorCamera.name" :color="cameraColor(monitorCamera.id)" :focalLength="viewfinderFocalLength" :rangeLabel="monitorRangeLabel" :recording="timelineRunning" :disabled="cameraLocked"
-        @cameraMove="applyCameraMove" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" :hasPath="!!editTake?.path" :roll="monitorFraming?.roll ?? 0" :tracking="activeTrack?.mode ?? ''" :trackName="trackName" :trackPicking="trackPicking" :drawingPath="cameraPathDrawing" :trackSmooth="activeTrack?.smooth ?? trackingDefaults.smooth" :trackDeadzone="activeTrack?.deadzone ?? trackingDefaults.deadzone" :trackLimit="activeTrack?.limit ?? trackingDefaults.limit" :trackStabilize="activeTrack?.stabilize ?? trackingDefaults.stabilize" @trackSettings="setTrackingSettings" :shake="editTake?.shake ?? 0" :shakeRate="editTake?.shakeRate ?? 1" :hasShot="!!editTake" :keyActive="!!selectedShotKey && selectedShotKey.cameraId === monitorCamera.id" :easeInOut="editTake?.easing !== 'linear'" @shotFeel="setShotFeel"
-        @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)"
-        @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath" />
-    </transition>
-    <transition v-bind="panelTransition">
-      <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
-    </transition>
-    <transition v-bind="panelTransition">
-      <cameraAnchorEditor v-if="anchorEditor" :key="anchorEditor.key" :style="anchorEditorStyle" :name="anchorEditor.name" :color="anchorEditor.color" :index="anchorEditor.index" :total="anchorEditor.total" :height="anchorEditor.height" :disabled="cameraLocked"
-        @update="updateCameraAnchor" @remove="removeCameraAnchor" @close="closeCameraAnchor" />
-    </transition>
-    <transition v-bind="panelTransition">
-      <cameraKeyEditor v-if="keyEditor" :key="keyEditor.key" :style="keyEditorStyle" :name="keyEditor.name" :color="keyEditor.color" :time="keyEditor.time" :values="keyEditor.values" :disabled="cameraLocked"
-        @update="updateShotKey" @remove="removeShotKey" @close="closeShotKey" />
-    </transition>
-    <transition v-bind="panelTransition">
-      <performancePointEditor v-if="selectedPointEditor" :key="selectedPointEditor.key" class="performancePointCard" :style="pointEditorStyle" :name="selectedPointEditor.name" :color="selectedPointEditor.color" :index="selectedPointEditor.index" :total="selectedPointEditor.total" :arrival="selectedPointEditor.arrival" :dwell="selectedPointEditor.dwell" :speed="selectedPointEditor.speed" :height="selectedPointEditor.height" :eventText="selectedPointEditor.eventText" :inertia="selectedPointEditor.inertia" :teleportNext="selectedPointEditor.teleportNext" :clipRoute="selectedPointEditor.clipRoute" :followLine="selectedPointEditor.followLine" @updateFollowLine="changeFollowLine" :parkour="selectedPointEditor.parkour" @updateParkour="changeParkour" :incomingTeleport="selectedPointEditor.incomingTeleport" :disabled="locked" @updateArrival="changePointArrival" @updateDwell="changePointDwell" @updateSpeed="changePointSpeed" @updateHeight="changePointHeight" @updateEventText="changePointEventText" @updateInertia="changePointInertia" @updateTeleport="changePointTeleport" @remove="removeSelectedPoint" @close="closePointEditor" />
-    </transition>
-    <div v-if="objectCarrying" class="drawRouteHint floatingPanel carryHint" role="status"><kbd>滚轮</kbd>/<kbd>R</kbd> 转向 · 按住 <kbd>Shift</kbd> 抬高 · <kbd>Esc</kbd> 放回</div>
-    <div v-else-if="trackPicking" class="drawRouteHint floatingPanel trackPickHint" role="status"><icon-target :size="14" />点要跟踪的那一点（物体上或地面上）· Esc 取消</div>
-    <div v-else-if="cameraPathDrawing" class="drawRouteHint floatingPanel trackPickHint" role="status"><icon-route :size="14" />拖出机位轨迹 · 按住 Shift 升降 · Esc 取消</div>
-    <div v-else-if="performanceDraft" class="drawRouteHud floatingPanel" role="status">
-      <span class="drawRouteState"><icon-route :size="15" />正在画路线 · {{ performanceDraft.points.length }} 个点</span>
-      <button type="button" :disabled="locked || performanceDraft.points.length < 2" @click="undoPerformanceRoutePoint"><icon-arrow-back-up :size="14" />撤回</button>
-      <button type="button" :disabled="locked || performanceDraft.points.length < 2" title="完成路线（Enter）" @click="finishPerformanceRoute()"><icon-check :size="14" />完成 <kbd>Enter</kbd></button>
-      <button type="button" :disabled="locked" title="退出画线（Esc）" @click="exitPerformanceRoute">退出 <kbd>Esc</kbd></button>
+    <div class="workArea">
+      <div class="stagePane">
+        <div v-if="!filmPreview" class="viewBar">
+          <div class="viewGroup" role="group" aria-label="场景和监看视图">
+            <button type="button" :class="{ active: workspaceView === 'scene' }" :aria-pressed="workspaceView === 'scene'" @click="setWorkspaceView('scene')"><icon-cube-3d-sphere :size="16" />场景</button>
+            <button type="button" :class="{ active: workspaceView === 'camera' }" :aria-pressed="workspaceView === 'camera'" :disabled="!viewfinderVisible || !monitorCamera" @click="setWorkspaceView('camera')"><icon-video :size="16" />{{ monitorCamera?.name ?? "机位" }}</button>
+            <button type="button" :class="{ active: workspaceView === 'program' }" :aria-pressed="workspaceView === 'program'" :disabled="!viewfinderVisible" @click="setWorkspaceView('program')"><icon-movie :size="16" />成片</button>
+            <button type="button" :class="{ active: workspaceView === 'dual' }" :aria-pressed="workspaceView === 'dual'" :disabled="!viewfinderVisible || !monitorCamera" @click="setWorkspaceView('dual')"><icon-columns-2 :size="16" />双监看</button>
+          </div>
+          <div class="viewActions">
+            <select :value="filmFormat" :disabled="locked" aria-label="成片画幅" @change="setFilmFormatChoice(($event.target as HTMLSelectElement).value)"><option v-for="item in filmFormatItems" :key="item.key" :value="item.key">{{ item.name }}</option></select>
+            <button type="button" :disabled="!viewfinderVisible || locked" @click="setFilmPreview(true)"><icon-maximize :size="16" />全屏预演</button>
+          </div>
+        </div>
+        <div class="stageViewport" :class="{ monitoring: workspaceView !== 'scene' && !filmPreview }">
+          <main class="worldCanvas" :class="{ dragOver, trackPicking, hiddenScene: workspaceView !== 'scene' && !filmPreview }" @dragover.prevent.stop @drop.prevent.stop @pointerdown.capture="cancelTrackPick">
+            <canvas ref="canvas" tabindex="0" aria-label="3D 场景，左键拖动框选，中键平移，按住右键环视，WASD 移动，Shift 下降，空格上升，滚轮放大缩小" @contextmenu.prevent />
+            <div v-if="filmPreview && filmAspectValue < 1" class="filmSafeFrame" aria-hidden="true"><i /></div>
+          </main>
+          <div v-if="performanceLabels.length && workspaceView === 'scene' && !filmPreview" class="performanceLabels" aria-label="演绎动线与关键事件">
+            <button v-for="label in performanceLabels" :key="label.key" type="button" :class="{ eventLabel: label.event, warningLabel: label.warning, selected: selectedTrackId === label.trackId }" :style="{ left: `${label.x}px`, top: `${label.y}px`, '--trackColor': label.color }" :disabled="locked" @click="selectPerformance(label.trackId, label.pointIndex)"><span class="trackDot" />{{ label.text }}</button>
+          </div>
+          <p v-if="filmPreview && programCaption" class="filmCaption" :class="{ portrait: filmAspectValue < 1 }">{{ programCaption }}</p>
+          <transition v-bind="panelTransition">
+            <div v-if="filmPreview" class="filmPreviewBar floatingPanel" aria-label="全屏预演"><i class="cameraDot" :style="{ backgroundColor: monitorCamera ? cameraColor(monitorCamera.id) : undefined }" /><span>{{ monitorCamera && monitorCamera.id === programCamera?.id ? programLabel : monitorCamera?.name }}</span><button type="button" title="退出预演（Esc）" @click="setFilmPreview(false)"><icon-minimize :size="15" /><kbd>Esc</kbd></button></div>
+          </transition>
+          <div v-if="viewfinderVisible && workspaceView !== 'scene'" class="monitorDeck" :class="{ dualMonitor: workspaceView === 'dual' }">
+            <cameraViewfinder v-if="viewfinderVisible && monitorCamera && (workspaceView === 'camera' || workspaceView === 'dual')" docked class="cameraViewfinder" :aspect="filmAspectValue" :name="monitorCamera.name" :color="cameraColor(monitorCamera.id)" :focalLength="viewfinderFocalLength" :rangeLabel="monitorRangeLabel" :recording="timelineRunning" :disabled="cameraLocked"
+              @cameraMove="applyCameraMove" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" :hasPath="!!editTake?.path" :roll="monitorFraming?.roll ?? 0" :tracking="activeTrack?.mode ?? ''" :trackName="trackName" :trackPicking="trackPicking" :drawingPath="cameraPathDrawing" :trackSmooth="activeTrack?.smooth ?? trackingDefaults.smooth" :trackDeadzone="activeTrack?.deadzone ?? trackingDefaults.deadzone" :trackLimit="activeTrack?.limit ?? trackingDefaults.limit" :trackStabilize="activeTrack?.stabilize ?? trackingDefaults.stabilize" @trackSettings="setTrackingSettings" :shake="editTake?.shake ?? 0" :shakeRate="editTake?.shakeRate ?? 1" :hasShot="!!editTake" :keyActive="!!selectedShotKey && selectedShotKey.cameraId === monitorCamera.id" :easeInOut="editTake?.easing !== 'linear'" @shotFeel="setShotFeel"
+              @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)"
+              @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath" />
+            <cameraViewfinder v-if="viewfinderVisible && (workspaceView === 'program' || workspaceView === 'dual')" docked monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
+          </div>
+          <div v-if="objectCarrying" class="drawRouteHint floatingPanel carryHint" role="status"><kbd>滚轮</kbd>/<kbd>R</kbd> 转向 · 按住 <kbd>Shift</kbd> 抬高 · <kbd>Esc</kbd> 放回</div>
+          <div v-else-if="trackPicking" class="drawRouteHint floatingPanel trackPickHint" role="status"><icon-target :size="14" />点要跟踪的那一点（物体上或地面上）· Esc 取消</div>
+          <div v-else-if="cameraPathDrawing" class="drawRouteHint floatingPanel trackPickHint" role="status"><icon-route :size="14" />拖出机位轨迹 · 按住 Shift 升降 · Esc 取消</div>
+          <div v-else-if="performanceDraft" class="drawRouteHud floatingPanel" role="status">
+            <span class="drawRouteState"><icon-route :size="15" />正在画路线 · {{ performanceDraft.points.length }} 个点</span>
+            <button type="button" :disabled="locked || performanceDraft.points.length < 2" @click="undoPerformanceRoutePoint"><icon-arrow-back-up :size="14" />撤回</button>
+            <button type="button" :disabled="locked || performanceDraft.points.length < 2" title="完成路线（Enter）" @click="finishPerformanceRoute()"><icon-check :size="14" />完成 <kbd>Enter</kbd></button>
+            <button type="button" :disabled="locked" title="退出画线（Esc）" @click="exitPerformanceRoute">退出 <kbd>Esc</kbd></button>
+          </div>
+          <div v-else-if="editorPanel === 'life' && modelValue.objects.length && !selectedPointEditor && !selectedCameraId && !filmPreview && !selectedPerformanceRoute && (subjectId || !timelineTracks.length)" class="drawRouteHint floatingPanel" role="note">按住物体拖出路线</div>
+          <div v-else-if="editorPanel === 'life' && !selectedPointEditor && !selectedCameraId && !filmPreview && selectedTrackId && timelineTracks.some(track => track.id === selectedTrackId && track.controller !== 'object')" class="drawRouteHint floatingPanel" role="note">拖点改位置 · 拖线加点 · 双击删点 · 拖终点外的小点接着画</div>
+          <transition v-bind="panelTransition">
+            <div v-if="selectedObject && selectedObjectIds.length < 2 && objectAnchor && editorPanel !== 'life' && editorPanel !== 'terrain' && !(editorPanel === 'brush' && sceneBrushPainting)" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="选中物体操作">
+              <button v-if="!nameEditing" type="button" class="objectNameButton" :disabled="locked" title="点击改名" @click="startObjectNameEdit"><span class="objectNameText">{{ selectedObject.name }}</span></button>
+              <input v-else ref="nameInput" v-model="nameDraft" class="objectNameInput" maxlength="160" :disabled="locked" aria-label="修改物体名称" title="回车确认，Esc 取消" @blur="commitObjectNameEdit" @keydown.enter.prevent="commitObjectNameEdit" @keydown.esc.prevent.stop="cancelObjectNameEdit" />
+              <label v-if="selectedObject.asset.kind === 'primitive'" class="toolbarColor" :title="`物体颜色 ${selectedObject.color}`">
+                <input type="color" :value="selectedObject.color" :disabled="locked" aria-label="物体颜色" @change="updateObject(selectedObject.id, { color: ($event.target as HTMLInputElement).value })" />
+                <span :style="{ backgroundColor: selectedObject.color }" aria-hidden="true" />
+              </label>
+              <button type="button" :disabled="locked" title="编辑此物体的演绎动线（E）" aria-keyshortcuts="E" @click="editObjectPerformance">动线<kbd>E</kbd></button>
+              <span class="toolbarDivider" />
+              <button type="button" :disabled="locked" aria-label="交给助手" title="交给助手，围绕这个物体继续修改" @click="handToAssistant"><icon-sparkles :size="17" /></button>
+              <button type="button" :disabled="locked" :aria-label="selectedObject.visible ? '隐藏物体' : '显示物体'" :aria-pressed="selectedObject.visible" :title="selectedObject.visible ? '隐藏物体（眼睛）' : '显示物体（眼睛）'" @click="toggleObjectVisibility"><component :is="selectedObject.visible ? IconEye : IconEyeOff" :size="17" /></button>
+              <button type="button" :disabled="locked" aria-label="聚焦选中物体" title="聚焦 F" @click="viewport?.focus(subjectId)"><icon-focus-centered :size="17" /></button>
+              <button v-if="selectedObject.asset.shape === 'person'" type="button" :disabled="locked" aria-label="换成骨骼人物" title="设为主角：换成骨骼人物，能做肢体动作；位置、朝向、动线和机位跟拍都保留" @click="promoteToRigged"><icon-user-star :size="17" /></button>
+              <button type="button" :disabled="locked" :class="{ active: !!replaceTargets.length }" aria-label="替换素材" title="替换素材：再去素材库点一件，换掉这件；位置、朝向、缩放、动线都保留" @click="beginReplace([subjectId])"><icon-replace :size="17" /></button>
+              <button type="button" :disabled="locked" aria-label="复制物体" title="复制 Ctrl+D" @click="duplicateObject"><icon-copy :size="17" /></button>
+              <button type="button" :disabled="locked" aria-label="移除场景物体" title="移除 Delete" @click="removeObject"><icon-trash :size="17" /></button>
+            </div>
+          </transition>
+          <transition v-bind="panelTransition">
+            <div v-if="selectedObjectIds.length > 1 && objectAnchor" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="多选物体操作"><span>已选 {{ selectedObjectIds.length }} 件</span><button v-if="selectedObjectGroup" type="button" :disabled="locked" title="编辑整组演绎动线" @click="editObjectPerformance">动线</button><button type="button" :disabled="locked" title="聚焦 F" @click="viewport?.focusObjects(selectedObjectIds)"><icon-focus-centered :size="16" />聚焦</button><button type="button" :disabled="locked" title="打组 Ctrl+G" @click="groupSelectedObjects"><icon-package :size="16" />打组</button><button type="button" :disabled="locked" :class="{ active: !!replaceTargets.length }" title="替换素材：再去素材库点一件，所选全部换成它" @click="beginReplace(selectedObjectIds)"><icon-replace :size="16" />替换</button><button type="button" :disabled="locked" title="复制 Ctrl+D" @click="duplicateObjects"><icon-copy :size="16" />复制</button><button type="button" :disabled="locked" title="删除 Delete" @click="removeObjects(selectedObjectIds)"><icon-trash :size="16" />删除</button></div>
+            <div v-else-if="selectedTerrainTree !== null && objectAnchor && !(editorPanel === 'terrain' && terrainPainting) && !(editorPanel === 'brush' && sceneBrushPainting)" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="选中森林树木操作">
+              <strong>森林树木</strong><span class="toolbarDivider" />
+              <button type="button" :disabled="locked" aria-label="聚焦选中树木" title="聚焦 F" @click="focusTerrainTree"><icon-focus-centered :size="17" /></button>
+              <button type="button" :disabled="locked" aria-label="删除选中树木" title="删除 Delete" @click="removeTerrainTree"><icon-trash :size="17" /></button>
+            </div>
+          </transition>
+
+          <transition v-bind="panelTransition">
+            <div v-if="showObjectHandles" class="objectHandles" :style="objectHandleStyle" aria-label="悬浮调整手柄">
+              <div class="objectHandle heightHandle" :class="{ active: handleDrag?.kind === 'height' }" role="button" tabindex="0" :aria-disabled="locked" aria-label="上下拖动手柄调整底部高度；点击上半升高，下半降低" title="上下拖动调整高度；点击上半升高 0.1 m，下半降低 0.1 m" @pointerdown="beginObjectHandleDrag('height', $event)" @pointermove="moveObjectHandleDrag" @pointerup="endObjectHandleDrag($event)" @pointercancel="cancelObjectHandleDrag($event)" @lostpointercapture="cancelObjectHandleDrag($event)" @keydown.up.prevent="stepObjectHeight(0.1)" @keydown.down.prevent="stepObjectHeight(-0.1)">
+                <icon-chevron-up :size="15" aria-hidden="true" />
+                <icon-chevron-down :size="15" aria-hidden="true" />
+              </div>
+              <div class="objectHandleRow">
+              <div class="objectHandle rotateHandle" :class="{ active: handleDrag?.kind === 'rotate' }" role="button" tabindex="0" :aria-disabled="locked" aria-label="左右拖动水平旋转物体，每次一度；单击旋转一度，双击还原" title="左右拖动水平旋转（Y，每次一度）；单击旋转 1°；双击还原" @dblclick.prevent.stop="resetObjectHandle('rotate')" @pointerdown="beginObjectHandleDrag('rotate', $event)" @pointermove="moveObjectHandleDrag" @pointerup="endObjectHandleDrag($event)" @pointercancel="cancelObjectHandleDrag($event)" @lostpointercapture="cancelObjectHandleDrag($event)" @keydown.left.prevent="stepObjectRotation(-1)" @keydown.right.prevent="stepObjectRotation(1)">
+                <icon-rotate :size="16" aria-hidden="true" />
+              </div>
+              <div class="objectHandle tiltHandle" :class="{ active: handleDrag?.kind === 'tilt' }" role="button" tabindex="0" :aria-disabled="locked" aria-label="上下拖动前后倾斜、左右拖动左右侧倾，每次一度；单击向前倾斜一度，双击还原" title="上下拖动前后倾斜（X）、左右拖动左右侧倾（Z），每次一度；单击向前倾斜 1°；双击还原" @dblclick.prevent.stop="resetObjectHandle('tilt')" @pointerdown="beginObjectHandleDrag('tilt', $event)" @pointermove="moveObjectHandleDrag" @pointerup="endObjectHandleDrag($event)" @pointercancel="cancelObjectHandleDrag($event)" @lostpointercapture="cancelObjectHandleDrag($event)" @keydown.up.prevent="stepObjectTilt('x', 1)" @keydown.down.prevent="stepObjectTilt('x', -1)" @keydown.left.prevent="stepObjectTilt('z', -1)" @keydown.right.prevent="stepObjectTilt('z', 1)">
+                <icon-tilt-shift :size="16" aria-hidden="true" />
+              </div>
+              <div class="objectHandle scaleHandle" :class="{ active: handleDrag?.kind === 'scale' }" role="button" tabindex="0" :aria-disabled="locked" aria-label="左右或上下拖动等比缩放物体；单击放大一成，双击还原" title="拖动等比缩放（右/上放大，左/下缩小）；单击放大 10%；双击还原原始大小" @dblclick.prevent.stop="resetObjectHandle('scale')" @pointerdown="beginObjectHandleDrag('scale', $event)" @pointermove="moveObjectHandleDrag" @pointerup="endObjectHandleDrag($event)" @pointercancel="cancelObjectHandleDrag($event)" @lostpointercapture="cancelObjectHandleDrag($event)" @keydown.left.prevent="stepObjectScale(1 / 1.1)" @keydown.right.prevent="stepObjectScale(1.1)">
+                <icon-arrows-diagonal :size="16" aria-hidden="true" />
+              </div>
+              <div class="objectHandle gravityHandle" :class="{ active: objectGravity }" role="button" tabindex="0" :aria-disabled="locked" :aria-pressed="objectGravity" :aria-label="objectGravity ? '受重力已开启，点击关闭' : '受重力已关闭，点击开启'" :title="objectGravity ? '受重力：开（松手下落）· 点击关闭' : '受重力：关（自由悬空）· 点击开启'" @click="toggleObjectGravity" @keydown.enter.prevent="toggleObjectGravity" @keydown.space.prevent="toggleObjectGravity">
+                <component :is="objectGravity ? IconArrowBarDown : IconFeather" :size="16" aria-hidden="true" />
+              </div>
+              </div>
+              <span v-if="handleBadge" class="handleBadge" role="status">{{ handleBadge }}</span>
+            </div>
+          </transition>
+          <transition v-bind="panelTransition">
+            <div v-if="stageError" class="stageProblem floatingPanel" role="alert">{{ stageError }}</div>
+          </transition>
+          <transition v-bind="panelTransition">
+            <div v-if="dragOver" class="dropDirection">{{ assetDragMessage }}</div>
+          </transition>
+        </div>
+      </div>
+      <aside v-show="!inspectorCollapsed && !filmPreview" class="workInspector" aria-label="当前编辑属性">
+        <transition v-bind="panelTransition">
+          <aside v-show="assetsOpen" class="assetPanel floatingPanel">
+            <button type="button" class="closeAssets" aria-label="收起素材库" @click="assetsOpen = false"><icon-x :size="16" /></button>
+            <div v-if="replaceTargets.length" class="replaceBanner" role="status"><icon-replace :size="14" /><span>点一件素材，替换所选 {{ replaceTargets.length }} 件</span><button type="button" aria-label="取消替换" title="取消替换" @click="replaceTargets = []"><icon-x :size="13" /></button></div>
+            <assetShelf :localAssets="sceneAssets" :loadModel="loadModel" :disabled="locked" @assetsLoaded="availableAssets = $event" @addSet="id => { const template = setTemplates.find(item => item.id === id); if (template) applySetTemplate(template); }" @add="asset => replaceTargets.length ? replaceWithAsset(asset) : addAsset(asset)" @import="importFile" @assetDragStart="startAssetPlacement" @assetDragMove="moveAssetPlacement" @assetDrop="dropAsset" @assetDragCancel="cancelAssetPlacement" />
+          </aside>
+        </transition>
+        <transition v-bind="panelTransition">
+          <aside v-if="editorPanel && editorPanel !== 'life'" class="editPanel floatingPanel" :class="{ terrainPanel: editorPanel === 'terrain', viewPanel: editorPanel === 'view' }" aria-label="场景内编辑">
+            <div class="panelHeading"><button v-if="editorPanel === 'object'" type="button" aria-label="返回场景物体列表" @click="openInspector('scene')"><icon-chevron-left :size="15" /></button><input v-if="editorPanel === 'object' && selectedObject" class="objectTitleInput" :value="selectedObject.name" :disabled="locked" maxlength="160" aria-label="修改物体名称" title="修改名称，回车确认" @blur="renameObject" @keydown.enter="commitObjectName" @keydown.esc="cancelObjectName" /><h2 v-else><icon-brush v-if="brushPanelOpen" :size="17" /><icon-world v-else-if="editorPanel === 'view'" :size="17" />{{ brushPanelOpen ? '画笔' : editorPanel === 'view' ? '世界' : '编辑场景' }}</h2><button v-if="editorPanel === 'terrain' || editorPanel === 'brush'" type="button" :class="{ active: !(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) }" :disabled="locked" :aria-pressed="!(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting)" :aria-label="`${(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? '暂停' : '继续'}${editorPanel === 'terrain' ? '地形' : '场景'}绘制`" :title="(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? '暂停绘制，自由浏览' : '继续绘制'" @click="togglePainting"><component :is="(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? IconPlayerPause : IconBrush" :size="16" /></button><button type="button" aria-label="收起编辑面板" title="收起 Esc" @click="closeInspector"><icon-x :size="17" /></button></div>
+            <div v-if="brushPanelOpen" class="brushPanelModes" role="group" aria-label="画笔类别">
+              <button type="button" :class="{ active: editorPanel === 'terrain' }" :aria-pressed="editorPanel === 'terrain'" :disabled="locked" @click="chooseBrushPanel('terrain')"><icon-mountain :size="15" />地形</button>
+              <button type="button" :class="{ active: editorPanel === 'brush' }" :aria-pressed="editorPanel === 'brush'" :disabled="locked" @click="chooseBrushPanel('brush')"><icon-brush :size="15" />物件</button>
+            </div>
+            <div v-if="editorPanel === 'view'" class="worldTabs" role="group" aria-label="世界设置分类">
+              <button v-for="tab in worldTabs" :key="tab.id" type="button" :class="{ active: worldTab === tab.id }" :aria-pressed="worldTab === tab.id" @click="selectWorldTab(tab.id)"><component :is="tab.icon" :size="15" stroke="1.6" />{{ tab.name }}</button>
+            </div>
+            <div class="editScroll" :class="{ worldScroll: editorPanel === 'view' }">
+              <sceneBrushPanel v-if="editorPanel === 'brush'" v-model="sceneBrushSettings" :availableAssets="brushAvailableAssets" :loadModel="loadModel" :disabled="locked" :painting="sceneBrushPainting" :status="sceneBrushStatus" @togglePainting="togglePainting" @choose="chooseSceneBrush" @assetsLoaded="mergeAvailableAssets" @selecting="sceneBrushSelecting = $event" />
+              <template v-else-if="editorPanel === 'terrain'">
+                <section class="editSection terrainBrushPanel" aria-label="地形笔刷">
+                  <div v-for="group in terrainBrushGroups" :key="group.name" class="terrainBrushGroup"><h4>{{ group.name }}</h4><div class="terrainBrushes" :class="{ shapeBrushes: group.name !== '水体', landformBrushes: group.name === '自然地形', waterBrushes: group.name === '水体' }" role="group" :aria-label="`${group.name}笔刷`"><button v-for="brush in group.brushes" :key="brush.id" type="button" :class="{ active: terrainPainting && terrainBrush === brush.id }" :disabled="locked" :aria-pressed="terrainPainting && terrainBrush === brush.id" @click="chooseTerrainBrush(brush.id)"><svg v-if="brush.profile" class="brushProfile" viewBox="0 0 36 22" fill="none" aria-hidden="true"><path :d="brush.profile" /></svg><component v-else :is="brush.icon" :size="18" stroke="1.6" /><span>{{ brush.name }}</span></button></div></div>
+                  <div v-if="selectedTerrainPaint" class="terrainPalette">
+                    <div class="paletteHeading"><span>{{ isTerrainWaterBrush ? "水体颜色" : "画笔颜色" }}</span><button type="button" :disabled="locked" @click="applyTerrainColor(selectedTerrainPaint.color)">还原</button></div>
+                    <div class="paletteColors" role="group" aria-label="画笔颜色"><button v-for="color in terrainPaletteColors" :key="color" type="button" :style="{ backgroundColor: color }" :class="{ active: terrainColor.toLowerCase() === color }" :disabled="locked" :aria-label="`使用颜色 ${color}`" :aria-pressed="terrainColor.toLowerCase() === color" @click="applyTerrainColor(color)" /><label class="customTerrainColor" title="自定义颜色"><input type="color" :value="terrainColor" :disabled="locked" aria-label="自定义画笔颜色" @focus="beginTerrainColor" @pointerdown="beginTerrainColor" @keydown.enter="beginTerrainColor" @keydown.space="beginTerrainColor" @input="previewTerrainColor" @change="commitTerrainColor" @blur="cancelTerrainColor" @keydown.esc.stop="cancelTerrainColor" /></label></div>
+                    <p class="terrainHint">用于接下来的笔触，已刷区域保持原色。</p>
+                  </div>
+                  <div class="terrainBrushGroup">
+                    <h4>地貌<span v-if="selectedTerrainSurface" class="selectedSurfaceName">{{ selectedTerrainSurface.name }}</span></h4>
+                    <div class="terrainSurfaceGroups" role="group" aria-label="地表类别"><button v-for="group in terrainSurfaceGroups" :key="group.id" type="button" :class="{ active: terrainSurfaceGroup === group.id }" :aria-pressed="terrainSurfaceGroup === group.id" :disabled="locked" @click="terrainSurfaceGroup = group.id">{{ group.name }}</button></div>
+                    <div class="terrainBrushes surfaceBrushes" role="group" aria-label="地表材质"><button v-for="surface in surfaceBrushes" :key="surface.id" type="button" :class="{ active: terrainPainting && terrainBrush === surface.brush }" :aria-pressed="terrainPainting && terrainBrush === surface.brush" :disabled="locked" @click="chooseTerrainBrush(surface.brush)"><span class="surfaceSwatch" :style="{ backgroundColor: terrainBrushColors[String(surface.id)] ?? surface.color }" aria-hidden="true" /><span>{{ surface.name }}</span></button></div>
+
+                    <p class="terrainHint">涂刷地表材质，不改变地形高度。</p>
+                  </div>
+                  <div class="brushSettings">
+                    <label class="terrainRange"><span>半径 <output>{{ terrainRadius.toFixed(1) }} <small>m</small></output></span><el-slider v-model="terrainRadius" :min="terrainMinRadius" :max="16" :step="0.5" :disabled="locked" :showTooltip="false" aria-label="地形笔刷半径" /></label>
+                    <label class="terrainRange"><span>强度 <output>{{ terrainStrength.toFixed(1) }}</output></span><el-slider v-model="terrainStrength" :min="0.1" :max="2" :step="0.1" :disabled="locked" :showTooltip="false" aria-label="地形笔刷强度" /></label>
+                    <label class="terrainRange"><span>流量 <output>{{ Math.round(terrainFlow * 100) }}<small>%</small></output></span><el-slider v-model="terrainFlow" :min="0" :max="1" :step="0.01" :disabled="locked" :showTooltip="false" aria-label="地形笔刷流量，每秒叠加量" /></label>
+                    <label class="terrainRange"><span>硬度 <output>{{ Math.round(terrainHardness * 100) }}<small>%</small></output></span><el-slider v-model="terrainHardness" :min="0" :max="1" :step="0.05" :disabled="locked" :showTooltip="false" aria-label="地形笔刷硬度" /></label>
+                    <label v-if="terrainBrush === 'flatten' || terrainBrush === 'ramp'" class="terrainTargetField"><span>{{ terrainBrush === 'ramp' ? '坡道终点高度' : '目标高度' }}</span><span class="numberWithUnit"><input type="number" :value="terrainTargetHeight" min="-12" max="40" step="any" :disabled="locked" :aria-label="terrainBrush === 'ramp' ? '坡道终点高度' : '定高目标高度'" @change="changeTerrainTargetHeight" /><span>m</span></span></label>
+                  </div>
+                  <p class="terrainHint">{{ terrainPainting ? '左键绘制 · [ ] 调半径 · Esc 取消本笔' : '按住右键环视，选择笔刷继续绘制' }}</p>
+                  <p class="terrainHint">{{ isTerrainWaterBrush ? "流量越低，河道开挖与水域形成越慢。" : "流量越低叠加越慢；停留或反复涂刷逐渐加深。" }}</p>
+                  <p v-if="terrainBrush === 'auto'" class="terrainHint">向上拖动抬高，向下拖动降低。</p>
+                  <p v-else-if="terrainBrush === 'ramp'" class="terrainHint">起笔处作为起点，拖出通往目标高度的直线坡道。</p>
+                  <p v-else-if="terrainBrush === 'terrace'" class="terrainHint">将已有山坡整理为梯级，半径越大台阶越高。</p>
+                  <p v-if="terrainBrush === 'river'" class="terrainHint">点按形成湖泊，拖动沿地势由高向低绘制河流。水体颜色用于本笔覆盖的水域。</p>
+                </section>
+              </template>
+              <template v-else-if="editorPanel === 'view'">
+                <sceneAssetsPanel v-if="worldTab === 'assets'" :objects="modelValue.objects" :groups="modelValue.objectGroups" :selectedIds="selectedObjectIds" :disabled="locked" @select="selectObjects" @focus="viewport?.focusObjects($event)" @remove="removeObjects" @removeGroup="removeObjectGroup" @group="groupSelectedObjects" @ungroup="ungroupObjects" @renameGroup="renameObjectGroup" />
+                <div v-show="worldTab === 'space'" class="worldTabContent" role="region" aria-label="空间设置">
+                  <section class="editSection worldSizeSection">
+                    <div class="sectionHeading"><h3>世界大小</h3><output>{{ worldSize }} × {{ worldSize }} <small>m</small></output></div>
+                    <div class="worldSizeField"><label for="worldSizeInput">边长</label><div class="worldSizeInput"><input id="worldSizeInput" v-model="worldSizeInput" type="number" :min="worldSizeLimits.min" :max="worldSizeLimits.max" step="any" :disabled="locked" aria-label="世界边长" @keydown.enter.prevent="applyWorldSize" /><span>m</span></div><button type="button" :disabled="locked || !worldSizeValid || Number(worldSizeInput) === worldSize" @click="applyWorldSize">应用</button></div>
+                  </section>
+                  <section class="editSection spaceAtmosphere">
+                    <div class="sectionHeading"><h3>空气透视</h3><el-switch :modelValue="atmosphere.enabled" :disabled="locked" aria-label="空气透视" @update:modelValue="value => updateAtmosphere({ enabled: Boolean(value) })" /></div>
+                    <div v-if="atmosphere.enabled" @pointerdown.capture="beginAtmosphereEdit" @keydown.capture="beginAtmosphereEdit">
+                      <label v-for="field in atmosphereFields" :key="field.key" class="terrainRange"><span>{{ field.name }}<output>{{ field.percent ? Math.round(atmosphere[field.key] * 100) : atmosphere[field.key] }}<small>{{ field.percent ? '%' : 'm' }}</small></output></span><el-slider :modelValue="atmosphere[field.key]" :min="field.min" :max="field.max" :step="field.step" :disabled="locked" :showTooltip="false" :aria-label="`空气透视${field.name}`" @update:modelValue="value => previewAtmosphere({ [field.key]: Number(value) })" @change="commitAtmosphereDraft" /></label>
+                      <label class="lightingColor"><span>散射颜色</span><output>{{ atmosphere.color }}</output><input type="color" :value="atmosphere.color" :disabled="locked" aria-label="空气透视散射颜色" @focus="beginAtmosphereEdit" @input="previewAtmosphere({ color: ($event.target as HTMLInputElement).value })" @change="commitAtmosphereDraft" /></label>
+                    </div>
+                  </section>
+                  <section class="editSection spaceDisplay"><h3>显示效果</h3><div class="worldGridToggle"><span>地面网格</span><el-switch :modelValue="modelValue.gridVisible" :disabled="locked" aria-label="显示网格" @update:modelValue="value => commit({ ...modelValue, gridVisible: Boolean(value) })" /></div><div v-for="option in spaceDisplayOptions" :key="option.key" class="worldGridToggle"><span>{{ option.name }}</span><el-switch :modelValue="modelValue.display?.[option.key] ?? option.defaultValue" :disabled="locked" :aria-label="option.name" @update:modelValue="value => updateSpaceDisplay(option.key, Boolean(value))" /></div></section>
+                </div>
+                <div v-show="worldTab === 'time'" class="worldTabContent" role="region" aria-label="时间与天象设置">
+                  <worldTimePanel :modelValue="displayTime" :disabled="locked" @begin="beginTimeEdit" @preview="previewTime" @commit="commitTimeDraft" @update="updateTime" />
+                </div>
+                <div v-show="worldTab === 'weather'" class="worldTabContent" role="region" aria-label="天气设置">
+                  <section class="editSection weatherSection">
+                    <div class="sectionHeading"><h3>天气叠加</h3><button type="button" :disabled="locked || !activeWeatherLayers.length" @click="clearWeatherLayers">清空</button></div>
+                    <p class="worldHint">{{ effectiveRain > 0 ? `${rainLevel} · ` : '' }}选择效果后可独立调整强度。</p>
+                    <div v-for="group in weatherGroups" :key="group.id" class="weatherGroup">
+                      <h4>{{ group.name }}</h4>
+                      <div class="weatherOptions" role="group" :aria-label="`${group.name}，可叠加`"><button v-for="layer in weatherLayerOptions.filter(layer => layer.group === group.id)" :key="layer.key" type="button" :class="{ active: weatherLayers[layer.key] > 0 }" :aria-pressed="weatherLayers[layer.key] > 0" :disabled="locked" @click="toggleWeatherLayer(layer.key)"><component :is="layer.icon" :size="21" stroke="1.5" /><span>{{ layer.name }}</span></button></div>
+                      <div class="weatherLayers" @pointerdown.capture="beginWeatherEdit" @keydown.capture="beginWeatherEdit"><label v-for="layer in activeWeatherLayers.filter(layer => layer.group === group.id)" :key="layer.key" class="layerIntensity"><span>{{ layer.strengthLabel }}</span><el-slider :modelValue="weatherLayers[layer.key]" :min="0" :max="1" :step="0.05" :disabled="locked" :showTooltip="false" :aria-label="`${layer.name}强度`" @update:modelValue="value => previewWeatherLayers({ ...weatherLayers, [layer.key]: Number(value) })" @change="commitWeatherDraft" /><output>{{ Math.round(weatherLayers[layer.key] * 100) }}<small>%</small></output></label></div>
+                    </div>
+                    <div v-if="weatherLayers.aurora > 0" class="auroraSettings" @pointerdown.capture="beginWeatherEdit" @keydown.capture="beginWeatherEdit">
+                      <label class="lightingColor"><span>极光颜色</span><output>{{ weather.auroraColor ?? '#7ce8b7' }}</output><input type="color" :value="weather.auroraColor ?? '#7ce8b7'" :disabled="locked" aria-label="极光颜色" @focus="beginWeatherEdit" @input="previewWeather({ auroraColor: ($event.target as HTMLInputElement).value })" @change="commitWeatherDraft" /></label>
+                      <label class="terrainRange"><span>极光方位<output>{{ Math.round(weather.auroraDirection ?? 270) }}<small>°</small></output></span><el-slider :modelValue="weather.auroraDirection ?? 270" :min="0" :max="360" :step="1" :disabled="locked" :showTooltip="false" aria-label="极光方位" @update:modelValue="value => previewWeather({ auroraDirection: Number(value) })" @change="commitWeatherDraft" /></label>
+                    </div>
+                    <p class="worldHint">极光和流星在夜间显现，云雾会遮挡；彩虹在太阳较低时出现于背太阳方向。</p>
+                  </section>
+                  <section class="editSection weatherSection weatherTuning" @pointerdown.capture="beginWeatherEdit" @keydown.capture="beginWeatherEdit">
+                    <h3>强度与风</h3>
+                    <label class="terrainRange"><span>总强度 <output>{{ Math.round(weather.intensity * 100) }}<small>%</small></output></span><el-slider :modelValue="weather.intensity" :min="0" :max="1" :step="0.05" :disabled="locked" :showTooltip="false" aria-label="天气总强度" @update:modelValue="value => previewWeather({ intensity: Number(value) })" @change="commitWeatherDraft" /></label>
+                    <label class="terrainRange"><span><span class="fieldWithIcon"><icon-wind :size="14" />风力</span><output>{{ Math.round(weather.wind * 100) }}<small>%</small></output></span><el-slider :modelValue="weather.wind" :min="0" :max="1" :step="0.05" :disabled="locked" :showTooltip="false" aria-label="风力" @update:modelValue="value => previewWeather({ wind: Number(value) })" @change="commitWeatherDraft" /></label>
+                    <label class="windDirectionField"><span>风向（吹向）</span><select :value="weather.windDirection ?? 45" :disabled="locked" aria-label="风向，风吹向的方向" @change="updateWeather({ windDirection: Number(($event.target as HTMLSelectElement).value) })"><option v-for="direction in windDirectionOptions" :key="direction.value" :value="direction.value">{{ direction.label }}</option></select></label>
+                    <p class="worldHint">风会带动降水、扬尘和植被；沙尘暴、暴风雪会增强风场并降低能见度。</p>
+                  </section>
+                </div>
+                <div v-show="worldTab === 'lighting'" class="worldTabContent" role="region" aria-label="光照设置">
+                  <section class="editSection weatherSection lightingSection" @pointerdown.capture="beginWeatherEdit" @keydown.capture="beginWeatherEdit">
+                    <div class="sectionHeading"><h3>光照</h3><button type="button" :disabled="locked || !weather.lighting" title="恢复当前时段的默认光照" @click="updateWeather({ lighting: undefined })">重置</button></div>
+                    <div class="moodPresets" role="group" aria-label="光线氛围"><button v-for="mood in moodPresets" :key="mood.name" type="button" :disabled="locked" :title="mood.title" @click="applyMood(mood)">{{ mood.name }}</button></div>
+                    <div class="lightingGroup">
+                      <h4>主光</h4>
+                      <label v-for="field in sunlightFields" :key="field.key" class="terrainRange"><span>{{ field.name }}<output>{{ field.unit === '°' ? Math.round(weatherLighting[field.key] * 10) / 10 : round(weatherLighting[field.key]) }}<small>{{ field.unit }}</small></output></span><el-slider :modelValue="weatherLighting[field.key]" :min="field.min" :max="field.max" :step="field.step" :disabled="locked" :showTooltip="false" :aria-label="field.name" @update:modelValue="value => previewLighting({ [field.key]: Number(value) })" @change="commitWeatherDraft" /></label>
+                      <label class="lightingColor"><span>主光颜色</span><output>{{ weatherLighting.sunColor }}</output><input type="color" :value="weatherLighting.sunColor" :disabled="locked" aria-label="主光颜色" @focus="beginWeatherEdit" @input="previewLighting({ sunColor: ($event.target as HTMLInputElement).value })" @change="commitWeatherDraft" /></label>
+                      <p class="lightingHint">光源来向：0° 东，90° 南，180° 西，270° 北。</p>
+                  </div>
+                  <div class="lightingGroup">
+                    <h4>环境</h4>
+                    <label v-for="field in environmentLightFields" :key="field.key" class="terrainRange"><span>{{ field.name }}<output>{{ round(weatherLighting[field.key]) }}</output></span><el-slider :modelValue="weatherLighting[field.key]" :min="field.min" :max="field.max" :step="field.step" :disabled="locked" :showTooltip="false" :aria-label="field.name" @update:modelValue="value => previewLighting({ [field.key]: Number(value) })" @change="commitWeatherDraft" /></label>
+                    <label class="lightingColor"><span>补光颜色</span><output>{{ weatherLighting.ambientColor }}</output><input type="color" :value="weatherLighting.ambientColor" :disabled="locked" aria-label="补光颜色" @focus="beginWeatherEdit" @input="previewLighting({ ambientColor: ($event.target as HTMLInputElement).value })" @change="commitWeatherDraft" /></label>
+                  </div>
+                  <div class="lightingGroup">
+                    <h4>成像与天气</h4>
+                    <label v-for="field in lightingResponseFields" :key="field.key" class="terrainRange"><span>{{ field.name }}<output>{{ field.key === 'weatherInfluence' ? Math.round(weatherLighting[field.key] * 100) : round(weatherLighting[field.key]) }}<small>{{ field.unit }}</small></output></span><el-slider :modelValue="weatherLighting[field.key]" :min="field.min" :max="field.max" :step="field.step" :disabled="locked" :showTooltip="false" :aria-label="field.name" @update:modelValue="value => previewLighting({ [field.key]: Number(value) })" @change="commitWeatherDraft" /></label>
+                    <p class="lightingHint">云雨、雪与雾会影响最终亮度和色调。联动为 0% 时保持手动光照，未调整的光照项跟随时段。</p>
+                  </div>
+                </section>
+                </div>
+              </template>
+              <template v-else>
+                <section class="editSection sceneObjects"><div v-for="object in modelValue.objects" :key="object.id" class="sceneObjectRow" :class="{ selected: subjectId === object.id }"><button type="button" :disabled="locked" @click="selectObject(object.id)"><icon-package :size="16" /><span>{{ object.name }}</span><icon-chevron-right :size="14" /></button><button type="button" :disabled="locked" :aria-label="`${object.visible ? '隐藏' : '显示'}${object.name}`" @click="updateObject(object.id, { visible: !object.visible })"><component :is="object.visible ? IconEye : IconEyeOff" :size="16" /></button></div></section>
+              </template>
+            </div>
+          </aside>
+        </transition>
+        <section v-if="!assetsOpen && editorPanel === 'life'" class="performanceInspector">
+          <header class="panelHeading"><h2>编辑属性</h2><button type="button" aria-label="收起编辑属性" @click="inspectorCollapsed = true"><icon-chevron-right :size="16" /></button></header>
+          <div class="performanceInspectorBody">
+            <transition v-bind="panelTransition">
+              <cameraAnchorEditor v-if="anchorEditor && !selectedPointEditor && !keyEditor" :key="anchorEditor.key" :name="anchorEditor.name" :color="anchorEditor.color" :index="anchorEditor.index" :total="anchorEditor.total" :height="anchorEditor.height" :disabled="cameraLocked"
+                @update="updateCameraAnchor" @remove="removeCameraAnchor" @close="closeCameraAnchor" />
+            </transition>
+            <transition v-bind="panelTransition">
+              <cameraKeyEditor v-if="keyEditor && !selectedPointEditor" :key="keyEditor.key" :name="keyEditor.name" :color="keyEditor.color" :time="keyEditor.time" :values="keyEditor.values" :disabled="cameraLocked"
+                @update="updateShotKey" @remove="removeShotKey" @close="closeShotKey" />
+            </transition>
+            <transition v-bind="panelTransition">
+              <performancePointEditor v-if="selectedPointEditor" :key="selectedPointEditor.key" class="performancePointCard" :name="selectedPointEditor.name" :color="selectedPointEditor.color" :index="selectedPointEditor.index" :total="selectedPointEditor.total" :arrival="selectedPointEditor.arrival" :dwell="selectedPointEditor.dwell" :speed="selectedPointEditor.speed" :height="selectedPointEditor.height" :eventText="selectedPointEditor.eventText" :inertia="selectedPointEditor.inertia" :teleportNext="selectedPointEditor.teleportNext" :clipRoute="selectedPointEditor.clipRoute" :followLine="selectedPointEditor.followLine" @updateFollowLine="changeFollowLine" :parkour="selectedPointEditor.parkour" @updateParkour="changeParkour" :incomingTeleport="selectedPointEditor.incomingTeleport" :disabled="locked" @updateArrival="changePointArrival" @updateDwell="changePointDwell" @updateSpeed="changePointSpeed" @updateHeight="changePointHeight" @updateEventText="changePointEventText" @updateInertia="changePointInertia" @updateTeleport="changePointTeleport" @remove="removeSelectedPoint" @close="closePointEditor" />
+            </transition>
+            <div v-if="!selectedPointEditor && !keyEditor && !anchorEditor" class="inspectorDetails">
+              <template v-if="selectedTrackId">
+                <strong>{{ timelineTracks.find(track => track.id === selectedTrackId)?.name || selectedObject?.name || '动线' }}</strong>
+                <p>选中动线锚点，调整到达时间、停靠、速度和关键事件。</p>
+              </template>
+              <template v-else-if="monitorCamera">
+                <div class="cameraSummary">
+                  <i class="cameraDot" :style="{ backgroundColor: cameraColor(monitorCamera.id) }" />
+                  <strong>{{ monitorCamera.name }}</strong>
+                  <span>{{ monitorRangeLabel }}</span>
+                </div>
+                <div v-if="monitorFraming" class="cameraMeta">
+                  <span>{{ describeShotSize(monitorCamera, viewfinderFocalLength) }}</span>
+                  <span>{{ describeCameraAngle(monitorFraming) }}</span>
+                  <span>{{ describeMovement(monitorCamera, editTake) }}</span>
+                </div>
+                <label class="cameraFocal"><span>焦段（mm）</span><el-input-number :modelValue="Math.round(viewfinderFocalLength)" :min="12" :max="200" :step="1" size="small" controlsPosition="right" :disabled="cameraLocked" aria-label="焦段毫米" @change="value => setInspectorFocal(Number(value))" /></label>
+                <cameraShotControls v-if="editTake" :disabled="cameraLocked" :shake="editTake.shake ?? 0" :shakeRate="editTake.shakeRate ?? 1" :easeInOut="editTake.easing !== 'linear'" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" @cameraMove="applyCameraMove" @shotFeel="setShotFeel" />
+                <div class="cameraInspectorActions">
+                  <button type="button" :disabled="cameraLocked" @click="setWorkspaceView('camera')"><icon-video :size="15" />取景</button>
+                  <button type="button" :disabled="cameraLocked || !editTake" :class="{ active: cameraPathDrawing }" @click="toggleCameraPathDrawing"><icon-route :size="15" />画轨迹</button>
+                  <button type="button" :disabled="cameraLocked || !editTake" @click="addShotKeyAtPlayhead"><icon-keyframe :size="15" />加点</button>
+                  <button type="button" :disabled="cameraLocked" :class="{ active: !!activeTrack || trackPicking }" @click="toggleCameraTracking"><icon-target :size="15" />跟踪</button>
+                  <button v-if="editTake?.path" type="button" :disabled="cameraLocked" @click="clearCameraPath">清除轨迹</button>
+                </div>
+              </template>
+              <template v-else>
+                <strong>暂无机位或动线</strong>
+                <p>添加机位，或在场景中添加物体后编排动线。</p>
+                <button class="emptyInspectorAction" type="button" :disabled="cameraLocked" @click="addCamera"><icon-camera-plus :size="15" />添加机位</button>
+              </template>
+            </div>
+          </div>
+        </section>
+        <section v-else-if="!assetsOpen && !editorPanel" class="emptyInspector">
+          <header class="panelHeading"><h2>编辑属性</h2><button type="button" aria-label="收起编辑属性" @click="inspectorCollapsed = true"><icon-chevron-right :size="16" /></button></header>
+          <div class="inspectorDetails">
+            <strong>{{ selectedObject?.name ?? "暂无选中对象" }}</strong>
+            <p>{{ selectedObject ? "打开物体属性以调整位置、旋转和缩放。" : "选择场景物体、镜头或锚点后编辑属性。" }}</p>
+            <button v-if="selectedObject" class="emptyInspectorAction" type="button" :disabled="locked" @click="openInspector('object')">编辑物体</button>
+            <button v-else class="emptyInspectorAction" type="button" @click="toggleAssets"><icon-package :size="15" />添加素材</button>
+          </div>
+        </section>
+      </aside>
     </div>
-    <div v-else-if="editorPanel === 'life' && !selectedPointEditor && !selectedCameraId && !filmPreview && !selectedPerformanceRoute && (subjectId || !timelineTracks.length)" class="drawRouteHint floatingPanel" role="note">按住物体拖出路线</div>
-    <div v-else-if="editorPanel === 'life' && !selectedPointEditor && !selectedCameraId && !filmPreview && selectedTrackId && timelineTracks.some(track => track.id === selectedTrackId && track.controller !== 'object')" class="drawRouteHint floatingPanel" role="note">拖点改位置 · 拖线加点 · 双击删点 · 拖终点外的小点接着画</div>
-
     <transition v-bind="panelTransition">
-      <div v-if="selectedObject && selectedObjectIds.length < 2 && objectAnchor && editorPanel !== 'life' && editorPanel !== 'terrain' && !(editorPanel === 'brush' && sceneBrushPainting)" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="选中物体操作">
-        <button v-if="!nameEditing" type="button" class="objectNameButton" :disabled="locked" title="点击改名" @click="startObjectNameEdit"><span class="objectNameText">{{ selectedObject.name }}</span></button>
-        <input v-else ref="nameInput" v-model="nameDraft" class="objectNameInput" maxlength="160" :disabled="locked" aria-label="修改物体名称" title="回车确认，Esc 取消" @blur="commitObjectNameEdit" @keydown.enter.prevent="commitObjectNameEdit" @keydown.esc.prevent.stop="cancelObjectNameEdit" />
-        <label v-if="selectedObject.asset.kind === 'primitive'" class="toolbarColor" :title="`物体颜色 ${selectedObject.color}`">
-          <input type="color" :value="selectedObject.color" :disabled="locked" aria-label="物体颜色" @change="updateObject(selectedObject.id, { color: ($event.target as HTMLInputElement).value })" />
-          <span :style="{ backgroundColor: selectedObject.color }" aria-hidden="true" />
-        </label>
-        <button type="button" :disabled="locked" title="编辑此物体的演绎动线（E）" aria-keyshortcuts="E" @click="editObjectPerformance">动线<kbd>E</kbd></button>
-        <span class="toolbarDivider" />
-        <button type="button" :disabled="locked" aria-label="交给助手" title="交给助手，围绕这个物体继续修改" @click="handToAssistant"><icon-sparkles :size="17" /></button>
-        <button type="button" :disabled="locked" :aria-label="selectedObject.visible ? '隐藏物体' : '显示物体'" :aria-pressed="selectedObject.visible" :title="selectedObject.visible ? '隐藏物体（眼睛）' : '显示物体（眼睛）'" @click="toggleObjectVisibility"><component :is="selectedObject.visible ? IconEye : IconEyeOff" :size="17" /></button>
-        <button type="button" :disabled="locked" aria-label="聚焦选中物体" title="聚焦 F" @click="viewport?.focus(subjectId)"><icon-focus-centered :size="17" /></button>
-        <button v-if="selectedObject.asset.shape === 'person'" type="button" :disabled="locked" aria-label="换成骨骼人物" title="设为主角：换成骨骼人物，能做肢体动作；位置、朝向、动线和机位跟拍都保留" @click="promoteToRigged"><icon-user-star :size="17" /></button>
-        <button type="button" :disabled="locked" :class="{ active: !!replaceTargets.length }" aria-label="替换素材" title="替换素材：再去素材库点一件，换掉这件；位置、朝向、缩放、动线都保留" @click="beginReplace([subjectId])"><icon-replace :size="17" /></button>
-        <button type="button" :disabled="locked" aria-label="复制物体" title="复制 Ctrl+D" @click="duplicateObject"><icon-copy :size="17" /></button>
-        <button type="button" :disabled="locked" aria-label="移除场景物体" title="移除 Delete" @click="removeObject"><icon-trash :size="17" /></button>
-      </div>
+      <performanceTimeline v-if="timelineVisible && !filmPreview" :folders="modelValue.timeline?.folders ?? []" :snapping="timelineSnapping" @update:folders="updateTimelineFolders" @update:snapping="setTimelineSnapping" :cameras="studioCameras" :selectedCameraId="selectedCameraId" :selectedShotId="selectedShotId" :clock="timelineClock" @addCamera="addCamera" @autoCoverage="(script, pace) => coverScript(script, pace)" @fixLineTiming="fixLineTiming" :canExportFrames="!!exportCanvas" :exportHint="exportHint" :upstreamScript="upstreamText ?? ''" @selectCamera="selectCamera" @createShot="createCameraShot" @changeShot="changeCameraShot" @removeShot="removeCameraShot" @removeCamera="removeCamera" @pickProgram="pickProgramCamera" @splitShot="splitCameraShotAt" @splitClip="splitPerformanceClipAt" @moveItems="moveTimelineItems" :selectedShotKey="selectedShotKey?.keyId ?? ''" @addShotKey="addShotKey" @selectShotKey="selectShotKey" @moveShotKey="moveShotKey" @removeShotKey="removeShotKey" @removeItems="removeTimelineItems" @renameCamera="renameCamera" @toggleCamera="toggleCameraEnabled" @duplicateItems="duplicateTimelineItems" :height="timelineHeight" @update:height="setTimelineHeight" v-model:collapsed="timelineCollapsed" class="timelinePanel floatingPanel" :tracks="timelineTracks" :objects="aiPreviewDocument?.objects ?? modelValue.objects" :groups="aiPreviewDocument?.objectGroups ?? modelValue.objectGroups" :worldSeconds="timelineWorldSeconds" :starts="timelineStarts" :range="lifeStatus.playbackRange" :selectedTrackId="selectedTrackId" :selectedPoint="selectedPerformancePoint" :selectedClipId="selectedPerformanceClipId" :disabled="locked || !!performanceDraft" :running="timelineRunning" :completed="timelineCompleted" @change="changeTimelineTrack" @selectClip="selectPerformanceClip" @removeClip="removePerformanceClip" @remove="removePerformanceTrack" @select="selectPerformance" @togglePlayback="toggleTimelinePlayback" @seek="seekTimeline" />
     </transition>
     <transition v-bind="panelTransition">
-      <div v-if="selectedObjectIds.length > 1 && objectAnchor" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="多选物体操作"><span>已选 {{ selectedObjectIds.length }} 件</span><button v-if="selectedObjectGroup" type="button" :disabled="locked" title="编辑整组演绎动线" @click="editObjectPerformance">动线</button><button type="button" :disabled="locked" title="聚焦 F" @click="viewport?.focusObjects(selectedObjectIds)"><icon-focus-centered :size="16" />聚焦</button><button type="button" :disabled="locked" title="打组 Ctrl+G" @click="groupSelectedObjects"><icon-package :size="16" />打组</button><button type="button" :disabled="locked" :class="{ active: !!replaceTargets.length }" title="替换素材：再去素材库点一件，所选全部换成它" @click="beginReplace(selectedObjectIds)"><icon-replace :size="16" />替换</button><button type="button" :disabled="locked" title="复制 Ctrl+D" @click="duplicateObjects"><icon-copy :size="16" />复制</button><button type="button" :disabled="locked" title="删除 Delete" @click="removeObjects(selectedObjectIds)"><icon-trash :size="16" />删除</button></div>
-      <div v-else-if="selectedTerrainTree !== null && objectAnchor && !(editorPanel === 'terrain' && terrainPainting) && !(editorPanel === 'brush' && sceneBrushPainting)" class="selectionToolbar floatingPanel" :ref="measureToolbar" :style="toolbarStyle" aria-label="选中森林树木操作">
-        <strong>森林树木</strong><span class="toolbarDivider" />
-        <button type="button" :disabled="locked" aria-label="聚焦选中树木" title="聚焦 F" @click="focusTerrainTree"><icon-focus-centered :size="17" /></button>
-        <button type="button" :disabled="locked" aria-label="删除选中树木" title="删除 Delete" @click="removeTerrainTree"><icon-trash :size="17" /></button>
-      </div>
-    </transition>
-
-    <transition v-bind="panelTransition">
-      <div v-if="showObjectHandles" class="objectHandles" :style="objectHandleStyle" aria-label="悬浮调整手柄">
-        <div class="objectHandle heightHandle" :class="{ active: handleDrag?.kind === 'height' }" role="button" tabindex="0" :aria-disabled="locked" aria-label="上下拖动手柄调整底部高度；点击上半升高，下半降低" title="上下拖动调整高度；点击上半升高 0.1 m，下半降低 0.1 m" @pointerdown="beginObjectHandleDrag('height', $event)" @pointermove="moveObjectHandleDrag" @pointerup="endObjectHandleDrag($event)" @pointercancel="cancelObjectHandleDrag($event)" @lostpointercapture="cancelObjectHandleDrag($event)" @keydown.up.prevent="stepObjectHeight(0.1)" @keydown.down.prevent="stepObjectHeight(-0.1)">
-          <icon-chevron-up :size="15" aria-hidden="true" />
-          <icon-chevron-down :size="15" aria-hidden="true" />
-        </div>
-        <div class="objectHandleRow">
-        <div class="objectHandle rotateHandle" :class="{ active: handleDrag?.kind === 'rotate' }" role="button" tabindex="0" :aria-disabled="locked" aria-label="左右拖动水平旋转物体，每次一度；单击旋转一度，双击还原" title="左右拖动水平旋转（Y，每次一度）；单击旋转 1°；双击还原" @dblclick.prevent.stop="resetObjectHandle('rotate')" @pointerdown="beginObjectHandleDrag('rotate', $event)" @pointermove="moveObjectHandleDrag" @pointerup="endObjectHandleDrag($event)" @pointercancel="cancelObjectHandleDrag($event)" @lostpointercapture="cancelObjectHandleDrag($event)" @keydown.left.prevent="stepObjectRotation(-1)" @keydown.right.prevent="stepObjectRotation(1)">
-          <icon-rotate :size="16" aria-hidden="true" />
-        </div>
-        <div class="objectHandle tiltHandle" :class="{ active: handleDrag?.kind === 'tilt' }" role="button" tabindex="0" :aria-disabled="locked" aria-label="上下拖动前后倾斜、左右拖动左右侧倾，每次一度；单击向前倾斜一度，双击还原" title="上下拖动前后倾斜（X）、左右拖动左右侧倾（Z），每次一度；单击向前倾斜 1°；双击还原" @dblclick.prevent.stop="resetObjectHandle('tilt')" @pointerdown="beginObjectHandleDrag('tilt', $event)" @pointermove="moveObjectHandleDrag" @pointerup="endObjectHandleDrag($event)" @pointercancel="cancelObjectHandleDrag($event)" @lostpointercapture="cancelObjectHandleDrag($event)" @keydown.up.prevent="stepObjectTilt('x', 1)" @keydown.down.prevent="stepObjectTilt('x', -1)" @keydown.left.prevent="stepObjectTilt('z', -1)" @keydown.right.prevent="stepObjectTilt('z', 1)">
-          <icon-tilt-shift :size="16" aria-hidden="true" />
-        </div>
-        <div class="objectHandle scaleHandle" :class="{ active: handleDrag?.kind === 'scale' }" role="button" tabindex="0" :aria-disabled="locked" aria-label="左右或上下拖动等比缩放物体；单击放大一成，双击还原" title="拖动等比缩放（右/上放大，左/下缩小）；单击放大 10%；双击还原原始大小" @dblclick.prevent.stop="resetObjectHandle('scale')" @pointerdown="beginObjectHandleDrag('scale', $event)" @pointermove="moveObjectHandleDrag" @pointerup="endObjectHandleDrag($event)" @pointercancel="cancelObjectHandleDrag($event)" @lostpointercapture="cancelObjectHandleDrag($event)" @keydown.left.prevent="stepObjectScale(1 / 1.1)" @keydown.right.prevent="stepObjectScale(1.1)">
-          <icon-arrows-diagonal :size="16" aria-hidden="true" />
-        </div>
-        <div class="objectHandle gravityHandle" :class="{ active: objectGravity }" role="button" tabindex="0" :aria-disabled="locked" :aria-pressed="objectGravity" :aria-label="objectGravity ? '受重力已开启，点击关闭' : '受重力已关闭，点击开启'" :title="objectGravity ? '受重力：开（松手下落）· 点击关闭' : '受重力：关（自由悬空）· 点击开启'" @click="toggleObjectGravity" @keydown.enter.prevent="toggleObjectGravity" @keydown.space.prevent="toggleObjectGravity">
-          <component :is="objectGravity ? IconArrowBarDown : IconFeather" :size="16" aria-hidden="true" />
-        </div>
-        </div>
-        <span v-if="handleBadge" class="handleBadge" role="status">{{ handleBadge }}</span>
-      </div>
-    </transition>
-
-    <transition v-bind="panelTransition">
-      <aside v-if="editorPanel && editorPanel !== 'life'" class="editPanel floatingPanel" :class="{ terrainPanel: editorPanel === 'terrain', viewPanel: editorPanel === 'view' }" aria-label="场景内编辑">
-        <div class="panelHeading"><button v-if="editorPanel === 'object'" type="button" aria-label="返回场景物体列表" @click="openInspector('scene')"><icon-chevron-left :size="15" /></button><input v-if="editorPanel === 'object' && selectedObject" class="objectTitleInput" :value="selectedObject.name" :disabled="locked" maxlength="160" aria-label="修改物体名称" title="修改名称，回车确认" @blur="renameObject" @keydown.enter="commitObjectName" @keydown.esc="cancelObjectName" /><h2 v-else><icon-brush v-if="brushPanelOpen" :size="17" /><icon-world v-else-if="editorPanel === 'view'" :size="17" />{{ brushPanelOpen ? '画笔' : editorPanel === 'view' ? '世界' : '编辑场景' }}</h2><button v-if="editorPanel === 'terrain' || editorPanel === 'brush'" type="button" :class="{ active: !(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) }" :disabled="locked" :aria-pressed="!(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting)" :aria-label="`${(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? '暂停' : '继续'}${editorPanel === 'terrain' ? '地形' : '场景'}绘制`" :title="(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? '暂停绘制，自由浏览' : '继续绘制'" @click="togglePainting"><component :is="(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? IconPlayerPause : IconBrush" :size="16" /></button><button type="button" aria-label="收起编辑面板" title="收起 Esc" @click="closeInspector"><icon-x :size="17" /></button></div>
-        <div v-if="brushPanelOpen" class="brushPanelModes" role="group" aria-label="画笔类别">
-          <button type="button" :class="{ active: editorPanel === 'terrain' }" :aria-pressed="editorPanel === 'terrain'" :disabled="locked" @click="chooseBrushPanel('terrain')"><icon-mountain :size="15" />地形</button>
-          <button type="button" :class="{ active: editorPanel === 'brush' }" :aria-pressed="editorPanel === 'brush'" :disabled="locked" @click="chooseBrushPanel('brush')"><icon-brush :size="15" />物件</button>
-        </div>
-        <div v-if="editorPanel === 'view'" class="worldTabs" role="group" aria-label="世界设置分类">
-          <button v-for="tab in worldTabs" :key="tab.id" type="button" :class="{ active: worldTab === tab.id }" :aria-pressed="worldTab === tab.id" @click="selectWorldTab(tab.id)"><component :is="tab.icon" :size="15" stroke="1.6" />{{ tab.name }}</button>
-        </div>
-        <div class="editScroll" :class="{ worldScroll: editorPanel === 'view' }">
-          <sceneBrushPanel v-if="editorPanel === 'brush'" v-model="sceneBrushSettings" :availableAssets="brushAvailableAssets" :loadModel="loadModel" :disabled="locked" :painting="sceneBrushPainting" :status="sceneBrushStatus" @togglePainting="togglePainting" @choose="chooseSceneBrush" @assetsLoaded="mergeAvailableAssets" @selecting="sceneBrushSelecting = $event" />
-          <template v-else-if="editorPanel === 'terrain'">
-            <section class="editSection terrainBrushPanel" aria-label="地形笔刷">
-              <div v-for="group in terrainBrushGroups" :key="group.name" class="terrainBrushGroup"><h4>{{ group.name }}</h4><div class="terrainBrushes" :class="{ shapeBrushes: group.name !== '水体', landformBrushes: group.name === '自然地形', waterBrushes: group.name === '水体' }" role="group" :aria-label="`${group.name}笔刷`"><button v-for="brush in group.brushes" :key="brush.id" type="button" :class="{ active: terrainPainting && terrainBrush === brush.id }" :disabled="locked" :aria-pressed="terrainPainting && terrainBrush === brush.id" @click="chooseTerrainBrush(brush.id)"><svg v-if="brush.profile" class="brushProfile" viewBox="0 0 36 22" fill="none" aria-hidden="true"><path :d="brush.profile" /></svg><component v-else :is="brush.icon" :size="18" stroke="1.6" /><span>{{ brush.name }}</span></button></div></div>
-              <div v-if="selectedTerrainPaint" class="terrainPalette">
-                <div class="paletteHeading"><span>{{ isTerrainWaterBrush ? "水体颜色" : "画笔颜色" }}</span><button type="button" :disabled="locked" @click="applyTerrainColor(selectedTerrainPaint.color)">还原</button></div>
-                <div class="paletteColors" role="group" aria-label="画笔颜色"><button v-for="color in terrainPaletteColors" :key="color" type="button" :style="{ backgroundColor: color }" :class="{ active: terrainColor.toLowerCase() === color }" :disabled="locked" :aria-label="`使用颜色 ${color}`" :aria-pressed="terrainColor.toLowerCase() === color" @click="applyTerrainColor(color)" /><label class="customTerrainColor" title="自定义颜色"><input type="color" :value="terrainColor" :disabled="locked" aria-label="自定义画笔颜色" @focus="beginTerrainColor" @pointerdown="beginTerrainColor" @keydown.enter="beginTerrainColor" @keydown.space="beginTerrainColor" @input="previewTerrainColor" @change="commitTerrainColor" @blur="cancelTerrainColor" @keydown.esc.stop="cancelTerrainColor" /></label></div>
-                <p class="terrainHint">用于接下来的笔触，已刷区域保持原色。</p>
-              </div>
-              <div class="terrainBrushGroup">
-                <h4>地貌<span v-if="selectedTerrainSurface" class="selectedSurfaceName">{{ selectedTerrainSurface.name }}</span></h4>
-                <div class="terrainSurfaceGroups" role="group" aria-label="地表类别"><button v-for="group in terrainSurfaceGroups" :key="group.id" type="button" :class="{ active: terrainSurfaceGroup === group.id }" :aria-pressed="terrainSurfaceGroup === group.id" :disabled="locked" @click="terrainSurfaceGroup = group.id">{{ group.name }}</button></div>
-                <div class="terrainBrushes surfaceBrushes" role="group" aria-label="地表材质"><button v-for="surface in surfaceBrushes" :key="surface.id" type="button" :class="{ active: terrainPainting && terrainBrush === surface.brush }" :aria-pressed="terrainPainting && terrainBrush === surface.brush" :disabled="locked" @click="chooseTerrainBrush(surface.brush)"><span class="surfaceSwatch" :style="{ backgroundColor: terrainBrushColors[String(surface.id)] ?? surface.color }" aria-hidden="true" /><span>{{ surface.name }}</span></button></div>
-
-                <p class="terrainHint">涂刷地表材质，不改变地形高度。</p>
-              </div>
-              <div class="brushSettings">
-                <label class="terrainRange"><span>半径 <output>{{ terrainRadius.toFixed(1) }} <small>m</small></output></span><el-slider v-model="terrainRadius" :min="terrainMinRadius" :max="16" :step="0.5" :disabled="locked" :showTooltip="false" aria-label="地形笔刷半径" /></label>
-                <label class="terrainRange"><span>强度 <output>{{ terrainStrength.toFixed(1) }}</output></span><el-slider v-model="terrainStrength" :min="0.1" :max="2" :step="0.1" :disabled="locked" :showTooltip="false" aria-label="地形笔刷强度" /></label>
-                <label class="terrainRange"><span>流量 <output>{{ Math.round(terrainFlow * 100) }}<small>%</small></output></span><el-slider v-model="terrainFlow" :min="0" :max="1" :step="0.01" :disabled="locked" :showTooltip="false" aria-label="地形笔刷流量，每秒叠加量" /></label>
-                <label class="terrainRange"><span>硬度 <output>{{ Math.round(terrainHardness * 100) }}<small>%</small></output></span><el-slider v-model="terrainHardness" :min="0" :max="1" :step="0.05" :disabled="locked" :showTooltip="false" aria-label="地形笔刷硬度" /></label>
-                <label v-if="terrainBrush === 'flatten' || terrainBrush === 'ramp'" class="terrainTargetField"><span>{{ terrainBrush === 'ramp' ? '坡道终点高度' : '目标高度' }}</span><span class="numberWithUnit"><input type="number" :value="terrainTargetHeight" min="-12" max="40" step="any" :disabled="locked" :aria-label="terrainBrush === 'ramp' ? '坡道终点高度' : '定高目标高度'" @change="changeTerrainTargetHeight" /><span>m</span></span></label>
-              </div>
-              <p class="terrainHint">{{ terrainPainting ? '左键绘制 · [ ] 调半径 · Esc 取消本笔' : '按住右键环视，选择笔刷继续绘制' }}</p>
-              <p class="terrainHint">{{ isTerrainWaterBrush ? "流量越低，河道开挖与水域形成越慢。" : "流量越低叠加越慢；停留或反复涂刷逐渐加深。" }}</p>
-              <p v-if="terrainBrush === 'auto'" class="terrainHint">向上拖动抬高，向下拖动降低。</p>
-              <p v-else-if="terrainBrush === 'ramp'" class="terrainHint">起笔处作为起点，拖出通往目标高度的直线坡道。</p>
-              <p v-else-if="terrainBrush === 'terrace'" class="terrainHint">将已有山坡整理为梯级，半径越大台阶越高。</p>
-              <p v-if="terrainBrush === 'river'" class="terrainHint">点按形成湖泊，拖动沿地势由高向低绘制河流。水体颜色用于本笔覆盖的水域。</p>
-            </section>
-          </template>
-          <template v-else-if="editorPanel === 'view'">
-            <sceneAssetsPanel v-if="worldTab === 'assets'" :objects="modelValue.objects" :groups="modelValue.objectGroups" :selectedIds="selectedObjectIds" :disabled="locked" @select="selectObjects" @focus="viewport?.focusObjects($event)" @remove="removeObjects" @removeGroup="removeObjectGroup" @group="groupSelectedObjects" @ungroup="ungroupObjects" @renameGroup="renameObjectGroup" />
-            <div v-show="worldTab === 'space'" class="worldTabContent" role="region" aria-label="空间设置">
-              <section class="editSection worldSizeSection">
-                <div class="sectionHeading"><h3>世界大小</h3><output>{{ worldSize }} × {{ worldSize }} <small>m</small></output></div>
-                <div class="worldSizeField"><label for="worldSizeInput">边长</label><div class="worldSizeInput"><input id="worldSizeInput" v-model="worldSizeInput" type="number" :min="worldSizeLimits.min" :max="worldSizeLimits.max" step="any" :disabled="locked" aria-label="世界边长" @keydown.enter.prevent="applyWorldSize" /><span>m</span></div><button type="button" :disabled="locked || !worldSizeValid || Number(worldSizeInput) === worldSize" @click="applyWorldSize">应用</button></div>
-              </section>
-              <section class="editSection spaceAtmosphere">
-                <div class="sectionHeading"><h3>空气透视</h3><el-switch :modelValue="atmosphere.enabled" :disabled="locked" aria-label="空气透视" @update:modelValue="value => updateAtmosphere({ enabled: Boolean(value) })" /></div>
-                <div v-if="atmosphere.enabled" @pointerdown.capture="beginAtmosphereEdit" @keydown.capture="beginAtmosphereEdit">
-                  <label v-for="field in atmosphereFields" :key="field.key" class="terrainRange"><span>{{ field.name }}<output>{{ field.percent ? Math.round(atmosphere[field.key] * 100) : atmosphere[field.key] }}<small>{{ field.percent ? '%' : 'm' }}</small></output></span><el-slider :modelValue="atmosphere[field.key]" :min="field.min" :max="field.max" :step="field.step" :disabled="locked" :showTooltip="false" :aria-label="`空气透视${field.name}`" @update:modelValue="value => previewAtmosphere({ [field.key]: Number(value) })" @change="commitAtmosphereDraft" /></label>
-                  <label class="lightingColor"><span>散射颜色</span><output>{{ atmosphere.color }}</output><input type="color" :value="atmosphere.color" :disabled="locked" aria-label="空气透视散射颜色" @focus="beginAtmosphereEdit" @input="previewAtmosphere({ color: ($event.target as HTMLInputElement).value })" @change="commitAtmosphereDraft" /></label>
-                </div>
-              </section>
-              <section class="editSection spaceDisplay"><h3>显示效果</h3><div class="worldGridToggle"><span>地面网格</span><el-switch :modelValue="modelValue.gridVisible" :disabled="locked" aria-label="显示网格" @update:modelValue="value => commit({ ...modelValue, gridVisible: Boolean(value) })" /></div><div v-for="option in spaceDisplayOptions" :key="option.key" class="worldGridToggle"><span>{{ option.name }}</span><el-switch :modelValue="modelValue.display?.[option.key] ?? option.defaultValue" :disabled="locked" :aria-label="option.name" @update:modelValue="value => updateSpaceDisplay(option.key, Boolean(value))" /></div></section>
-            </div>
-            <div v-show="worldTab === 'time'" class="worldTabContent" role="region" aria-label="时间与天象设置">
-              <worldTimePanel :modelValue="displayTime" :disabled="locked" @begin="beginTimeEdit" @preview="previewTime" @commit="commitTimeDraft" @update="updateTime" />
-            </div>
-            <div v-show="worldTab === 'weather'" class="worldTabContent" role="region" aria-label="天气设置">
-              <section class="editSection weatherSection">
-                <div class="sectionHeading"><h3>天气叠加</h3><button type="button" :disabled="locked || !activeWeatherLayers.length" @click="clearWeatherLayers">清空</button></div>
-                <p class="worldHint">{{ effectiveRain > 0 ? `${rainLevel} · ` : '' }}选择效果后可独立调整强度。</p>
-                <div v-for="group in weatherGroups" :key="group.id" class="weatherGroup">
-                  <h4>{{ group.name }}</h4>
-                  <div class="weatherOptions" role="group" :aria-label="`${group.name}，可叠加`"><button v-for="layer in weatherLayerOptions.filter(layer => layer.group === group.id)" :key="layer.key" type="button" :class="{ active: weatherLayers[layer.key] > 0 }" :aria-pressed="weatherLayers[layer.key] > 0" :disabled="locked" @click="toggleWeatherLayer(layer.key)"><component :is="layer.icon" :size="21" stroke="1.5" /><span>{{ layer.name }}</span></button></div>
-                  <div class="weatherLayers" @pointerdown.capture="beginWeatherEdit" @keydown.capture="beginWeatherEdit"><label v-for="layer in activeWeatherLayers.filter(layer => layer.group === group.id)" :key="layer.key" class="layerIntensity"><span>{{ layer.strengthLabel }}</span><el-slider :modelValue="weatherLayers[layer.key]" :min="0" :max="1" :step="0.05" :disabled="locked" :showTooltip="false" :aria-label="`${layer.name}强度`" @update:modelValue="value => previewWeatherLayers({ ...weatherLayers, [layer.key]: Number(value) })" @change="commitWeatherDraft" /><output>{{ Math.round(weatherLayers[layer.key] * 100) }}<small>%</small></output></label></div>
-                </div>
-                <div v-if="weatherLayers.aurora > 0" class="auroraSettings" @pointerdown.capture="beginWeatherEdit" @keydown.capture="beginWeatherEdit">
-                  <label class="lightingColor"><span>极光颜色</span><output>{{ weather.auroraColor ?? '#7ce8b7' }}</output><input type="color" :value="weather.auroraColor ?? '#7ce8b7'" :disabled="locked" aria-label="极光颜色" @focus="beginWeatherEdit" @input="previewWeather({ auroraColor: ($event.target as HTMLInputElement).value })" @change="commitWeatherDraft" /></label>
-                  <label class="terrainRange"><span>极光方位<output>{{ Math.round(weather.auroraDirection ?? 270) }}<small>°</small></output></span><el-slider :modelValue="weather.auroraDirection ?? 270" :min="0" :max="360" :step="1" :disabled="locked" :showTooltip="false" aria-label="极光方位" @update:modelValue="value => previewWeather({ auroraDirection: Number(value) })" @change="commitWeatherDraft" /></label>
-                </div>
-                <p class="worldHint">极光和流星在夜间显现，云雾会遮挡；彩虹在太阳较低时出现于背太阳方向。</p>
-              </section>
-              <section class="editSection weatherSection weatherTuning" @pointerdown.capture="beginWeatherEdit" @keydown.capture="beginWeatherEdit">
-                <h3>强度与风</h3>
-                <label class="terrainRange"><span>总强度 <output>{{ Math.round(weather.intensity * 100) }}<small>%</small></output></span><el-slider :modelValue="weather.intensity" :min="0" :max="1" :step="0.05" :disabled="locked" :showTooltip="false" aria-label="天气总强度" @update:modelValue="value => previewWeather({ intensity: Number(value) })" @change="commitWeatherDraft" /></label>
-                <label class="terrainRange"><span><span class="fieldWithIcon"><icon-wind :size="14" />风力</span><output>{{ Math.round(weather.wind * 100) }}<small>%</small></output></span><el-slider :modelValue="weather.wind" :min="0" :max="1" :step="0.05" :disabled="locked" :showTooltip="false" aria-label="风力" @update:modelValue="value => previewWeather({ wind: Number(value) })" @change="commitWeatherDraft" /></label>
-                <label class="windDirectionField"><span>风向（吹向）</span><select :value="weather.windDirection ?? 45" :disabled="locked" aria-label="风向，风吹向的方向" @change="updateWeather({ windDirection: Number(($event.target as HTMLSelectElement).value) })"><option v-for="direction in windDirectionOptions" :key="direction.value" :value="direction.value">{{ direction.label }}</option></select></label>
-                <p class="worldHint">风会带动降水、扬尘和植被；沙尘暴、暴风雪会增强风场并降低能见度。</p>
-              </section>
-            </div>
-            <div v-show="worldTab === 'lighting'" class="worldTabContent" role="region" aria-label="光照设置">
-              <section class="editSection weatherSection lightingSection" @pointerdown.capture="beginWeatherEdit" @keydown.capture="beginWeatherEdit">
-                <div class="sectionHeading"><h3>光照</h3><button type="button" :disabled="locked || !weather.lighting" title="恢复当前时段的默认光照" @click="updateWeather({ lighting: undefined })">重置</button></div>
-                <div class="moodPresets" role="group" aria-label="光线氛围"><button v-for="mood in moodPresets" :key="mood.name" type="button" :disabled="locked" :title="mood.title" @click="applyMood(mood)">{{ mood.name }}</button></div>
-                <div class="lightingGroup">
-                  <h4>主光</h4>
-                  <label v-for="field in sunlightFields" :key="field.key" class="terrainRange"><span>{{ field.name }}<output>{{ field.unit === '°' ? Math.round(weatherLighting[field.key] * 10) / 10 : round(weatherLighting[field.key]) }}<small>{{ field.unit }}</small></output></span><el-slider :modelValue="weatherLighting[field.key]" :min="field.min" :max="field.max" :step="field.step" :disabled="locked" :showTooltip="false" :aria-label="field.name" @update:modelValue="value => previewLighting({ [field.key]: Number(value) })" @change="commitWeatherDraft" /></label>
-                  <label class="lightingColor"><span>主光颜色</span><output>{{ weatherLighting.sunColor }}</output><input type="color" :value="weatherLighting.sunColor" :disabled="locked" aria-label="主光颜色" @focus="beginWeatherEdit" @input="previewLighting({ sunColor: ($event.target as HTMLInputElement).value })" @change="commitWeatherDraft" /></label>
-                  <p class="lightingHint">光源来向：0° 东，90° 南，180° 西，270° 北。</p>
-              </div>
-              <div class="lightingGroup">
-                <h4>环境</h4>
-                <label v-for="field in environmentLightFields" :key="field.key" class="terrainRange"><span>{{ field.name }}<output>{{ round(weatherLighting[field.key]) }}</output></span><el-slider :modelValue="weatherLighting[field.key]" :min="field.min" :max="field.max" :step="field.step" :disabled="locked" :showTooltip="false" :aria-label="field.name" @update:modelValue="value => previewLighting({ [field.key]: Number(value) })" @change="commitWeatherDraft" /></label>
-                <label class="lightingColor"><span>补光颜色</span><output>{{ weatherLighting.ambientColor }}</output><input type="color" :value="weatherLighting.ambientColor" :disabled="locked" aria-label="补光颜色" @focus="beginWeatherEdit" @input="previewLighting({ ambientColor: ($event.target as HTMLInputElement).value })" @change="commitWeatherDraft" /></label>
-              </div>
-              <div class="lightingGroup">
-                <h4>成像与天气</h4>
-                <label v-for="field in lightingResponseFields" :key="field.key" class="terrainRange"><span>{{ field.name }}<output>{{ field.key === 'weatherInfluence' ? Math.round(weatherLighting[field.key] * 100) : round(weatherLighting[field.key]) }}<small>{{ field.unit }}</small></output></span><el-slider :modelValue="weatherLighting[field.key]" :min="field.min" :max="field.max" :step="field.step" :disabled="locked" :showTooltip="false" :aria-label="field.name" @update:modelValue="value => previewLighting({ [field.key]: Number(value) })" @change="commitWeatherDraft" /></label>
-                <p class="lightingHint">云雨、雪与雾会影响最终亮度和色调。联动为 0% 时保持手动光照，未调整的光照项跟随时段。</p>
-              </div>
-            </section>
-            </div>
-          </template>
-          <template v-else>
-            <section class="editSection sceneObjects"><div v-for="object in modelValue.objects" :key="object.id" class="sceneObjectRow" :class="{ selected: subjectId === object.id }"><button type="button" :disabled="locked" @click="selectObject(object.id)"><icon-package :size="16" /><span>{{ object.name }}</span><icon-chevron-right :size="14" /></button><button type="button" :disabled="locked" :aria-label="`${object.visible ? '隐藏' : '显示'}${object.name}`" @click="updateObject(object.id, { visible: !object.visible })"><component :is="object.visible ? IconEye : IconEyeOff" :size="16" /></button></div></section>
-          </template>
-        </div>
-      </aside>
-    </transition>
-
-    <transition v-bind="panelTransition">
-      <aside v-show="assetsOpen" class="assetPanel floatingPanel">
-        <button type="button" class="closeAssets" aria-label="收起素材库" @click="assetsOpen = false"><icon-x :size="16" /></button>
-        <div v-if="replaceTargets.length" class="replaceBanner" role="status"><icon-replace :size="14" /><span>点一件素材，替换所选 {{ replaceTargets.length }} 件</span><button type="button" aria-label="取消替换" title="取消替换" @click="replaceTargets = []"><icon-x :size="13" /></button></div>
-        <assetShelf :localAssets="sceneAssets" :loadModel="loadModel" :disabled="locked" @assetsLoaded="availableAssets = $event" @addSet="id => { const template = setTemplates.find(item => item.id === id); if (template) applySetTemplate(template); }" @add="asset => replaceTargets.length ? replaceWithAsset(asset) : addAsset(asset)" @import="importFile" @assetDragStart="startAssetPlacement" @assetDragMove="moveAssetPlacement" @assetDrop="dropAsset" @assetDragCancel="cancelAssetPlacement" />
-      </aside>
-    </transition>
-
-    <transition v-bind="panelTransition">
-      <form v-show="!filmPreview" ref="chatBox" class="quickCreation" :class="{ draggingFiles }" @submit.prevent="submitPrompt()" @paste="pastePromptFiles" @dragenter="dragPromptFiles" @dragover="dragPromptFiles" @dragleave="leavePromptFiles" @drop="dropPromptFiles">
+      <form v-show="!filmPreview" class="quickCreation" :class="{ draggingFiles }" @submit.prevent="submitPrompt()" @paste="pastePromptFiles" @dragenter="dragPromptFiles" @dragover="dragPromptFiles" @dragleave="leavePromptFiles" @drop="dropPromptFiles">
         <div v-if="draggingFiles" class="fileDropHint" role="status"><icon-paperclip :size="18" /><span>松开添加附件</span><small>图片或文本文档</small></div>
         <transition v-bind="panelTransition">
           <section v-if="chatOpen && (messages.length || aiController || historySessions.length)" class="assistantConversation" aria-label="Agent 对话">
@@ -319,22 +374,25 @@
         <p v-if="imagesReading" class="imageStatus" role="status">正在读取图片…</p>
       </form>
     </transition>
-
     <transition v-bind="panelTransition">
-      <performanceTimeline v-if="timelineVisible" :folders="modelValue.timeline?.folders ?? []" :snapping="timelineSnapping" @update:folders="updateTimelineFolders" @update:snapping="setTimelineSnapping" :cameras="studioCameras" :selectedCameraId="selectedCameraId" :selectedShotId="selectedShotId" :clock="timelineClock" @addCamera="addCamera" @autoCoverage="(script, pace) => coverScript(script, pace)" @fixLineTiming="fixLineTiming" :canExportFrames="!!exportCanvas" :exportHint="exportHint" :upstreamScript="upstreamText ?? ''" @selectCamera="selectCamera" @createShot="createCameraShot" @changeShot="changeCameraShot" @removeShot="removeCameraShot" @removeCamera="removeCamera" @pickProgram="pickProgramCamera" @splitShot="splitCameraShotAt" @splitClip="splitPerformanceClipAt" @moveItems="moveTimelineItems" :selectedShotKey="selectedShotKey?.keyId ?? ''" @addShotKey="addShotKey" @selectShotKey="selectShotKey" @moveShotKey="moveShotKey" @removeShotKey="removeShotKey" @removeItems="removeTimelineItems" @renameCamera="renameCamera" @toggleCamera="toggleCameraEnabled" @duplicateItems="duplicateTimelineItems" :height="timelineHeight" @update:height="setTimelineHeight" v-model:collapsed="timelineCollapsed" class="timelinePanel floatingPanel" :tracks="timelineTracks" :objects="aiPreviewDocument?.objects ?? modelValue.objects" :groups="aiPreviewDocument?.objectGroups ?? modelValue.objectGroups" :worldSeconds="timelineWorldSeconds" :starts="timelineStarts" :range="lifeStatus.playbackRange" :selectedTrackId="selectedTrackId" :selectedPoint="selectedPerformancePoint" :selectedClipId="selectedPerformanceClipId" :disabled="locked || !!performanceDraft" :running="timelineRunning" :completed="timelineCompleted" @change="changeTimelineTrack" @selectClip="selectPerformanceClip" @removeClip="removePerformanceClip" @remove="removePerformanceTrack" @select="selectPerformance" @togglePlayback="toggleTimelinePlayback" @seek="seekTimeline" />
+      <div v-if="error || notice" class="studioNotice" role="alert"><span>{{ error || notice }}</span><button type="button" aria-label="关闭提示" @click="notice = ''"><icon-x :size="14" /></button></div>
     </transition>
     <transition v-bind="panelTransition">
-      <div v-if="stageError" class="stageProblem floatingPanel" role="alert">{{ stageError }}</div>
+      <div v-if="exportProgress" class="exportProgress">
+        <div class="exportProgressCard floatingPanel" role="progressbar" aria-label="导出进度" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="exportPercent">
+          <canvas ref="exportPreview" class="exportPreview" :width="exportPreviewSize.width" :height="exportPreviewSize.height" aria-hidden="true" />
+          <div class="exportProgressInfo"><strong>{{ exportPercent }}%</strong><span>{{ exportProgress.phase }}</span><small v-if="exportEtaText">{{ exportEtaText }}</small></div>
+          <el-progress :percentage="exportPercent" :showText="false" :strokeWidth="6" />
+          <el-button size="small" @click="cancelExport"><icon-player-stop :size="14" />停止</el-button>
+        </div>
+      </div>
     </transition>
-    <transition v-bind="panelTransition">
-      <div v-if="dragOver" class="dropDirection">{{ assetDragMessage }}</div>
-    </transition>
-</div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
-import { ElButton, ElCheckbox, ElIcon, ElPopover, ElProgress, ElSlider, ElSwitch } from "element-plus";
+import { ElButton, ElCheckbox, ElIcon, ElInputNumber, ElPopover, ElProgress, ElSlider, ElSwitch } from "element-plus";
 import { IconTableExport, IconCut, IconX, IconSparkles, IconPackage, IconArrowUp, IconArrowBackUp, IconArrowForwardUp, IconPlayerPause, IconCopy, IconTrash, IconLoader2, IconFocusCentered, IconChevronUp, IconChevronDown, IconChevronLeft, IconChevronRight, IconRotate, IconTiltShift, IconArrowsDiagonal, IconArrowBarDown, IconFeather, IconEye, IconEyeOff } from "@tabler/icons-vue";
 import { IconMountain, IconRipple, IconSun, IconDiamond, IconSnowflake, IconBrush, IconCloud, IconCloudRain, IconMist, IconWind, IconWorld, IconClock, IconBolt, IconRainbow, IconMeteor } from "@tabler/icons-vue";
 import { IconPaperclip, IconPencil, IconCornerDownRight, IconListDetails, IconPlayerStopFilled } from "@tabler/icons-vue";
@@ -344,7 +402,7 @@ import { stagePoseAt } from "./stageShots";
 import { IconPhoto, IconLayoutGrid, IconMap, IconFileText, IconVideo } from "@tabler/icons-vue";
 import { createYielder, createZip, defaultExportPicks, encodeCanvas, exportEta, exportItemInfo, exportItemKeys, yieldToBrowser, type CanvasExportBundle, type ExportItem, type ExportPicks, type ExportProgress } from "./exportBundle";
 import { captureFourViews, captureOverview, countVideoFrames, previsFps, renderProgramVideos, type ProgramPlan } from "./exportRender";
-import { castInFrame, createEdl, createFloorPlanSvg, createShotListHtml, describeShotPrompt, describeShotSize, lineOverrun, type InventoryRow, type PlanCamera, type PlanItem, type PlanRoute, type ShotListRow } from "./shotList";
+import { castInFrame, createEdl, createFloorPlanSvg, createShotListHtml, describeShotPrompt, describeShotSize, describeMovement, lineOverrun, type InventoryRow, type PlanCamera, type PlanItem, type PlanRoute, type ShotListRow } from "./shotList";
 import { getAssetItemType } from "./assetMetadata";
 import { builtinAssets } from "./assetLibrary";
 import { getAssetSearchText, isCatalogDerivative, matchesSearchToken } from "./assetCatalog";
@@ -367,6 +425,7 @@ import sceneBrushPanel from "./sceneBrushPanel.vue";
 import sceneAssetsPanel from "./sceneAssetsPanel.vue";
 import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
+import cameraShotControls from "./cameraShotControls.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
 import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, type CameraFraming, type SceneCamera } from "./cameraDocument";
@@ -441,7 +500,9 @@ const worldTimeLabel = computed(() => {
   const seconds = Math.floor(displayTime.value.hour * 3600) % 86400;
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(value => String(value).padStart(2, "0")).join(":");
 });
-const editorPanel = ref<"" | "scene" | "object" | "terrain" | "brush" | "view" | "life">("");
+const editorPanel = ref<"" | "scene" | "object" | "terrain" | "brush" | "view" | "life">(props.modelValue.cameras?.length ? "life" : "");
+const inspectorCollapsed = ref(false);
+const workspaceView = ref<"scene" | "camera" | "program" | "dual">("scene");
 const worldTab = ref<"assets" | "space" | "time" | "weather" | "lighting">("assets");
 const worldTabs = [{ id: "assets", name: "资产", icon: IconPackage }, { id: "space", name: "空间", icon: IconWorld }, { id: "time", name: "时间", icon: IconClock }, { id: "weather", name: "天气", icon: IconCloud }, { id: "lighting", name: "光照", icon: IconSun }] as const;
 const worldSize = computed(() => props.modelValue.terrain?.size ?? worldSizeLimits.default);
@@ -581,6 +642,22 @@ const programFraming = computed(() => programCamera.value && sampleSceneCamera(p
 const viewfinderFocalLength = computed(() => monitorFraming.value?.focalLength ?? 35);
 const monitorRangeLabel = computed(() => { const shot = editTake.value; return shot ? `${shot.start.toFixed(1)}–${shot.end.toFixed(1)}s` : ""; });
 const viewfinderVisible = computed(() => editorPanel.value === "life" && studioCameras.value.length > 0 && !filmPreview.value);
+function setWorkspaceView(view: typeof workspaceView.value) {
+  if (view !== "scene" && (!viewfinderVisible.value || trackPicking.value || cameraPathDrawing.value || performanceDraft.value)) return;
+  if ((view === "camera" || view === "dual") && !monitorCamera.value) return;
+  if (workspaceView.value === view) return;
+  cancelCameraGesture();
+  workspaceView.value = view;
+}
+function setInspectorFocal(value: number) {
+  const current = viewfinderFocalLength.value;
+  if (cameraLocked.value || !Number.isFinite(value) || value <= 0 || current <= 0) return;
+  const target = Math.min(200, Math.max(12, value));
+  if (Math.abs(target - current) < 0.05) return;
+  beginCameraGesture();
+  moveCameraGesture({ kind: "zoom", factor: target / current });
+  finishCameraGesture();
+}
 // 取景窗显示、修改的跟踪：正在编辑的镜头段自己的，没有就是机位的（同一台机位不同镜头段可以盯不同东西）。
 const activeTrack = computed(() => editTake.value?.track ?? monitorCamera.value?.track);
 const trackName = computed(() => {
@@ -606,15 +683,15 @@ const selectedPerformancePoint = ref<number>();
 const selectedPerformanceClipId = ref("");
 const performanceDraft = shallowRef<PerformanceTrack | null>(null);
 const timelineCollapsed = ref(false);
-function readTimelineHeight() { try { const value = Number(localStorage.getItem("trumanMap.timelineHeight")); return Number.isFinite(value) && value >= 120 ? value : 214; } catch { return 214; } }
+function readTimelineHeight() { try { const value = Number(localStorage.getItem("trumanMap.timelineHeight")); return Number.isFinite(value) && value >= 120 ? Math.min(value, Math.max(160, window.innerHeight * 0.46)) : 214; } catch { return 214; } }
 const timelineHeight = ref(readTimelineHeight());
 function setTimelineHeight(value: number) {
-  timelineHeight.value = Math.round(Math.min(Math.max(value, 120), Math.max(160, window.innerHeight * 0.8)));
+  timelineHeight.value = Math.round(Math.min(Math.max(value, 120), Math.max(160, window.innerHeight * 0.46)));
   try { localStorage.setItem("trumanMap.timelineHeight", String(timelineHeight.value)); } catch { /* 存不下时只在本次生效 */ }
 }
 const timelineSeeking = ref(false);
 const timelineTracks = computed(() => getPerformanceTracks(aiPreviewDocument.value?.life ?? props.modelValue.life, aiPreviewDocument.value?.objects ?? props.modelValue.objects, aiPreviewDocument.value?.objectGroups ?? props.modelValue.objectGroups));
-const timelineVisible = computed(() => editorPanel.value === "life");
+const timelineVisible = computed(() => !editorPanel.value || editorPanel.value === "life");
 const timelineWorldSeconds = computed(() => Date.parse(displayTime.value.date + "T00:00:00Z") / 1000 + displayTime.value.hour * 3600);
 const timelineStarts = computed(() => Object.fromEntries((lifeStatus.value.groups ?? []).flatMap(group => group.startTime === undefined ? [] : [[group.id, group.startTime]])));
 const timelineCompleted = computed(() => {
@@ -625,7 +702,6 @@ const timelineCompleted = computed(() => {
 });
 const timelineRunning = computed(() => !timelineCompleted.value && !worldTime.value.paused && getSceneLife(props.modelValue.life).enabled && getSceneLife(props.modelValue.life).running);
 const performanceLabels = shallowRef<PerformanceLabel[]>([]);
-const performancePointAnchor = ref<{ x: number; y: number } | null>(null);
 const selectedPointEditor = computed(() => {
   if (editorPanel.value !== "life") return undefined;
   const index = selectedPerformancePoint.value;
@@ -692,17 +768,6 @@ const selectedPerformanceRoute = computed(() => {
   const groups = props.modelValue.objectGroups;
   const members = new Set(getPerformanceObjectIds(id, groups));
   return timelineTracks.value.find(track => track.controller !== "object" && (members.has(track.objectId) || getPerformanceObjectIds(track.objectId, groups).includes(id)));
-});
-const pointEditorStyle = computed(() => {
-  const anchor = performancePointAnchor.value;
-  const width = canvas.value?.clientWidth ?? 960;
-  const height = canvas.value?.clientHeight ?? 540;
-  if (!anchor) return { left: "12px", top: "50%", visibility: "hidden" as const };
-  // 时间轴打开时卡片不钻到时间轴下面：放不下就贴顶，卡片里自己滚动。
-  const bottom = height - (timelineVisible.value ? (timelineCollapsed.value ? 68 : timelineHeight.value + 24) : 0) - 8;
-  const left = Math.round(Math.min(Math.max(anchor.x + 18, 12), Math.max(12, width - 316)));
-  const top = Math.round(Math.min(Math.max(anchor.y - 150, 64), Math.max(64, bottom - 390)));
-  return { left: `${left}px`, top: `${top}px`, maxHeight: `${Math.max(160, bottom - top)}px`, overflowY: "auto" as const };
 });
 function changePointArrival(seconds: number) {
   if (changeClipRoute((clips, index) => setClipRouteArrival(clips, index, seconds))) return;
@@ -830,7 +895,7 @@ function removeSelectedPoint() {
     try { changePerformance(clipTrack.id, current => ({ ...current, clips: removeClipRoutePoint(current.clips ?? [], index) })); }
     catch (error) { fail(error); return; }
     selectedPerformancePoint.value = undefined;
-    performancePointAnchor.value = null;
+
     return;
   }
   const editor = selectedPointEditor.value;
@@ -846,11 +911,11 @@ function removeSelectedPoint() {
   const inertias = track.inertias && track.points.flatMap((_, cursor) => cursor === index ? [] : [track.inertias?.[cursor] ?? 0]);
   changePerformance(track.id, current => ({ ...current, points: current.points.filter((_, cursor) => cursor !== index), events, segmentSeconds, teleports, inertias }));
   selectedPerformancePoint.value = undefined;
-  performancePointAnchor.value = null;
+
 }
 function closePointEditor() {
   selectedPerformancePoint.value = undefined;
-  performancePointAnchor.value = null;
+
 }
 function exitPerformanceRoute() {
   if (!performanceDraft.value) return;
@@ -877,9 +942,6 @@ const contextTokens = computed(() => sessionContextTokens(activeSession.value));
 const canCompact = computed(() => !!props.generateText && compactableMessages(activeSession.value, 2).length > 0);
 const prompt = ref("");
 // ACT: 对话框固定在右下角，右侧编辑面板叠在它上方；量出对话框的实际高度，编辑面板据此收短，两者不互相遮挡。
-const chatBox = ref<HTMLFormElement>();
-const chatHeight = ref(0);
-let chatObserver: ResizeObserver | undefined;
 const promptInput = ref<HTMLTextAreaElement>();
 const imagePicker = ref<HTMLInputElement>();
 const promptImages = shallowRef<PromptImage[]>([]);
@@ -1043,22 +1105,20 @@ const selectedObjectGroup = computed(() => props.modelValue.objectGroups?.find(g
 function objectHandlePosition(anchor: ObjectAnchor) {
   const width = canvas.value?.clientWidth ?? 960;
   const height = canvas.value?.clientHeight ?? 540;
-  // ACT: 右侧任意编辑面板打开时都为手柄预留宽度，避免手柄被面板压住。
-  const reserved = editorPanel.value && editorPanel.value !== "life" ? (editorPanel.value === "view" ? 372 : 336) : 0;
-  // 手柄一排四个共 138px 宽，贴右边时整排留在画面里（原先只留 120，最右的重力开关被切掉一截）。
-  const left = Math.min(Math.max(anchor.handleX + 16, 16), Math.max(16, width - reserved - 154));
-  // 手柄块以 top 为中线、上下各约 47px：上沿让开右上角的撤销/保存按钮（到 70px），也不压住物体工具条。
-  let top = Math.min(Math.max(anchor.handleY, 125), Math.max(125, height - 150));
+  // 画布已留出编辑面板空间，手柄只需受画布本身的宽高约束。
+  const left = Math.min(Math.max(anchor.handleX + 16, 16), Math.max(16, width - 154));
+  const maxTop = Math.max(50, height - 52);
+  let top = Math.min(Math.max(anchor.handleY, 50), maxTop);
   const toolbar = toolbarPlacement(anchor);
   const half = toolbarWidth.value / 2;
-  if (left < toolbar.left + half + 8 && left + 138 > toolbar.left - half - 8 && top - 47 < toolbar.top + 8 && top + 47 > toolbar.top - 44) top = toolbar.top + 8 + 47;
+  if (left < toolbar.left + half + 8 && left + 138 > toolbar.left - half - 8 && top - 47 < toolbar.top + 8 && top + 47 > toolbar.top - 44) top = Math.min(maxTop, toolbar.top + 55);
   return { left, top };
 }
 /** 物体工具条的位置：left 是水平中线，top 是它的下沿（工具条自身向上长）。 */
 function toolbarPlacement(anchor: ObjectAnchor) {
   const width = canvas.value?.clientWidth ?? 960;
-  const half = toolbarWidth.value / 2 + 12;
-  return { left: Math.round(Math.min(Math.max(anchor.x, half), Math.max(half, width - half))), top: Math.round(Math.max(anchor.y - 12, 116)) };
+  const half = Math.min(width / 2, toolbarWidth.value / 2 + 12);
+  return { left: Math.round(Math.min(Math.max(anchor.x, half), Math.max(half, width - half))), top: Math.round(Math.max(anchor.y - 12, 44)) };
 }
 // ACT: 点选素材后只在视口右侧悬浮升降/旋转手柄；蓝色包围盒和右侧工具条不再覆盖素材本身。
 // 正在拖手柄时即使物体暂时没有屏幕锚点也保留手柄（停在按下的位置）：卸载它会丢掉指针捕获，拖动半路中断。
@@ -1154,7 +1214,7 @@ function clearPerformanceConversation() {
 }
 function toggleAssets() {
   assetsOpen.value = !assetsOpen.value;
-  if (assetsOpen.value) closeInspector();
+  if (assetsOpen.value) { closeInspector(); inspectorCollapsed.value = false; }
 }
 function toggleChat() {
   if (!chatOpen.value && editorPanel.value === "life") rememberPerformanceContext();
@@ -1354,6 +1414,7 @@ function clearCameraSelection() {
   selectedCameraId.value = ""; selectedShotId.value = "";
 }
 function focusCamera(id: string, shotId = "") {
+  inspectorCollapsed.value = false;
   selectedCameraId.value = id; selectedShotId.value = shotId;
   selectedTrackId.value = ""; selectedPerformancePoint.value = undefined; selectedPerformanceClipId.value = "";
   subjectId.value = ""; selectedObjectIds.value = []; selectedTerrainTree.value = null;
@@ -2584,9 +2645,8 @@ function applyCameraMove(kind: string) {
   if (!camera || !shotId || cameraLocked.value || !(cameraMoveKinds as readonly string[]).includes(kind)) return;
   changeCameraLive(updateCameraTake(camera, shotId, take => applyTakeMove(take, kind as (typeof cameraMoveKinds)[number], () => crypto.randomUUID())), false);
 }
-// 轨迹锚点卡片：点选锚点后在旁边弹出，改离地高度。
+// 轨迹锚点：选中后在上下文属性区调整离地高度。
 const cameraAnchor = ref<{ id: string; shotId: string; index: number }>();
-const cameraAnchorScreen = ref<{ x: number; y: number } | null>(null);
 function anchorTarget() {
   const anchor = cameraAnchor.value;
   const camera = anchor && getStoredCamera(anchor.id);
@@ -2604,18 +2664,6 @@ const anchorEditor = computed(() => {
     key: target.camera.id + ":" + target.shot.id + ":" + target.index, name: target.camera.name, color: cameraColor(target.camera.id), index: target.index, total: target.anchors.length,
     height: point.y - ground,
   };
-});
-const anchorEditorStyle = computed(() => {
-  const screen = cameraAnchorScreen.value;
-  const width = canvas.value?.clientWidth ?? 960, height = canvas.value?.clientHeight ?? 540;
-  if (!screen) return { left: "12px", top: "50%", visibility: "hidden" as const };
-  // 锚点卡片放在锚点右侧、左侧或下方，选第一个不盖住取景窗的位置。
-  const host = canvas.value?.getBoundingClientRect();
-  const windows = host ? [...(studioRoot.value?.querySelectorAll<HTMLElement>(".cameraViewfinder") ?? [])].map(element => { const rect = element.getBoundingClientRect(); return { left: rect.left - host.left, top: rect.top - host.top, right: rect.right - host.left, bottom: rect.bottom - host.top }; }) : [];
-  const place = (x: number, y: number) => ({ left: Math.round(Math.min(Math.max(x, 12), Math.max(12, width - 290))), top: Math.round(Math.min(Math.max(y, 64), Math.max(64, height - 260))) });
-  const options = [place(screen.x + 22, screen.y - 90), place(screen.x - 22 - 272, screen.y - 90), place(screen.x - 136, screen.y + 26)];
-  const clear = options.find(option => !windows.some(rect => option.left < rect.right && option.left + 272 > rect.left && option.top < rect.bottom && option.top + 240 > rect.top)) ?? options[0]!;
-  return { left: `${clear.left}px`, top: `${clear.top}px` };
 });
 function writeAnchors(target: NonNullable<ReturnType<typeof anchorTarget>>, anchors: PathPoint[], live: boolean) {
   return changeCameraLive(updateCameraTake(target.camera, target.shot.id, take => setCameraTakePath(take, anchors)), live);
@@ -2643,7 +2691,7 @@ function closeCameraAnchor() {
 
 // ACT: 镜头关键点：时间轴镜头段上的菱形。在播放头处加一个就记下此刻的焦段与朝向，之后改它：卡片里拖滑块，
 // 或者直接在取景窗里滚轮变焦、右键转向、Q/E 翻滚；关键点之间自动平滑过渡。
-const selectedShotKey = ref<{ cameraId: string; shotId: string; keyId: string; x: number }>();
+const selectedShotKey = ref<{ cameraId: string; shotId: string; keyId: string }>();
 function keyTarget() {
   const selected = selectedShotKey.value;
   const camera = selected && getStoredCamera(selected.cameraId);
@@ -2656,12 +2704,6 @@ const keyEditor = computed(() => {
   if (!target || editorPanel.value !== "life" || filmPreview.value) return undefined;
   const { camera, shot, key } = target;
   return { key: camera.id + ":" + shot.id + ":" + key.id, name: camera.name, color: cameraColor(camera.id), time: (shot.start + key.at * (shot.end - shot.start)).toFixed(1) + "s", values: { focal: key.focal, pan: key.pan, tilt: key.tilt, roll: key.roll } };
-});
-const keyEditorStyle = computed(() => {
-  const x = selectedShotKey.value?.x ?? 0;
-  const host = studioRoot.value?.getBoundingClientRect();
-  const width = host?.width ?? 960;
-  return { left: `${Math.round(Math.min(Math.max(x - (host?.left ?? 0) - 160, 12), Math.max(12, width - 332)))}px`, bottom: "calc(var(--performanceBottom) + 10px)" };
 });
 function writeShotKeys(cameraId: string, shotId: string, change: (keys: NonNullable<CameraShot["keys"]>) => NonNullable<CameraShot["keys"]>, live = false) {
   const camera = getStoredCamera(cameraId);
@@ -2677,37 +2719,35 @@ function roundKey(values: ShotKeyValues): ShotKeyValues {
   return { focal: Math.round(values.focal * 10) / 10, pan: Math.round(values.pan * 10) / 10, tilt: Math.round(values.tilt * 10) / 10, roll: Math.round(values.roll * 10) / 10 };
 }
 /** 在这段镜头的at（0–1）处加关键点，值取此刻原本的焦段与朝向，加上之后画面不跳。 */
-function addShotKey(cameraId: string, shotId: string, at: number, x?: number) {
+function addShotKey(cameraId: string, shotId: string, at: number) {
   const camera = getStoredCamera(cameraId);
   const shot = camera && getCameraShot(camera, shotId);
   if (!camera || !shot) return;
   const time = Math.min(1, Math.max(0, Math.round(at * 10000) / 10000));
   const existing = shot.keys?.find(key => Math.abs(key.at - time) * (shot.end - shot.start) < 0.05);
-  if (existing) { selectShotKey(cameraId, shotId, existing.id, x); return; }
+  if (existing) { selectShotKey(cameraId, shotId, existing.id); return; }
   if ((shot.keys?.length ?? 0) >= 64) { notice.value = "一段镜头最多64个关键点"; return; }
   const id = crypto.randomUUID();
   // 新关键点要等存档回写后才查得到，这里直接按已知的时刻选中它。
-  if (writeShotKeys(cameraId, shotId, keys => [...keys, { id, at: time, ...roundKey(getShotKeyValues(shot, time)) }])) openShotKey(cameraId, shot, id, time, x);
+  if (writeShotKeys(cameraId, shotId, keys => [...keys, { id, at: time, ...roundKey(getShotKeyValues(shot, time)) }])) openShotKey(cameraId, shot, id, time);
 }
 function addShotKeyAtPlayhead() {
   const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
   const shot = camera && getCameraShotAt(camera, filmTime.value);
   if (!camera || !shot) { notice.value = "播放头要在一段镜头里才能加关键点"; return; }
-  // 关键点卡片出现在时间轴播放头上方。
-  const needle = studioRoot.value?.querySelector<HTMLElement>(".timelinePanel .worldNeedle")?.getBoundingClientRect();
-  const host = studioRoot.value?.getBoundingClientRect();
-  addShotKey(camera.id, shot.id, (filmTime.value - shot.start) / (shot.end - shot.start), needle?.width ? needle.left : host ? host.left + host.width * 0.35 : undefined);
+  addShotKey(camera.id, shot.id, (filmTime.value - shot.start) / (shot.end - shot.start));
 }
-function selectShotKey(cameraId: string, shotId: string, keyId: string, x?: number) {
+function selectShotKey(cameraId: string, shotId: string, keyId: string) {
   const camera = getStoredCamera(cameraId);
   const shot = camera && getCameraShot(camera, shotId);
   const key = shot?.keys?.find(item => item.id === keyId);
-  if (shot && key) openShotKey(cameraId, shot, keyId, key.at, x);
+  if (shot && key) openShotKey(cameraId, shot, keyId, key.at);
 }
-function openShotKey(cameraId: string, shot: CameraShot, keyId: string, at: number, x?: number) {
+function openShotKey(cameraId: string, shot: CameraShot, keyId: string, at: number) {
   if (selectedCameraId.value !== cameraId || selectedShotId.value !== shot.id) focusCamera(cameraId, shot.id);
   closeCameraAnchor();
-  selectedShotKey.value = { cameraId, shotId: shot.id, keyId, x: x ?? selectedShotKey.value?.x ?? 0 };
+  inspectorCollapsed.value = false;
+  selectedShotKey.value = { cameraId, shotId: shot.id, keyId };
   // 播放头跳到关键点，取景窗里看到的就是这一刻的画面。
   seekFilm(shot.start + at * (shot.end - shot.start));
 }
@@ -2717,11 +2757,11 @@ function updateShotKey(patch: Partial<ShotKeyValues>, live: boolean) {
   writeShotKeys(target.camera.id, target.shot.id, keys => keys.map(key => key.id === target.key.id ? { ...key, ...roundKey({ ...key, ...patch }) } : key), live);
 }
 /** 拖过的关键点同时选中，播放头跟到新时刻，取景窗里看到的就是它。 */
-function moveShotKey(cameraId: string, shotId: string, keyId: string, at: number, x?: number) {
+function moveShotKey(cameraId: string, shotId: string, keyId: string, at: number) {
   const time = Math.min(1, Math.max(0, Math.round(at * 10000) / 10000));
   if (!writeShotKeys(cameraId, shotId, keys => keys.map(key => key.id === keyId ? { ...key, at: time } : key))) return;
   const camera = getStoredCamera(cameraId), shot = camera && getCameraShot(camera, shotId);
-  if (shot) openShotKey(cameraId, shot, keyId, time, x);
+  if (shot) openShotKey(cameraId, shot, keyId, time);
 }
 function removeShotKey() {
   const target = keyTarget();
@@ -2779,6 +2819,7 @@ function updateLife(value: SceneLife, extra: Partial<SceneDocument> = {}) {
 }
 function selectPerformance(id: string, pointIndex?: number) {
   if (locked.value) return;
+  if (id) { inspectorCollapsed.value = false; setWorkspaceView("scene"); }
   selectedPerformanceClipId.value = "";
   cancelCameraGesture(); clearCameraSelection();
   if (performanceDraft.value) {
@@ -3011,7 +3052,7 @@ function editObjectPerformance() {
 function selectPerformanceObject(id: string) {
   selectObject(id);
   clearCameraSelection();
-  performancePointAnchor.value = null;
+
   const track = performanceTrackForObject(id);
   if (track) { selectPerformance(track.id); return; }
   selectedObjectIds.value = [...getPerformanceObjectIds(id, props.modelValue.objectGroups)];
@@ -3542,19 +3583,10 @@ function redo() {
   commit({ ...next.document, view: viewport?.getView() ?? props.modelValue.view, time: next.timeChanged ? next.document.time : props.modelValue.time, life: life && !next.lifeTimeChanged ? { ...life, time: Math.min(86400, viewport?.getLifeTime() ?? life.time) } : life }, false);
 }
 
-/** 画面里没被面板挡住的那块区域的中心（屏幕坐标）：避开左边的素材面板、右边的编辑面板和底部的对话框、时间轴。 */
+/** 画布独立占据工作区，素材的默认放置点取视口中心。 */
 function visibleCenter() {
   const rect = canvas.value?.getBoundingClientRect();
-  if (!rect) return undefined;
-  let left = rect.left, right = rect.right, top = rect.top + 64, bottom = rect.bottom;
-  for (const element of studioRoot.value?.querySelectorAll<HTMLElement>(".assetPanel, .editPanel, .quickCreation, .timelinePanel") ?? []) {
-    const box = element.getBoundingClientRect();
-    if (!box.width || !box.height) continue;
-    if (box.height > rect.height * 0.45 && box.left < rect.left + rect.width / 2) left = Math.max(left, box.right);
-    else if (box.height > rect.height * 0.45) right = Math.min(right, box.left);
-    else if (box.top > rect.top + rect.height / 2) bottom = Math.min(bottom, box.top);
-  }
-  return right - left > 120 && bottom - top > 120 ? { x: (left + right) / 2, y: (top + bottom) / 2 } : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : undefined;
 }
 /** 别的物体占住的地面圆（中心与半径）。 */
 function objectFootprints(except = "") {
@@ -4399,6 +4431,7 @@ function syncEditing() {
 }
 function openInspector(panel: "scene" | "object" | "terrain" | "brush" | "view" | "life") {
   if (locked.value || !viewport) return;
+  inspectorCollapsed.value = false;
   cancelCameraGesture();
   if (panel !== "life" && filmPreview.value) setFilmPreview(false);
   cancelAtmosphereDraft();
@@ -4409,7 +4442,7 @@ function openInspector(panel: "scene" | "object" | "terrain" | "brush" | "view" 
   const view = viewport.getView();
   const scene = props.modelValue;
 
-  // 编辑面板在右边，素材库在左边让出位置；Agent 对话不收，边聊边改。
+  // 属性区切换到当前编辑上下文，Agent 对话保持独立。
   assetsOpen.value = false;
 
   editorPanel.value = panel === "object" && !selectedObject.value ? "scene" : panel;
@@ -4429,7 +4462,7 @@ function openInspector(panel: "scene" | "object" | "terrain" | "brush" | "view" 
 }
 function closeInspector() {
   selectedPerformancePoint.value = undefined;
-  performancePointAnchor.value = null;
+
   cancelCameraGesture();
   clearCameraSelection();
   if (filmPreview.value) setFilmPreview(false);
@@ -5059,14 +5092,14 @@ function mountViewport() {
     viewport = createSceneViewport(canvas.value, { document: viewportDocument(), loadModel: props.loadModel, showHelpers: false, canSelect: () => !locked.value,
       onWorldTimeChange: time => { if (!disposed) worldTime.value = time; },
       onLifeStatus: status => { if (!disposed) lifeStatus.value = status; },
-      onCameraSelect: pickCamera, onCameraTransform: transformCamera, onCameraPathDraw: drawCameraPath, onCameraPathEdit: editCameraPath, onCameraAnchorSelect: anchor => { cameraAnchor.value = anchor ?? undefined; }, onCameraAnchorScreen: screen => { cameraAnchorScreen.value = screen; },
+      onCameraSelect: pickCamera, onCameraTransform: transformCamera, onCameraPathDraw: drawCameraPath, onCameraPathEdit: editCameraPath, onCameraAnchorSelect: anchor => { cameraAnchor.value = anchor ?? undefined; if (anchor) inspectorCollapsed.value = false; },
       onFilmPreviewChange: active => { if (!disposed) filmPreview.value = active; },
       onPerformanceSelect: selectPerformance,
       onPerformanceMove: movePerformancePoint,
       onPerformanceInsert: insertPerformanceRoutePoint,
       onPerformanceRemovePoint: removePerformanceRoutePoint,
       onPerformanceLabels: labels => { if (!disposed) performanceLabels.value = labels; },
-      onPerformancePointScreen: screen => { if (!disposed) performancePointAnchor.value = screen; },
+
       onPerformanceRouteStart: startPerformanceRoute,
       onPerformanceStroke: drawPerformanceStroke,
       onPerformanceContinueRoute: trackId => startPerformanceRoute(trackId),
@@ -5141,6 +5174,9 @@ watch([() => monitorCamera.value?.id, editShotId, editorPanel], () => {
 });
 watch([cameraGesture, monitorCamera], () => applyCameraPose());
 watch([editorPanel, subjectId, selectedTerrainTree, locked, objectDragMode, () => props.modelValue.gridVisible, () => props.modelValue.display?.axesVisible], syncEditing);
+watch(viewfinderVisible, visible => { if (!visible && !filmPreview.value) workspaceView.value = "scene"; });
+watch(monitorCamera, camera => { if (!camera && (workspaceView.value === "camera" || workspaceView.value === "dual")) workspaceView.value = "program"; });
+watch([trackPicking, cameraPathDrawing], ([picking, drawing]) => { if (picking || drawing) workspaceView.value = "scene"; });
 watch(subjectId, id => { if (!id || !selectedObjectIds.value.includes(id)) selectedObjectIds.value = id ? [id] : []; });
 watch([timelineTracks, selectedTrackId], () => {
   if (!selectedPerformanceClipId.value) return;
@@ -5161,8 +5197,8 @@ watch(reasoningLevels, levels => { if (thinkingLevel.value && !levels.includes(t
 // 手柄在拖动中被收起（锁定、换面板、取消选中）：元素一卸载就收不到松手事件，这里把拖动收干净，不留半截草稿和悬着的角标。
 watch(showObjectHandles, shown => { if (!shown) abortObjectHandleDrag(); });
 watch(locked, disabled => { if (disabled) finishVoiceInput(); });
-onMounted(() => { void loadSessions(); mountViewport(); if (chatBox.value) { const element = chatBox.value; chatObserver = new ResizeObserver(() => { chatHeight.value = Math.ceil(element.offsetHeight); }); chatObserver.observe(element); }assetDragWindow = canvas.value?.ownerDocument.defaultView ?? null; window.document.addEventListener("visibilitychange", handleVoiceVisibility); emit("loadModels"); });
-onBeforeUnmount(() => { if (aiController.value) saveSessions(); compactionController.value?.abort(); toolbarObserver?.disconnect(); chatObserver?.disconnect();finishVoiceInput(); clearAiTimers(); pendingAiProgress.clear(); window.document.removeEventListener("visibilitychange", handleVoiceVisibility); disposed = true; assetDropVersion++; sceneBrushVersion++; cancelAssetPlacement(); operationController.abort(); aiController.value?.abort(); viewport?.dispose(); });
+onMounted(() => { void loadSessions(); mountViewport();assetDragWindow = canvas.value?.ownerDocument.defaultView ?? null; window.document.addEventListener("visibilitychange", handleVoiceVisibility); emit("loadModels"); });
+onBeforeUnmount(() => { if (aiController.value) saveSessions(); compactionController.value?.abort(); toolbarObserver?.disconnect();finishVoiceInput(); clearAiTimers(); pendingAiProgress.clear(); window.document.removeEventListener("visibilitychange", handleVoiceVisibility); disposed = true; assetDropVersion++; sceneBrushVersion++; cancelAssetPlacement(); operationController.abort(); aiController.value?.abort(); viewport?.dispose(); });
 // ===== ACT: 外部总Agent事件桥 =====
 // 画布上的总Agent通过节点函数（index.vue 按 editorEvents.ts 逐个注册成 nodeTools）操作编辑器：每个界面操作一个入口，
 // 像用户点一样立即生效、可撤销；返回结果，执行期间界面报的错（fail）作为调用失败抛出。参数用名字（物体名、机位名、第N镜），这里换成id。
@@ -5868,7 +5904,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
 </script>
 
 <style scoped lang="scss">
-@keyframes exportHint { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-color-primary) 0%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 30%, transparent); color: var(--el-color-primary); } }
+@keyframes exportHint { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-color-primary) 0%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 30%, transparent); color: var(--vidora-accent-text, var(--el-color-primary)); } }
 .sceneStudio {
   --studioGlassBackground: color-mix(in srgb, var(--el-bg-color-overlay) 70%, transparent);
   --studioControlBackground: color-mix(in srgb, var(--el-fill-color) 45%, transparent);
@@ -5876,7 +5912,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
   --studioPressedBackground: color-mix(in srgb, var(--el-text-color-primary) 12%, transparent);
   --studioActiveBackground: color-mix(in srgb, var(--el-color-primary) 14%, transparent);
   --studioActiveText: color-mix(in srgb, var(--el-color-primary) 15%, var(--el-text-color-primary));
-  --studioActionBackground: color-mix(in srgb, var(--el-text-color-primary) 84%, transparent);
+  --studioActionBackground: var(--el-color-primary);
   --studioBorderColor: var(--el-border-color-light);
   --studioShadow: none;
 
@@ -5887,7 +5923,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
   ::selection { background: var(--el-color-primary-light-7); }
   :deep(*) { scrollbar-width: thin; scrollbar-color: var(--el-border-color) transparent; }
   button, input, select { font: inherit; color: inherit; }
-  button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px; border: 0; border-radius: var(--ui-radius-small, 6px); background: transparent; cursor: pointer; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; &:hover:not(:disabled) { background: var(--studioHoverBackground); } &:active:not(:disabled) { background: var(--studioPressedBackground); } &:disabled { opacity: 0.4; cursor: default; } &.active { color: var(--el-color-primary); background: var(--studioActiveBackground); } }
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px; border: 0; border-radius: var(--ui-radius-small, 6px); background: transparent; cursor: pointer; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; &:hover:not(:disabled) { background: var(--studioHoverBackground); } &:active:not(:disabled) { background: var(--studioPressedBackground); } &:disabled { opacity: 0.4; cursor: default; } &.active { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--studioActiveBackground); } }
   button, input, select, canvas { &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; } }
   input, select { min-width: 0; width: 100%; padding: 6px 8px; border: 1px solid var(--el-border-color-light); border-radius: var(--el-border-radius-base); background: var(--studioControlBackground); caret-color: var(--el-color-primary); }
   input::placeholder { color: var(--el-text-color-regular); }
@@ -5926,7 +5962,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
     .worldActions { display: flex; align-items: center; min-height: 40px; padding: 4px 8px; border-radius: 12px; background: var(--studioGlassBackground); box-shadow: var(--studioShadow); pointer-events: auto; }
     // 分好镜还没导出时，右上角导出按钮呼吸提示。
     .exportHint { animation: exportHint 1.6s ease-in-out infinite; }
-    @media (prefers-reduced-motion: reduce) { .exportHint { animation: none; color: var(--el-color-primary); } }
+    @media (prefers-reduced-motion: reduce) { .exportHint { animation: none; color: var(--vidora-accent-text, var(--el-color-primary)); } }
     .worldActions { gap: 3px; > button { width: 32px; height: 32px; padding: 6px; border-radius: 8px; } .saveStatus { max-width: 180px; padding-inline: 6px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--el-text-color-regular); font-size: 11px; }   .closeStudio { margin-left: 3px; } }
   }
 
@@ -5968,7 +6004,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
     &.panelLeaveActive { transition-duration: 110ms; }
   }
   .objectHandle { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 30px; border-radius: 15px; background: var(--studioGlassBackground); outline: 1px solid var(--studioBorderColor); outline-offset: -1px; box-shadow: var(--studioShadow); color: var(--el-text-color-regular); cursor: grab; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
-    &:hover { color: var(--el-color-primary); }
+    &:hover { color: var(--vidora-accent-text, var(--el-color-primary)); }
     &.active { color: var(--studioActiveText); background: var(--studioActiveBackground); cursor: grabbing; }
     &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 1px; }
   }
@@ -6016,7 +6052,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
           & + .terrainRange { margin-top: 4px; }
         }
         .windDirectionField { min-height: 34px; margin-top: 8px; font-size: 12px; select { width: 172px; min-height: 34px; font-size: 12px; } }
-        .lightingSection { .moodPresets { display: flex; flex-wrap: wrap; gap: 5px; margin: -4px 0 14px; > button { min-height: 26px; padding: 3px 10px; border-radius: 13px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; &:hover:not(:disabled) { color: var(--el-color-primary); } } } .sectionHeading > button { min-height: 28px; padding-inline: 8px; font-size: 11px; } .lightingGroup { & + .lightingGroup { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--el-border-color-lighter); } h4 { margin-bottom: 8px; color: var(--el-text-color-regular); font-size: 11px; } } .lightingColor { min-height: 34px; margin-top: 8px; font-size: 12px; output { font-size: 11px; } input { width: 38px; height: 30px; } } .lightingHint { font-size: 11px; line-height: 1.7; } }
+        .lightingSection { .moodPresets { display: flex; flex-wrap: wrap; gap: 5px; margin: -4px 0 14px; > button { min-height: 26px; padding: 3px 10px; border-radius: 13px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; &:hover:not(:disabled) { color: var(--vidora-accent-text, var(--el-color-primary)); } } } .sectionHeading > button { min-height: 28px; padding-inline: 8px; font-size: 11px; } .lightingGroup { & + .lightingGroup { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--el-border-color-lighter); } h4 { margin-bottom: 8px; color: var(--el-text-color-regular); font-size: 11px; } } .lightingColor { min-height: 34px; margin-top: 8px; font-size: 12px; output { font-size: 11px; } input { width: 38px; height: 30px; } } .lightingHint { font-size: 11px; line-height: 1.7; } }
       }
     }
     .panelHeading .objectTitleInput { flex: 1; min-width: 0; padding: 4px 6px; border-color: transparent; background: transparent; font-size: 13px; font-weight: 600; &:hover:not(:disabled), &:focus { border-color: var(--el-border-color-light); background: var(--studioControlBackground); } }
@@ -6029,14 +6065,14 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
     .sectionHeading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; h3 { margin: 0; } }
     .settingField { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; color: var(--el-text-color-regular); &:last-child { margin-bottom: 0; } input, select { color: var(--el-text-color-primary); } }
     .editTools { display: flex; gap: 4px; margin-block: 4px 12px; &:last-child { margin-bottom: 0; } > button { flex: 1; padding: 7px 5px; background: var(--studioControlBackground); } }
-    .objectDragModes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; > button { min-height: 30px; padding: 5px; border-radius: 6px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; &.active { background: var(--studioActiveBackground); color: var(--el-color-primary); } } }
+    .objectDragModes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; > button { min-height: 30px; padding: 5px; border-radius: 6px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; &.active { background: var(--studioActiveBackground); color: var(--vidora-accent-text, var(--el-color-primary)); } } }
     .dragHint { margin-top: 7px; color: var(--el-text-color-regular); font-size: 10px; line-height: 1.6; }
     .vectorField { margin-bottom: 14px; > span { display: block; margin-bottom: 7px; color: var(--el-text-color-regular); } }
     .vectorInputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; label { position: relative; > span { position: absolute; top: 7px; left: 7px; font-size: 10px; color: var(--el-text-color-regular); } input { padding: 6px 3px 6px 20px; font-variant-numeric: tabular-nums; appearance: textfield; &::-webkit-inner-spin-button { appearance: none; } } } }
     .colorField, .visibilityField { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; color: var(--el-text-color-regular); input { width: auto; } }
     .colorField input { width: 48px; height: 28px; padding: 2px; cursor: pointer; }
     .visibilityField { justify-content: flex-start; input { margin: 0; accent-color: var(--el-color-primary); } }
-    .assetDetails { display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; color: var(--el-text-color-regular); a { color: var(--el-color-primary); text-underline-offset: 3px; } }
+    .assetDetails { display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; color: var(--el-text-color-regular); a { color: var(--vidora-accent-text, var(--el-color-primary)); text-underline-offset: 3px; } }
     .terrainBrushPanel { padding-top: 10px; padding-bottom: 0; }
     .terrainPalette { margin-bottom: 12px; .paletteHeading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; color: var(--el-text-color-regular); font-size: 11px; > button { padding: 3px 6px; border-radius: 4px; color: var(--el-text-color-regular); font-size: 11px; &:hover:not(:disabled) { background: var(--studioHoverBackground); } } } .paletteColors { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; > button, .customTerrainColor { height: 24px; padding: 0; border: 1px solid var(--el-border-color); border-radius: 5px; &.active { outline: 2px solid var(--el-color-primary); outline-offset: 1px; } } .customTerrainColor { overflow: hidden; cursor: pointer; input { display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; cursor: pointer; } } } .terrainHint { margin-top: 6px; } }
     .terrainSurfaceGroups { display: grid; grid-template-columns: 1fr 1fr 1.35fr 1fr; gap: 4px; margin-bottom: 7px; padding: 3px; border-radius: 7px; background: var(--studioControlBackground); > button { min-height: 28px; padding: 4px; border-radius: 5px; color: var(--el-text-color-regular); font-size: 11px; &.active { color: var(--studioActiveText); background: var(--studioActiveBackground); } } }
@@ -6046,7 +6082,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
     .terrainRange { display: block; margin-top: 8px; &:first-child { margin-top: 0; } > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--el-text-color-regular); font-size: 11px; output { color: var(--el-text-color-primary); font-size: 12px; font-variant-numeric: tabular-nums; small { font-size: 10px; color: var(--el-text-color-regular); } } } .el-slider { height: 26px; padding-inline: 4px; --el-slider-height: 3px; --el-slider-button-size: 10px; } }
     .terrainTargetField { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-top: 4px; color: var(--el-text-color-regular); font-size: 11px; .numberWithUnit { position: relative; width: 112px; input { min-height: 30px; padding: 4px 24px 4px 9px; font-size: 12px; font-variant-numeric: tabular-nums; appearance: textfield; &::-webkit-inner-spin-button { appearance: none; } } > span { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 10px; } } }
     .terrainHint { margin-top: 10px; color: var(--el-text-color-regular); font-size: 10px; line-height: 1.6; }
-    .weatherOptions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; > button { flex-direction: column; min-height: 65px; gap: 8px; padding: 10px 3px; border-radius: 8px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; &:hover:not(:disabled) { background: var(--studioHoverBackground); } &.active { color: var(--el-color-primary); background: var(--studioActiveBackground); } } }
+    .weatherOptions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; > button { flex-direction: column; min-height: 65px; gap: 8px; padding: 10px 3px; border-radius: 8px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; &:hover:not(:disabled) { background: var(--studioHoverBackground); } &.active { color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--studioActiveBackground); } } }
     .weatherSection { padding-block: 14px; h3 { margin-bottom: 12px; color: var(--el-text-color-regular); font-size: 11px; } .sectionHeading { margin-bottom: 12px; h3 { margin-bottom: 0; } } .weatherMixHint { color: var(--el-text-color-regular); font-size: 10px; } .weatherLayers { display: grid; gap: 3px; margin-top: 12px; .layerIntensity { display: grid; grid-template-columns: 36px minmax(0, 1fr) 34px; align-items: center; gap: 10px; min-height: 26px; color: var(--el-text-color-regular); font-size: 11px; .el-slider { height: 26px; padding-inline: 4px; --el-slider-height: 3px; --el-slider-button-size: 10px; } output { text-align: right; color: var(--el-text-color-primary); font-variant-numeric: tabular-nums; small { font-size: 9px; color: var(--el-text-color-regular); } } } } .terrainRange + .terrainRange { margin-top: 12px; } .fieldWithIcon { display: inline-flex; align-items: center; gap: 5px; } }
     .weatherTuning { .terrainRange { display: grid; grid-template-columns: 106px 1fr; align-items: center; gap: 12px; min-height: 28px; & + .terrainRange { margin-top: 6px; } } .windDirectionField { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--el-text-color-regular); font-size: 11px; select { width: 150px; min-height: 30px; padding-block: 4px; color: var(--el-text-color-primary); font-size: 11px; } } }
     .lightingSection {
@@ -6071,7 +6107,6 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
 
   .timelinePanel { position: absolute; z-index: 9; bottom: 16px; left: 16px; right: 16px; transition: right 240ms cubic-bezier(0.16, 1, 0.3, 1); }
   // 时间轴打开时左侧工具栏挪到时间轴上方，不被盖住。
-  &.splitLayout .worldDock { top: auto; bottom: calc(var(--performanceBottom) + 12px); transform: none; max-height: calc(100% - var(--performanceBottom) - 64px); > button { min-height: 36px; padding-block: 6px; > span { display: none; } } }
   .editPanel.performancePanel { max-height: calc(100% - 96px - var(--performanceBottom)); }
   .performancePointCard { position: absolute; z-index: 9; }
   .drawRouteHud { position: absolute; z-index: 11; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; max-width: calc(100% - 180px); padding: 5px 7px; border-radius: 12px;
@@ -6087,7 +6122,7 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
   .carryHint { display: flex; align-items: center; gap: 4px; color: var(--el-text-color-primary) !important; pointer-events: none; kbd { padding: 0 5px; border-radius: 4px; background: var(--studioControlBackground, rgb(0 0 0 / 6%)); font: inherit; font-size: 11px; } }
   .trackPickHint { display: flex; align-items: center; gap: 6px; color: var(--el-text-color-primary) !important; outline-color: var(--el-color-primary) !important; }
   .drawRouteHint { position: absolute; z-index: 11; top: 16px; left: 50%; transform: translateX(-50%); padding: 7px 12px; border-radius: 10px; color: var(--el-text-color-regular); font-size: 11px; white-space: nowrap; pointer-events: none; }
-  .replaceBanner { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--el-color-primary) 12%, transparent); color: var(--el-color-primary); font-size: 12px; > span { flex: 1; } > button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; } }
+  .replaceBanner { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--el-color-primary) 12%, transparent); color: var(--vidora-accent-text, var(--el-color-primary)); font-size: 12px; > span { flex: 1; } > button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; } }
   // 全屏预演竖屏时同样画出平台安全区（上约9%、下约22%、左右约6%）。
   .filmSafeFrame { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; pointer-events: none;
     > i { position: relative; height: 100%; max-width: 100%; aspect-ratio: 9 / 16;
@@ -6108,28 +6143,28 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
       .queueMessage { display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 9px; color: var(--el-text-color-regular); font-size: 12px; & + .queueMessage { border-top: 1px solid var(--studioBorderColor); } }
       .queueIcon { flex-shrink: 0; color: var(--el-text-color-secondary); }
       .queueContent { flex: 1; min-width: 0; margin: 0; overflow: hidden; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
-      .queueActions { display: flex; flex-shrink: 0; align-items: center; gap: 2px; .el-button { height: 22px; margin: 0; color: var(--el-text-color-secondary); } .queueSteer { padding: 0 5px; > span { gap: 3px; } } .queueIconButton { width: 22px; padding: 0; } .queueSteering { padding: 0 5px; color: var(--el-color-primary); font-size: 11px; } }
+      .queueActions { display: flex; flex-shrink: 0; align-items: center; gap: 2px; .el-button { height: 22px; margin: 0; color: var(--el-text-color-secondary); } .queueSteer { padding: 0 5px; > span { gap: 3px; } } .queueIconButton { width: 22px; padding: 0; } .queueSteering { padding: 0 5px; color: var(--vidora-accent-text, var(--el-color-primary)); font-size: 11px; } }
     }
     .editingBanner { display: flex; align-items: center; justify-content: space-between; padding: 0 3px 0 5px; color: var(--el-text-color-secondary); font-size: 11px; .el-button { height: 22px; } }
     .promptFiles { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 3px; .promptFile { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 22px; padding: 1px 2px 1px 7px; border-radius: 7px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; > span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } > svg { flex-shrink: 0; } > button { flex-shrink: 0; width: 18px; height: 18px; padding: 3px; border-radius: 5px; } } }
     .modelHint, .voiceStatus, .imageStatus { margin: 0; padding-inline: 5px; font-size: 11px; line-height: 16px; color: var(--el-text-color-regular); }
-    .voiceStatus { color: var(--el-color-primary); }
+    .voiceStatus { color: var(--vidora-accent-text, var(--el-color-primary)); }
     .imagePicker { display: none; }
     .promptImages { display: flex; gap: 8px; flex-wrap: wrap; padding: 2px 3px; .promptImage { position: relative; width: 72px; height: 64px; border-radius: var(--el-border-radius-base); background: var(--studioControlBackground); > img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; } > span, > button { background: var(--studioGlassBackground); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); } > span { position: absolute; left: 3px; bottom: 3px; min-width: 16px; padding: 0 4px; border-radius: 4px; color: var(--el-text-color-primary); font-size: 10px; text-align: center; font-variant-numeric: tabular-nums; } > button { position: absolute; top: -4px; right: -4px; width: 20px; height: 20px; padding: 3px; border: 1px solid var(--studioBorderColor); border-radius: 50%; &:hover:not(:disabled) { background: var(--studioHoverBackground); } } } }
-    .setTemplates { display: flex; flex-wrap: wrap; gap: 5px; max-height: min(28vh, 116px); overflow-y: auto; padding: 0 2px; > button.scriptPaste { color: var(--el-color-primary); font-weight: 600; > svg { color: var(--el-color-primary); } }
-      > button.scriptPrevis { background: var(--el-color-primary); color: #fff; font-weight: 600; > svg { color: #fff; } &:hover:not(:disabled) { color: #fff; filter: brightness(1.08); } }
-      > .setGenres { display: inline-flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--studioControlBackground); > button { display: inline-flex; align-items: center; gap: 3px; min-height: 20px; padding: 1px 7px; border-radius: 10px; color: var(--el-text-color-secondary); font-size: 11px; &.active { background: var(--el-color-primary); color: #fff; } &:hover:not(.active) { color: var(--el-color-primary); } } } > button { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 3px 8px; border-radius: 12px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; > svg { flex-shrink: 0; color: var(--el-color-primary); } &:hover:not(:disabled) { color: var(--el-color-primary); } } }
+    .setTemplates { display: flex; flex-wrap: wrap; gap: 5px; max-height: min(28vh, 116px); overflow-y: auto; padding: 0 2px; > button.scriptPaste { color: var(--vidora-accent-text, var(--el-color-primary)); font-weight: 600; > svg { color: var(--vidora-accent-text, var(--el-color-primary)); } }
+      > button.scriptPrevis { background: var(--el-color-primary); color: var(--vidora-primary-ink, var(--el-color-white)); font-weight: 600; > svg { color: inherit; } &:hover:not(:disabled) { color: var(--vidora-primary-ink, var(--el-color-white)); filter: brightness(1.08); } }
+      > .setGenres { display: inline-flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--studioControlBackground); > button { display: inline-flex; align-items: center; gap: 3px; min-height: 20px; padding: 1px 7px; border-radius: 10px; color: var(--el-text-color-secondary); font-size: 11px; &.active { background: var(--el-color-primary); color: var(--vidora-primary-ink, var(--el-color-white)); } &:hover:not(.active) { color: var(--vidora-accent-text, var(--el-color-primary)); } } } > button { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 3px 8px; border-radius: 12px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; > svg { flex-shrink: 0; color: var(--vidora-accent-text, var(--el-color-primary)); } &:hover:not(:disabled) { color: var(--vidora-accent-text, var(--el-color-primary)); } } }
     .promptAnchorRow { display: flex; align-items: center; min-width: 0; padding: 1px 3px 0; }
     .promptAnchorChip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 22px; padding: 2px 3px 2px 7px; border-radius: 7px; background: var(--studioControlBackground); color: var(--el-text-color-regular); font-size: 11px; > svg { flex-shrink: 0; } > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-variant-numeric: tabular-nums; } > button { flex-shrink: 0; width: 20px; height: 20px; padding: 3px; border-radius: 5px; } }
-    .quickCreationInput { position: relative; display: flex; align-items: flex-start; gap: 7px; min-height: 38px; textarea { flex: 1; min-width: 0; height: 34px; max-height: 240px; padding: 7px 2px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; line-height: 20px; resize: none; overflow-y: hidden; outline: none; &::placeholder { color: var(--el-text-color-placeholder); } } > button { flex-shrink: 0; width: 28px; height: 28px; margin-top: 3px; padding: 5px; border-radius: 7px; color: var(--el-color-primary); &:disabled { opacity: 1; } } }
+    .quickCreationInput { position: relative; display: flex; align-items: flex-start; gap: 7px; min-height: 38px; textarea { flex: 1; min-width: 0; height: 34px; max-height: 240px; padding: 7px 2px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; line-height: 20px; resize: none; overflow-y: hidden; outline: none; &::placeholder { color: var(--el-text-color-placeholder); } } > button { flex-shrink: 0; width: 28px; height: 28px; margin-top: 3px; padding: 5px; border-radius: 7px; color: var(--vidora-accent-text, var(--el-color-primary)); &:disabled { opacity: 1; } } }
   }
 
   .stageProblem, .dropDirection { position: absolute; z-index: 10; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: calc(100% - 150px); padding: 15px 20px; text-align: center; }
   .dropDirection { top: auto; bottom: 90px; transform: translateX(-50%); pointer-events: none; padding: 9px 14px; border-radius: var(--el-border-radius-base); background: var(--studioGlassBackground); box-shadow: var(--studioShadow); font-size: 11px; }
 
   .worldDock > button.hinting { animation: dockHint 1.6s ease-in-out infinite; }
-  @keyframes dockHint { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-color-primary) 0%, transparent); color: inherit; } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 28%, transparent); color: var(--el-color-primary); } }
-  @media (prefers-reduced-motion: reduce) { .worldDock > button.hinting { animation: none; color: var(--el-color-primary); } }
+  @keyframes dockHint { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-color-primary) 0%, transparent); color: inherit; } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 28%, transparent); color: var(--vidora-accent-text, var(--el-color-primary)); } }
+  @media (prefers-reduced-motion: reduce) { .worldDock > button.hinting { animation: none; color: var(--vidora-accent-text, var(--el-color-primary)); } }
   .worldDock > button.active:hover:not(:disabled), .quickCreation .sendPrompt:hover:not(:disabled) { color: var(--el-bg-color); background: var(--studioActionBackground); }
   .floatingPanel, .worldHeader .worldActions, .worldDock, .quickCreation, .studioNotice, .dropDirection, .stageProblem {
     outline: 1px solid var(--studioBorderColor);
@@ -6143,26 +6178,9 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
 }
 @keyframes studioSpin { to { transform: rotate(360deg); } }
 @keyframes filmRecording { 50% { opacity: 0.35; } }
-// ACT: Agent 对话框始终贴在右下角（约占右侧 3 成宽），开不开演绎都在同一个位置；右侧编辑面板叠在它上方，开着编辑面板时对话记录让出一半高度。
-.sceneStudio { --chatWidth: max(320px, calc(30% - 16px)); }
-.sceneStudio.inspectorBeside { --agentConversationMax: min(420px, max(120px, calc(50dvh - 220px))); }
-// ACT: 演绎时间轴打开时与对话框左右并排（7:3），时间轴收到对话框左侧、底边对齐；窄屏时间轴占满宽，对话框叠在它上方。
-@media (min-width: 901px) { .sceneStudio.splitLayout {
-  .timelinePanel { right: calc(var(--chatWidth) + 24px); }
-  .quickCreation { --performanceBottom: 0px; }
-} }
 @keyframes worldContentEnter { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 @media (max-width: 1100px) { .sceneStudio .worldHeader .worldActions .saveStatus { display: none; } }
-@media (max-width: 700px) { .sceneStudio {
-  .worldHeader { inset: 12px 10px auto; gap: 8px; .worldInfo { font-size: 12px; } .worldActions { gap: 0; padding-inline: 4px; > button { width: 29px; padding: 5px; }   } }
-
-  .worldDock { left: 8px; width: 48px; padding-inline: 3px; > button { width: 42px; min-height: 46px; padding-block: 6px; } }
-  .selectionToolbar > strong { max-width: 100px; }
-  .editPanel { top: 76px; right: 10px; width: min(312px, calc(100% - 76px)); max-height: max(160px, min(calc(100% - 154px), calc(100% - 106px - var(--chatHeight, 0px)))); &.viewPanel { width: min(352px, calc(100% - 76px)); } }
-  .assetPanel { left: 64px; top: 72px; bottom: 90px; width: min(480px, calc(100% - 76px)); }
-
-  .quickCreation { bottom: calc(18px + var(--performanceBottom)); left: calc(50% + 22px); transform: translateX(-50%); width: 390px; max-width: calc(100% - 86px); padding: 10px; .promptToolbar { gap: 4px; } }
-} }
+@media (max-width: 700px) { .sceneStudio .selectionToolbar > strong { max-width: 100px; } }
 @media (max-width: 390px) { .sceneStudio .worldHeader .worldActions .redoAction { display: none; } }
 @media (hover: hover) and (pointer: fine) { .sceneStudio {
   .selectionToolbar > button, .editPanel .editTools > button, .editPanel .objectDragModes > button {
@@ -6182,13 +6200,299 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
     &, &:hover:not(:disabled):not(:active), &:active:not(:disabled) { translate: none; scale: none; transition: background-color 90ms ease, color 90ms ease, opacity 90ms ease; }
   }
 } }
+
+// ACT: 场景画面、上下文属性、时间轴和 Agent 各占真实布局空间，屏幕投影手柄仍相对场景画布定位。
+.sceneStudio {
+  --studioGlassBackground: var(--el-bg-color-overlay);
+  --performanceBottom: 0px;
+  --agentConversationMax: min(220px, 30dvh);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  background: var(--el-bg-color);
+
+  .worldHeader {
+    position: relative;
+    inset: auto;
+    min-height: 42px;
+    padding: 3px 12px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    pointer-events: auto;
+
+    .worldInfo { color: var(--el-text-color-regular); font-size: 12px; text-shadow: none; }
+    .worldActions {
+      min-height: 0;
+      padding: 0;
+      background: transparent;
+      outline: none;
+      border-radius: 0;
+
+      > button { width: 29px; height: 29px; padding: 5px; }
+      .exportButton {
+        width: auto;
+        padding: 0 10px;
+        background: var(--el-color-primary);
+        color: var(--vidora-primary-ink, var(--el-color-white));
+        font-weight: 550;
+        &:hover:not(:disabled) { background: var(--el-color-primary-light-3); }
+      }
+    }
+  }
+
+  .worldDock {
+    position: static;
+    flex-direction: row;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 4px;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    padding: 5px 10px;
+    transform: none;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    border-radius: 0;
+    background: var(--el-bg-color);
+    outline: none;
+
+    > button, .workspaceTools > button {
+      width: auto;
+      min-height: 30px;
+      flex-direction: row;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: var(--ui-radius-small, 6px);
+      color: var(--el-text-color-secondary);
+      > span { font-size: 12px; }
+      &.active, &.active:hover:not(:disabled) { background: var(--studioActiveBackground); color: var(--vidora-accent-text, var(--el-color-primary)); }
+    }
+
+    .workspaceTools { display: flex; margin-inline-start: auto; gap: 3px; }
+  }
+
+  .workArea {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(265px, 300px);
+    min-width: 0;
+    min-height: 0;
+
+    .stagePane {
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+
+      .viewBar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+        padding: 4px 8px;
+        flex-shrink: 0;
+        border-bottom: 1px solid var(--el-border-color-lighter);
+        background: var(--el-bg-color-overlay);
+
+        .viewGroup, .viewActions { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
+        .viewGroup > button, .viewActions > button { min-height: 27px; padding: 3px 7px; font-size: 11px; color: var(--el-text-color-secondary); &.active { color: var(--vidora-accent-text, var(--el-color-primary)); } }
+        .viewActions { margin-inline-start: auto; select { width: auto; max-width: 122px; padding: 3px 6px; font-size: 11px; } }
+      }
+
+      .stageViewport {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+
+        .worldCanvas.hiddenScene { visibility: hidden; pointer-events: none; }
+        .monitorDeck {
+          position: absolute;
+          inset: 0;
+          z-index: 5;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          min-width: 0;
+          min-height: 0;
+          background: var(--el-bg-color);
+          &.dualMonitor { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--el-border-color); }
+        }
+        &.monitoring .drawRouteHint, &.monitoring .drawRouteHud { display: none; }
+        .drawRouteHint, .drawRouteHud, .dropDirection { top: auto; bottom: 12px; }
+      }
+    }
+
+    .workInspector {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      border-inline-start: 1px solid var(--el-border-color-lighter);
+      background: var(--el-bg-color-overlay);
+
+      .assetPanel, .editPanel {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        max-height: none;
+        border-radius: 0;
+        outline: none;
+        &.viewPanel { width: 100%; }
+      }
+
+      .editPanel {
+        .panelHeading { min-height: 39px; padding: 6px 10px; }
+        .editScroll { padding: 0 10px 10px; }
+        .editSection { padding-block: 10px; }
+        .worldTabContent { padding: 0; }
+      }
+
+      .performanceInspector, .emptyInspector {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        .panelHeading {
+          flex-shrink: 0;
+          min-height: 39px;
+          padding: 6px 10px;
+          border-bottom: 1px solid var(--el-border-color-lighter);
+          h2 { font-size: 13px; }
+        }
+      }
+
+      .performanceInspectorBody {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+
+        :deep(.cameraAnchorEditor), :deep(.cameraKeyEditor), :deep(.performancePointEditor) {
+          position: static;
+          inset: auto;
+          transform: none;
+          width: 100%;
+          min-width: 0;
+          max-width: none;
+          border: 0;
+          border-radius: 0;
+          box-shadow: none;
+          padding: 9px 10px;
+        }
+      }
+
+      .inspectorDetails {
+        display: grid;
+        align-content: start;
+        gap: 8px;
+        padding: 11px;
+        color: var(--el-text-color-regular);
+
+        > strong { color: var(--el-text-color-primary); font-size: 12px; font-weight: 600; }
+        > p { margin: 0; color: var(--el-text-color-secondary); font-size: 11px; line-height: 1.6; }
+
+        .cameraSummary {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+          strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--el-text-color-primary); }
+          > span { white-space: nowrap; color: var(--el-text-color-secondary); font-variant-numeric: tabular-nums; font-size: 10px; }
+          .cameraDot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+        }
+
+        .cameraMeta { display: flex; flex-wrap: wrap; gap: 4px; > span { padding: 2px 5px; border-radius: 4px; background: var(--el-fill-color-light); font-size: 11px; } }
+        .cameraFocal { display: flex; align-items: center; justify-content: space-between; gap: 7px; .el-input-number { width: 104px; } }
+        .cameraInspectorActions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 3px;
+          padding-top: 7px;
+          border-top: 1px solid var(--el-border-color-lighter);
+          > button { padding: 4px 6px; font-size: 11px; }
+        }
+        .emptyInspectorAction { justify-self: start; border: 1px solid var(--el-border-color-lighter); color: var(--vidora-accent-text, var(--el-color-primary)); }
+      }
+    }
+  }
+
+  &.inspectorCollapsed .workArea { grid-template-columns: minmax(0, 1fr); }
+
+  .timelinePanel {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-height: 46dvh;
+    border-radius: 0;
+    border-top: 1px solid var(--el-border-color-lighter);
+    outline: none;
+    transition: none;
+  }
+
+  .quickCreation {
+    position: relative;
+    inset: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 7px;
+    width: 100%;
+    max-width: none;
+    padding: 6px 10px;
+    transform: none;
+    border-radius: 0;
+    border-top: 1px solid var(--el-border-color-lighter);
+    outline: none;
+    background: var(--el-bg-color);
+    transition: none;
+
+    .assistantConversation, .setTemplates, .promptAnchorRow, .promptQueue, .editingBanner, .promptImages, .promptFiles, .modelHint, .voiceStatus, .imageStatus { grid-column: 1 / -1; }
+    .setTemplates { max-height: min(19dvh, 80px); }
+    .quickCreationInput {
+      min-height: 30px;
+      align-items: center;
+      textarea { min-height: 30px; padding: 5px 7px; border: 1px solid var(--el-border-color); border-radius: var(--ui-radius-small, 6px); background: var(--el-bg-color-overlay); }
+      > button { margin-top: 0; }
+    }
+    .promptToolbar {
+      min-height: 30px;
+      .promptActions {
+        > button { width: 27px; height: 27px; border-radius: var(--ui-radius-small, 6px); }
+        .sendPrompt { width: 30px; height: 30px; color: var(--vidora-primary-ink, var(--el-color-white)); &:hover:not(:disabled) { color: var(--vidora-primary-ink, var(--el-color-white)); } }
+      }
+    }
+  }
+
+  &.filmPreview {
+    grid-template-rows: minmax(0, 1fr);
+    .workArea { grid-template-columns: minmax(0, 1fr); }
+    .stageViewport .worldCanvas { visibility: visible; }
+  }
+}
+
+@media (max-width: 820px) {
+  .sceneStudio {
+    .workArea { grid-template-columns: minmax(0, 1fr) min(280px, 45%); }
+    .quickCreation { grid-template-columns: minmax(0, 1fr); .promptToolbar { justify-content: flex-end; } }
+  }
+}
+
+@media (max-width: 500px) {
+  .sceneStudio {
+    .workArea { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 0.8fr); .workInspector { border-inline-start: 0; border-top: 1px solid var(--el-border-color-lighter); } }
+    &.inspectorCollapsed .workArea, &.filmPreview .workArea { grid-template-rows: minmax(0, 1fr); }
+    .worldDock .workspaceTools { margin-inline-start: 0; }
+  }
+}
 </style>
 
 <style lang="scss">
 /* 粘贴剧本弹层（Element Plus 弹层挂在 body 上，不能用 scoped 样式）。 */
 .pasteScriptPopover.el-popover.el-popper { padding: 10px; }
 .pasteScriptPopover .pasteScript { display: grid; gap: 8px;
-  textarea { box-sizing: border-box; width: 100%; min-height: 120px; padding: 8px; border: 1px solid var(--el-border-color); border-radius: 6px; background: var(--el-fill-color-blank); color: var(--el-text-color-primary); font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; outline: none; &:focus { border-color: var(--el-color-primary); } }
-  button { justify-self: end; height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--el-color-primary); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; &:disabled { opacity: 0.5; cursor: default; } }
+  textarea { box-sizing: border-box; width: 100%; min-height: 120px; padding: 8px; border: 1px solid var(--el-border-color); border-radius: 6px; background: var(--el-fill-color-blank); color: var(--el-text-color-primary); font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; outline: none; &:focus { border-color: var(--vidora-accent-text, var(--el-color-primary)); } }
+  button { justify-self: end; height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--el-color-primary); color: var(--vidora-primary-ink, #fff); font-size: 12px; font-weight: 600; cursor: pointer; &:disabled { opacity: 0.5; cursor: default; } }
 }
 </style>

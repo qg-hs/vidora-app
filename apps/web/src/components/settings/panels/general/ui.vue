@@ -142,6 +142,7 @@ const themes = [
   { value: "system", label: "跟随系统", description: "自动切换", icon: IconDeviceDesktop },
 ];
 const colors = [
+  { value: "#d9ed9a", label: "维景品牌色" },
   { value: "#409eff", label: "天空蓝" },
   { value: "#6366f1", label: "鸢尾紫" },
   { value: "#a855f7", label: "薰衣紫" },
@@ -274,7 +275,7 @@ function changeTheme(value: string) {
         height: 30px;
         margin: 0;
         border: 0;
-        color: #fff;
+        color: var(--vidora-primary-ink);
         background: var(--swatchColor);
 
         &[aria-pressed="true"] {
@@ -316,7 +317,7 @@ function changeTheme(value: string) {
       height: 40px;
       border-radius: var(--el-border-radius-base);
       background: var(--el-color-primary-light-9);
-      color: var(--el-color-primary);
+      color: var(--vidora-accent-text, var(--el-color-primary));
     }
     .previewText {
       flex: 1;

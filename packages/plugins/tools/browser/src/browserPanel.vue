@@ -26,14 +26,20 @@
       <template #header>
         <div class="browserHeader"><icon-browser :size="16" aria-hidden="true" /><span class="browserTitle" :title="session?.url">{{ session?.title || browserAddress || "网页浏览器" }}</span><el-button text size="small" @click="expanded = false"><icon-x :size="15" aria-hidden="true" /><span>关闭</span></el-button></div>
         <nav class="browserNavigation" aria-label="网页导航">
-          <el-button text size="small" :disabled="!canNavigate || !session?.canGoBack" @click="navigateBrowser({ type: 'back' })"><icon-arrow-left :size="14" aria-hidden="true" /><span>返回</span></el-button>
-          <el-button text size="small" :disabled="!canNavigate || !session?.canGoForward" @click="navigateBrowser({ type: 'forward' })"><icon-arrow-right :size="14" aria-hidden="true" /><span>前进</span></el-button>
-          <el-button text size="small" :disabled="!canNavigate" :loading="navigationPending" @click="navigateBrowser({ type: 'reload' })"><icon-refresh v-if="!navigationPending" :size="14" aria-hidden="true" /><span>刷新</span></el-button>
-          <el-input ref="addressInput" v-model="addressDraft" class="browserAddressInput" size="small" aria-label="网页地址" placeholder="输入网址，按 Enter 访问" :disabled="!canNavigate" @blur="finishAddressEdit" @keydown.enter="navigateAddress" />
+          <el-button class="navigationButton" text size="small" :disabled="!canNavigate || !session?.canGoBack" aria-label="返回" title="返回" @click="navigateBrowser({ type: 'back' })"><icon-arrow-left :size="16" aria-hidden="true" /></el-button>
+          <el-button class="navigationButton" text size="small" :disabled="!canNavigate || !session?.canGoForward" aria-label="前进" title="前进" @click="navigateBrowser({ type: 'forward' })"><icon-arrow-right :size="16" aria-hidden="true" /></el-button>
+          <el-button class="navigationButton" text size="small" :disabled="!canNavigate" :loading="navigationPending" aria-label="刷新" title="刷新" @click="navigateBrowser({ type: 'reload' })"><icon-refresh v-if="!navigationPending" :size="16" aria-hidden="true" /></el-button>
+          <el-input ref="addressInput" v-model="addressDraft" class="browserAddressInput" size="small" aria-label="网页地址" placeholder="输入网址，按 Enter 访问" :disabled="!canNavigate" @blur="finishAddressEdit" @keydown.enter="navigateAddress">
+            <template #prefix><icon-world :size="15" aria-hidden="true" /></template>
+          </el-input>
         </nav>
       </template>
       <p v-if="inputError || toolError" class="browserNavigationError" role="alert">{{ inputError || toolError }}</p>
       <div ref="dialogScreenTarget" />
+      <footer class="browserFooter">
+        <span class="browserOperation" role="status">{{ toolError ? "操作未完成" : operationLabel || "网页浏览器" }}</span>
+        <span class="browserStatus" :class="{ liveStatus: status === 'live' }" role="status"><span class="statusDot" aria-hidden="true" />{{ statusLabel }}</span>
+      </footer>
     </el-dialog>
   </section>
 </template>
@@ -41,7 +47,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { ElButton, ElDialog, ElInput } from "element-plus";
-import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconBrowser, IconLoader2, IconMaximize, IconRefresh, IconX } from "@tabler/icons-vue";
+import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconBrowser, IconLoader2, IconMaximize, IconRefresh, IconWorld, IconX } from "@tabler/icons-vue";
 import "element-plus/es/components/base/style/css";
 import "element-plus/es/components/button/style/css";
 import "element-plus/es/components/dialog/style/css";
@@ -510,22 +516,6 @@ onBeforeUnmount(() => {
     }
     .el-button { flex-shrink: 0; height: 24px; margin: 0; padding: 4px 6px; color: var(--el-text-color-secondary); font-size: 11px; }
   }
-  .el-button > span { display: inline-flex; align-items: center; gap: 4px; }
-}
-.browserPanel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 240px);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  box-sizing: border-box;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 10px;
-  background: var(--el-bg-color-overlay);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--el-text-color-primary) 4%, transparent);
-  .browserHeader { flex-shrink: 0; height: 30px; padding: 0 6px 0 8px; }
   .browserFooter {
     display: flex;
     flex-shrink: 0;
@@ -547,6 +537,22 @@ onBeforeUnmount(() => {
       &.liveStatus .statusDot { background: var(--el-color-success); }
     }
   }
+  .el-button > span { display: inline-flex; align-items: center; gap: 4px; }
+}
+.browserPanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 280px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--ui-radius, 8px);
+  background: var(--el-bg-color-overlay);
+  box-shadow: none;
+  .browserHeader { flex-shrink: 0; height: 30px; padding: 0 6px 0 8px; }
   .browserToolError {
     flex-shrink: 0;
     max-height: 120px;
@@ -571,12 +577,12 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 0;
   aspect-ratio: 1280 / 800;
-  max-height: 140px;
+  max-height: 168px;
   overflow: hidden;
   user-select: none;
   touch-action: none;
   background: var(--el-fill-color-light);
-  &.expandedScreen { aspect-ratio: auto; height: min(72vh, calc(100dvh - 130px)); max-height: none; border-radius: 6px; }
+  &.expandedScreen { aspect-ratio: auto; height: min(70vh, calc(100dvh - 170px)); max-height: none; border-radius: 6px; border: 1px solid var(--el-border-color-light); }
   .browserFrame { display: block; width: 100%; height: 100%; object-fit: contain; }
   .browserKeyboardInput { position: absolute; bottom: 8px; left: 8px; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
   .browserNotice {
@@ -597,17 +603,19 @@ onBeforeUnmount(() => {
 }
 .browserPanelDialog.el-dialog {
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-large, 12px);
   .el-dialog__header { margin: 0; padding: 0 0 10px; }
   .el-dialog__body { padding: 0; }
   .browserNavigation {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-top: 10px;
+    margin-top: 9px;
+    .navigationButton { width: 28px; padding: 0; }
     .el-button { flex-shrink: 0; height: 28px; margin: 0; padding: 4px 7px; font-size: 12px; }
     .browserAddressInput { flex: 1; min-width: 0; }
   }
+  .browserFooter { margin-top: 8px; border: 0; padding-inline: 2px; }
   .browserNavigationError { margin: 0 0 8px; color: var(--el-color-danger); font-size: 12px; overflow-wrap: anywhere; }
   @media (max-width: 600px) {
     .browserNavigation { flex-wrap: wrap; .browserAddressInput { flex-basis: 100%; } }

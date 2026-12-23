@@ -1,5 +1,9 @@
 <template>
   <section class="trumanMap" aria-labelledby="trumanMapTitle">
+    <header class="intro">
+      <h1 id="trumanMapTitle">白模预演<span class="titleLatin">TrumanMap</span></h1>
+      <p class="introDescription">一句话搭出白模场景，排好人物走位和镜头路线，开拍前先把整场戏走一遍。</p>
+    </header>
     <!-- ACT: 顶部是同一处白模片场的多机位镜头条，纯装饰；中间一格为当前镜头。 -->
     <div class="shotReel" aria-hidden="true">
       <div class="shotTrack">
@@ -15,13 +19,8 @@
       </div>
     </div>
 
-    <div class="intro">
-      <h1 id="trumanMapTitle">白模预演<span class="titleLatin">TrumanMap</span></h1>
-      <p class="introDescription">一句话搭出白模场景，排好人物走位和镜头路线，开拍前先把整场戏走一遍。</p>
-    </div>
-
     <div class="composer">
-      <el-input v-model="prompt" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" resize="none" placeholder="写下场景布局、人物走位和镜头运动，生成可以反复调整的白模预演" aria-label="预演描述" />
+      <el-input v-model="prompt" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" resize="none" placeholder="写下场景布局、人物走位和镜头运动，生成可以反复调整的白模预演" aria-label="预演描述" />
       <div class="composerBar">
         <div class="composerTools">
           <workspacePicker ref="folderPicker" v-model="sceneDirectory" :disabled="busy" />
@@ -55,14 +54,16 @@
     </div>
 
     <section class="sceneList" aria-labelledby="trumanMapScenesTitle">
-      <h2 id="trumanMapScenesTitle">我的白模场景</h2>
+      <header class="sceneListHeader">
+        <h2 id="trumanMapScenesTitle">我的白模场景</h2>
+        <button v-if="workspaceStore.sceneList.length" v-loading="creating" class="sceneAction" type="button" :disabled="!!projectDirectory || picker?.selecting" :aria-busy="creating" @click="createScene"><icon-plus :size="16" aria-hidden="true" />新建场景</button>
+      </header>
       <div class="sceneGrid">
-        <button v-loading="creating" class="sceneCreate" type="button" :disabled="!!projectDirectory || picker?.selecting" :aria-busy="creating" @click="createScene">
-          <span class="createFloor" aria-hidden="true" />
-          <span class="createIcon"><icon-plus :size="22" aria-hidden="true" /></span>
-          <span class="createTitle">新建场景</span>
+        <button v-if="!workspaceStore.sceneList.length" v-loading="creating" class="sceneCreate" type="button" :disabled="!!projectDirectory || picker?.selecting" :aria-busy="creating" @click="createScene">
+          <icon-plus :size="22" aria-hidden="true" />新建场景
         </button>
-        <projectCard v-for="scene in workspaceStore.sceneList" :key="scene.directory" :project="scene" :disabled="!!projectDirectory || picker?.selecting" @select="projectDirectory = scene.directory">
+        <div v-if="!workspaceStore.sceneList.length" class="sceneEmpty"><strong>暂无白模场景</strong><span>新建场景，或通过上方描述生成预演。</span></div>
+        <projectCard v-for="scene in workspaceStore.sceneList" :key="scene.directory" :project="scene" :actionLabel="translate('打开场景')" :disabled="!!projectDirectory || picker?.selecting" @select="projectDirectory = scene.directory">
           <template #actions>
             <el-dropdown-item :icon="IconEdit" @click="renameScene(scene)">重命名</el-dropdown-item>
             <el-dropdown-item class="removeAction" :icon="IconTrash" divided title="从列表移除，不删除文件" @click="workspaceStore.removeScene(scene.directory)">移除场景</el-dropdown-item>
@@ -176,117 +177,120 @@ const activeShot = 3;
   max-width: 1080px;
   margin: 0 auto;
 
+  .intro {
+    margin: 0 0 18px;
+
+    h1 {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 10px;
+      margin: 0;
+      font-size: 26px;
+      font-weight: 650;
+      line-height: 1.3;
+      letter-spacing: -0.025em;
+
+      .titleLatin { color: var(--el-text-color-secondary); font-size: 19px; font-weight: 400; }
+    }
+
+    .introDescription { margin: 7px 0 0; color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.65; }
+  }
+
   .shotReel {
-    position: relative;
-    margin: 4px 0 22px;
+    margin-bottom: 16px;
 
     .shotTrack {
-      display: flex;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
       align-items: center;
-      gap: 12px;
-      overflow: hidden;
-      padding: 8px 0 18px;
-      -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-      mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+      gap: 7px;
+      padding: 3px 1px 7px;
 
       .shotCard {
-        --frameBg: linear-gradient(#c6cdd8, #eef1f5 70%);
         position: relative;
-        flex-shrink: 0;
-        width: 176px;
         aspect-ratio: 16 / 9;
         overflow: hidden;
-        border: 1px solid color-mix(in srgb, var(--el-text-color-primary) 10%, transparent);
-        border-radius: 10px;
-        background: var(--frameBg);
-        opacity: 0.72;
-
-        .dark & { --frameBg: linear-gradient(#0f1115, #262a31 70%); }
+        border: 1px solid var(--el-border-color);
+        border-radius: 6px;
+        background: linear-gradient(var(--el-fill-color-dark), var(--el-fill-color-light));
+        opacity: 0.85;
 
         &.active {
-          width: 224px;
-          border-color: color-mix(in srgb, var(--el-color-primary) 70%, transparent);
-          box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 18%, transparent), 0 14px 30px -14px color-mix(in srgb, var(--el-color-primary) 60%, transparent);
+          border-color: var(--vidora-accent-text, var(--el-color-primary));
+          box-shadow: 0 0 0 2px color-mix(in srgb, var(--el-color-primary) 15%, transparent);
           opacity: 1;
         }
 
-        .shotLabel,
-        .shotRecording {
+        .shotLabel {
           position: absolute;
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          padding: 2px 6px;
-          border-radius: 4px;
-          background: rgb(0 0 0 / 45%);
-          color: rgb(255 255 255 / 85%);
-          font-size: 10px;
-          font-weight: 600;
-          font-variant-numeric: tabular-nums;
-          letter-spacing: 0.08em;
-          line-height: 1.4;
+          inset: auto 0 0;
+          display: flex;
+          align-items: end;
+          height: 25px;
+          padding: 0 6px 4px;
+          color: #f5f7fa;
+          background: linear-gradient(transparent, rgb(18 22 29 / 65%));
+          font: 500 10px / 1.2 ui-monospace, monospace;
+          white-space: nowrap;
         }
 
-        .shotLabel { bottom: 6px; left: 6px; }
-
         .shotRecording {
+          position: absolute;
           top: 6px;
           left: 6px;
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          padding: 2px 4px;
+          border-radius: 3px;
+          color: #f5f7fa;
+          background: rgb(18 22 29 / 56%);
+          font: 500 10px / 1.2 ui-monospace, monospace;
 
           .recordingDot {
-            width: 6px;
-            height: 6px;
+            width: 5px;
+            height: 5px;
             border-radius: 50%;
-            background: #ff4d4f;
+            background: var(--el-color-danger);
             animation: recordingBlink 1.2s steps(2, jump-none) infinite;
-
             @media (prefers-reduced-motion: reduce) { animation: none; }
           }
         }
       }
     }
 
-    // 刻度单独渐隐，播放头不在遮罩内，避免时间码被裁掉。
     .timeline {
       position: relative;
-      height: 34px;
-      margin-top: -8px;
+      height: 21px;
+      margin: 0 4px;
 
       .timelineTicks {
-        position: absolute;
-        inset: 0 0 auto;
-        height: 10px;
+        display: block;
+        height: 8px;
         background:
-          repeating-linear-gradient(90deg, color-mix(in srgb, var(--el-text-color-primary) 30%, transparent) 0 1px, transparent 1px 48px) left top / 100% 10px no-repeat,
-          repeating-linear-gradient(90deg, color-mix(in srgb, var(--el-text-color-primary) 16%, transparent) 0 1px, transparent 1px 12px) left top / 100% 5px no-repeat;
-        -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-        mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+          repeating-linear-gradient(90deg, var(--el-border-color) 0 1px, transparent 1px 42px) left top / 100% 8px no-repeat,
+          repeating-linear-gradient(90deg, var(--el-border-color) 0 1px, transparent 1px 10.5px) left top / 100% 4px no-repeat;
+        mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
       }
 
       .playhead {
         position: absolute;
-        top: 14px;
+        top: 7px;
         left: 50%;
-        padding: 1px 8px;
-        border-radius: 999px;
-        background: var(--el-color-primary);
-        color: #fff;
-        font-size: 10px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-        letter-spacing: 0.04em;
-        line-height: 1.6;
-        white-space: nowrap;
+        padding: 3px 5px;
         transform: translateX(-50%);
+        background: var(--el-bg-color);
+        color: var(--vidora-accent-text, var(--el-color-primary));
+        font: 500 10px / 1.1 ui-monospace, monospace;
+        white-space: nowrap;
 
         &::before {
           position: absolute;
-          bottom: 100%;
+          top: -13px;
           left: 50%;
-          width: 2px;
-          height: 22px;
-          margin-left: -1px;
+          width: 1px;
+          height: 12px;
           background: var(--el-color-primary);
           content: "";
         }
@@ -294,113 +298,50 @@ const activeShot = 3;
     }
   }
 
-  .intro {
-    text-align: center;
-
-    h1 {
-      margin: 0;
-      background: linear-gradient(180deg, var(--el-text-color-primary) 35%, color-mix(in srgb, var(--el-text-color-primary) 60%, transparent));
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      font-size: clamp(28px, 3.4vw, 38px);
-      font-weight: 700;
-      line-height: 1.25;
-      letter-spacing: -0.01em;
-
-      .titleLatin {
-        margin-inline-start: 12px;
-        color: var(--el-text-color-secondary);
-        font-weight: 300;
-        letter-spacing: 0.02em;
-      }
-    }
-
-    .introDescription {
-      max-width: 560px;
-      margin: 10px auto 0;
-      color: var(--el-text-color-secondary);
-      font-size: 14px;
-      line-height: 1.8;
-    }
-  }
-
   .composer {
-    max-width: 800px;
-    margin: 24px auto 0;
-    padding: 16px 18px 12px;
-    border: 1px solid color-mix(in srgb, var(--el-text-color-primary) 12%, transparent);
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--el-bg-color-overlay) 78%, transparent);
-    box-shadow: 0 30px 60px -30px rgb(0 0 0 / 45%), inset 0 1px 0 color-mix(in srgb, var(--el-text-color-primary) 6%, transparent);
-    backdrop-filter: blur(16px);
-    transition: border-color 0.2s, box-shadow 0.2s;
+    padding: 10px 10px 8px;
+    border: 1px solid var(--el-border-color);
+    border-radius: var(--ui-radius-large, 12px);
+    background: var(--el-bg-color-overlay);
+    transition: border-color 0.18s;
 
-    &:focus-within {
-      border-color: color-mix(in srgb, var(--el-color-primary) 55%, transparent);
-      box-shadow: 0 30px 60px -30px rgb(0 0 0 / 45%), 0 0 0 4px color-mix(in srgb, var(--el-color-primary) 10%, transparent);
-    }
-
-    @media (prefers-reduced-motion: reduce) { transition: none; }
+    &:focus-within { border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--el-border-color)); }
 
     :deep(.el-textarea__inner) {
-      padding: 2px 2px 6px;
+      padding: 4px 4px 8px;
       box-shadow: none;
       background: transparent;
-      font-size: 15px;
-      line-height: 1.85;
+      font-size: 13px;
+      line-height: 1.7;
     }
 
     .composerBar {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 6px;
+      justify-content: space-between;
+      gap: 6px;
 
       .composerTools {
         display: flex;
         align-items: center;
-        flex: 1 1 280px;
+        flex: 1;
         flex-wrap: wrap;
+        gap: 4px;
         min-width: 0;
-        gap: 6px;
 
-        :deep(.workspaceButton) {
-          max-width: 200px;
-          height: 32px;
-          margin: 0;
-          padding: 0 12px;
-          border-radius: 999px;
-          background: var(--el-fill-color-light);
-          color: var(--el-text-color-regular);
-
-          &:hover { background: var(--el-fill-color); }
-        }
-
-        .modelPill {
-          min-width: 0;
-          max-width: 230px;
-
-          :deep(.modelButton) {
-            height: 32px;
-            padding: 0 12px;
-            border-radius: 999px;
-            background: var(--el-fill-color-light);
-          }
-        }
+        :deep(.workspaceButton) { max-width: 180px; height: 30px; margin: 0; padding: 0 6px; }
+        .modelPill { min-width: 0; max-width: 220px; :deep(.modelButton) { height: 30px; padding: 0 6px; } }
 
         .toolPill {
-          width: 124px;
-
+          width: 108px;
           :deep(.el-select__wrapper) {
-            min-height: 32px;
-            padding: 0 12px;
-            border-radius: 999px;
-            background: var(--el-fill-color-light);
+            min-height: 30px;
+            padding: 0 6px;
+            background: transparent;
             box-shadow: none;
-
-            &:hover { background: var(--el-fill-color); }
+            &:hover { background: var(--el-fill-color-light); }
+            .el-select__selected-item { font-size: 12px; }
           }
         }
       }
@@ -408,159 +349,140 @@ const activeShot = 3;
       .generateButton {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        height: 38px;
+        justify-content: center;
+        gap: 6px;
+        height: 32px;
         margin-inline-start: auto;
-        padding: 0 18px;
+        padding: 0 12px;
         border: 0;
-        border-radius: 999px;
-        background: var(--el-text-color-primary);
-        color: var(--el-bg-color);
+        border-radius: var(--ui-radius-small, 6px);
+        background: var(--el-color-primary);
+        color: var(--vidora-primary-ink, var(--el-color-white));
         font: inherit;
-        font-size: 14px;
+        font-size: 12px;
         font-weight: 600;
         cursor: pointer;
-        transition: opacity 0.2s, transform 0.2s;
-
-        &:hover:not(:disabled) { transform: translateY(-1px); }
-        &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 3px; }
-        &:disabled { cursor: not-allowed; opacity: 0.32; }
-
-        @media (prefers-reduced-motion: reduce) { transition: none; }
+        &:hover:not(:disabled) { background: var(--el-color-primary-light-3); }
+        &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+        &:disabled { cursor: not-allowed; opacity: 0.45; }
       }
     }
   }
 
-  .folderHint {
-    max-width: 800px;
-    margin: 10px auto 0;
-    padding: 0 18px;
-    color: var(--el-text-color-secondary);
-    font-size: 12px;
-    line-height: 1.7;
-  }
+  .folderHint { margin: 7px 1px 0; color: var(--el-text-color-secondary); font-size: 11px; line-height: 1.6; }
 
   .suggestions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    max-width: 800px;
-    margin: 16px auto 0;
+    gap: 5px 8px;
+    margin-top: 12px;
 
     .suggestion {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       max-width: 100%;
-      padding: 7px 12px 7px 14px;
-      border: 1px solid color-mix(in srgb, var(--el-text-color-primary) 10%, transparent);
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--el-bg-color-overlay) 45%, transparent);
+      padding: 4px 7px;
+      border: 1px solid var(--el-border-color-lighter);
+      border-radius: var(--ui-radius-small, 6px);
+      background: transparent;
       color: var(--el-text-color-secondary);
       font: inherit;
-      font-size: 13px;
-      line-height: 1.5;
+      font-size: 11px;
+      text-align: start;
       cursor: pointer;
-      transition: color 0.2s, border-color 0.2s;
-
-      span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      svg { flex-shrink: 0; opacity: 0.6; }
-
-      &:hover { border-color: color-mix(in srgb, var(--el-text-color-primary) 26%, transparent); color: var(--el-text-color-primary); }
+      span { overflow-wrap: anywhere; }
+      svg { flex-shrink: 0; }
+      &:hover { background: var(--el-fill-color-light); color: var(--el-text-color-primary); }
       &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
-
-      @media (prefers-reduced-motion: reduce) { transition: none; }
     }
   }
 
   .sceneList {
-    margin: 56px 0 40px;
+    margin: 28px 0 36px;
 
-    h2 {
-      margin: 0 0 16px;
-      font-size: 18px;
-      font-weight: 600;
-      line-height: 1.5;
+    .sceneListHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 0 12px;
+
+      h2 { margin: 0; font-size: 17px; font-weight: 600; }
+
+      .sceneAction {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-height: 31px;
+        padding: 4px 10px;
+        border: 1px solid var(--el-border-color-lighter);
+        border-radius: var(--ui-radius-small, 6px);
+        background: var(--el-bg-color-overlay);
+        color: var(--el-text-color-primary);
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        svg { color: var(--vidora-accent-text, var(--el-color-primary)); }
+        &:hover { background: var(--el-fill-color-light); }
+        &:disabled { cursor: wait; opacity: 0.5; }
+      }
     }
 
     .sceneGrid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
 
       .sceneCreate {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        aspect-ratio: 16 / 10;
-        // 有比例的网格项默认不拉伸；宽高都拉满网格，与同行的场景卡片等高，单独一张时仍按比例定高。
-        place-self: stretch;
-        overflow: hidden;
-        border: 1px solid color-mix(in srgb, var(--el-text-color-primary) 10%, transparent);
-        border-radius: 18px;
-        background: color-mix(in srgb, var(--el-bg-color-overlay) 55%, transparent);
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 7px;
+        aspect-ratio: 3 / 2;
+        border: 1px dashed var(--el-border-color);
+        border-radius: var(--ui-radius-large, 10px);
+        background: var(--el-fill-color-light);
         color: var(--el-text-color-regular);
         font: inherit;
+        font-size: 12px;
         cursor: pointer;
-        transition: border-color 0.2s, color 0.2s;
+        svg { color: var(--vidora-accent-text, var(--el-color-primary)); }
+        &:hover { border-color: var(--vidora-accent-text, var(--el-color-primary)); }
+        &:disabled { cursor: wait; opacity: 0.5; }
+      }
 
-        .createFloor {
-          position: absolute;
-          inset: 46% -40% -50%;
-          background-image:
-            linear-gradient(color-mix(in srgb, var(--el-text-color-primary) 12%, transparent) 1px, transparent 1px),
-            linear-gradient(90deg, color-mix(in srgb, var(--el-text-color-primary) 12%, transparent) 1px, transparent 1px);
-          background-size: 32px 32px;
-          transform: perspective(360px) rotateX(58deg);
-          transform-origin: top;
-          -webkit-mask-image: linear-gradient(transparent, #000 30%);
-          mask-image: linear-gradient(transparent, #000 30%);
-        }
-
-        .createIcon {
-          position: relative;
-          display: grid;
-          place-items: center;
-          width: 52px;
-          height: 52px;
-          border: 1px solid color-mix(in srgb, var(--el-text-color-primary) 16%, transparent);
-          border-radius: 50%;
-          background: color-mix(in srgb, var(--el-bg-color-overlay) 80%, transparent);
-          backdrop-filter: blur(6px);
-          transition: transform 0.2s, background-color 0.2s, color 0.2s;
-        }
-
-        .createTitle { position: relative; font-size: 14px; font-weight: 500; }
-
-        &:hover {
-          border-color: color-mix(in srgb, var(--el-color-primary) 45%, transparent);
-          color: var(--el-text-color-primary);
-
-          .createIcon { transform: scale(1.06); background: var(--el-color-primary); color: #fff; }
-        }
-
-        &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 3px; }
-
-        @media (prefers-reduced-motion: reduce) {
-          transition: none;
-
-          .createIcon { transition: none; }
-        }
+      .sceneEmpty {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+        grid-column: span 2;
+        padding: 8px;
+        color: var(--el-text-color-secondary);
+        font-size: 11px;
+        strong { color: var(--el-text-color-regular); font-size: 13px; font-weight: 550; }
       }
     }
   }
 
-  @container (max-width: 640px) {
-    .shotReel .shotTrack .shotCard { width: 140px; &.active { width: 176px; } }
-    .composer { padding: 14px 14px 10px; }
+  @container (max-width: 720px) {
+    .shotReel .shotTrack {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.55fr) repeat(2, minmax(0, 1fr));
+      .shotCard:first-child, .shotCard:last-child { display: none; }
+    }
+    .sceneList .sceneGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); .sceneEmpty { grid-column: auto; } }
+  }
+
+  @container (max-width: 440px) {
+    .shotReel .shotTrack {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+      .shotCard:nth-child(2), .shotCard:nth-child(6) { display: none; }
+    }
+    .sceneList .sceneGrid { grid-template-columns: minmax(0, 1fr); }
+    .composer .composerBar .composerTools { flex-basis: 100%; }
   }
 }
 
-@keyframes recordingBlink {
-  50% { opacity: 0.2; }
-}
+@keyframes recordingBlink { 50% { opacity: 0.2; } }
 </style>

@@ -1,9 +1,16 @@
 html:root {
   --desktop-titlebar-height: 0px;
-  --home-window-background: color-mix(in srgb, var(--el-bg-color) 96%, var(--el-text-color-primary));
+  --home-window-background: var(--el-bg-color);
   --ui-radius: 8px;
   --ui-radius-small: calc(var(--ui-radius) * 0.5);
   --ui-radius-large: calc(var(--ui-radius) * 1.5);
+  --vidora-primary-ink: #151515;
+  --vidora-primary-hover-ink: var(--vidora-primary-ink);
+  --vidora-primary-active-ink: var(--vidora-primary-ink);
+  --vidora-primary-hover-bg: color-mix(in srgb, var(--el-color-primary) 90%, var(--el-bg-color));
+  --vidora-primary-active-bg: color-mix(in srgb, var(--el-color-primary) 83%, var(--el-bg-color));
+  --vidora-primary-accent-text: var(--el-color-primary);
+  --vidora-accent-text: var(--vidora-primary-accent-text);
   --el-border-radius-base: var(--ui-radius);
   --el-border-radius-small: var(--ui-radius-small);
   --td-radius-small: var(--ui-radius-small);
@@ -18,8 +25,66 @@ html:root {
   --td-brand-color-disabled: var(--el-color-primary-light-5);
   --td-brand-color-light: var(--el-color-primary-light-9);
   --td-brand-color-light-hover: var(--el-color-primary-light-8);
-  --td-text-color-brand: var(--el-color-primary);
-  --td-text-color-link: var(--el-color-primary);
+  --td-text-color-brand: var(--vidora-accent-text);
+  --td-text-color-link: var(--vidora-accent-text);
+
+  .el-button:where(:not(.el-button--primary, .el-button--success, .el-button--warning, .el-button--danger, .el-button--info)) {
+    --el-button-hover-text-color: var(--vidora-accent-text);
+    --el-button-hover-link-text-color: var(--el-text-color-primary);
+  }
+
+  @each $type in primary, success, warning, danger, info {
+    .el-button--#{$type}:not(.is-link):not(.is-text):not(.is-dashed) {
+      --el-button-text-color: var(--vidora-#{$type}-ink, var(--el-color-white));
+      --el-button-hover-text-color: var(--vidora-#{$type}-hover-ink, var(--el-color-white));
+      --el-button-active-text-color: var(--vidora-#{$type}-active-ink, var(--el-color-white));
+
+      &.is-plain {
+        --el-button-text-color: var(--vidora-#{$type}-accent-text, var(--el-color-#{$type}));
+        --el-button-hover-text-color: var(--vidora-#{$type}-ink, var(--el-color-white));
+      }
+    }
+
+    .el-button--#{$type}:is(.is-link, .is-text, .is-dashed) {
+      --el-button-text-color: var(--vidora-#{$type}-accent-text, var(--el-color-#{$type}));
+      --el-button-hover-text-color: var(--el-button-text-color);
+      --el-button-active-text-color: var(--el-button-text-color);
+      --el-button-hover-link-text-color: var(--el-button-text-color);
+      --el-button-active-color: var(--el-button-text-color);
+    }
+  }
+
+  .el-button--primary:not(.is-link):not(.is-text):not(.is-dashed) {
+    --el-button-active-bg-color: var(--vidora-primary-active-bg);
+    --el-button-active-border-color: var(--el-button-active-bg-color);
+
+    &:not(.is-plain) {
+      --el-button-hover-bg-color: var(--vidora-primary-hover-bg);
+      --el-button-hover-border-color: var(--el-button-hover-bg-color);
+      --el-button-disabled-text-color: var(--el-text-color-placeholder);
+      --el-button-disabled-bg-color: var(--el-fill-color);
+      --el-button-disabled-border-color: var(--el-border-color-lighter);
+    }
+  }
+
+  .el-segmented {
+    --el-segmented-item-selected-color: var(--vidora-primary-ink);
+    --el-segmented-item-hover-color: var(--vidora-accent-text);
+  }
+  .el-radio-button {
+    --el-radio-button-checked-text-color: var(--vidora-primary-ink);
+
+    &:not(.is-active) .el-radio-button__original-radio:not(:disabled) + .el-radio-button__inner:hover {
+      color: var(--vidora-accent-text);
+    }
+  }
+  .el-select-dropdown__item.is-selected,
+  .el-dropdown-menu__item:not(.is-disabled):focus,
+  .el-tabs__item.is-active,
+  .el-checkbox.is-checked .el-checkbox__label,
+  .el-radio.is-checked .el-radio__label {
+    color: var(--vidora-accent-text);
+  }
 
   .el-card {
     --el-card-border-radius: var(--ui-radius-large);
@@ -44,6 +109,10 @@ html,
 body,
 #app {
   margin: 0;
+}
+
+html {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
 }
 
 * {

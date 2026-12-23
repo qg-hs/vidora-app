@@ -1,7 +1,8 @@
 <template>
   <panel class="canvasMenuPanel" position="top-left">
-    <el-card class="canvasMenu" shadow="never" :bodyStyle="{ padding: '2px 4px' }">
+    <el-card class="canvasMenu" shadow="never" :bodyStyle="{ padding: '3px 5px' }">
       <div class="menuContent">
+        <icon-folder :size="15" class="projectIcon" aria-hidden="true" />
         <el-input v-model="projectNameDraft" class="workspaceNameInput" :style="{ '--workspaceName': JSON.stringify(projectNameDraft || ' ') }" size="small" :title="directory" :disabled="!workspaceStore.project" aria-label="项目名称"
           @keydown.stop @keydown.enter="saveProjectName" @keydown.esc.prevent="projectNameDraft = workspaceName" @blur="saveProjectName" />
         <el-divider direction="vertical" />
@@ -45,7 +46,7 @@
   </panel>
   <panel v-if="providerBalances.length" class="balanceMenuPanel" position="top-right">
     <div class="balanceList" tabindex="0" aria-label="供应商余额">
-      <el-card v-for="item in providerBalances" :key="item.id" class="balanceCard" shadow="never" :bodyStyle="{ padding: '2px 4px' }">
+      <el-card v-for="item in providerBalances" :key="item.id" class="balanceCard" shadow="never" :bodyStyle="{ padding: '3px 5px' }">
         <el-button class="balanceTrigger" text :loading="item.loading" :title="item.error || `点击刷新 ${item.label} 余额`" :aria-label="`刷新 ${item.label} 余额`" @click="refreshProviderBalance(item.id)">
           <span class="providerLabel">{{ item.label }}</span>
           <span>{{ item.balance ? `${balanceFormat.format(Math.min(item.balance.balance, item.balance.keyBalance ?? Infinity))} ${item.balance.unit}` : '—' }}</span>
@@ -883,7 +884,7 @@ function syncDocumentNode(canvasId: string, nodeId: string, handleId: string, te
   else if (inline) (data.outputs ??= {})[handleId] = { dataType: "STRING", value: text };
 }
 
-defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, renameCanvas, syncCanvasPath, syncDocumentNode, loadError });
+defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, renameCanvas, syncCanvasPath, syncDocumentNode, loadError, openPicker: () => { canvasListVisible.value = true; } });
 </script>
 
 <style lang="scss" scoped>
@@ -905,13 +906,15 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
 .canvasMenuPanel.vue-flow__panel {
   left: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 6px;
   max-width: calc(50% - 90px);
 }
 
 .balanceMenuPanel.vue-flow__panel {
-  max-width: calc(50% - 90px);
+  top: 44px;
+  max-width: min(520px, calc(50% - 18px));
 
   .balanceList {
     display: flex;
@@ -934,11 +937,20 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
   }
 }
 
-@container canvasWorkspace (max-width: 1040px) {
+@container canvasWorkspace (max-width: 760px) {
+  .canvasMenuPanel.vue-flow__panel { max-width: calc(100% - 154px); }
   .balanceMenuPanel.vue-flow__panel {
-    top: 50px;
+    top: 86px;
     max-width: calc(100% - 30px);
   }
+  .canvasMenu .menuContent .workspaceNameInput { max-width: 110px; }
+  .canvasMenu .menuContent .canvasTrigger span { max-width: 80px; }
+}
+
+@container canvasWorkspace (max-width: 460px) {
+  .canvasMenu .menuContent .projectIcon { display: none; }
+  .canvasMenu .menuContent .workspaceNameInput { max-width: 80px; }
+  .canvasMenu .menuContent .canvasTrigger span { max-width: 70px; }
 }
 
 .canvasPicker {
@@ -955,13 +967,13 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
 
   .canvasTree {
     background: transparent;
-    :deep(.el-tree-node__content) { height: 36px; border-radius: var(--el-border-radius-base); }
+    :deep(.el-tree-node__content) { height: 31px; border-radius: var(--el-border-radius-base); }
     :deep(.el-tree-node__expand-icon) { padding: 6px; }
 
     .canvasEntry {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex: 1;
       min-width: 0;
       height: 100%;
@@ -970,7 +982,7 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
       .folderIcon, .canvasIcon { flex-shrink: 0; color: var(--el-text-color-secondary); }
       .entryName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
       .nameEditor { flex: 1; min-width: 0; }
-      .selectedIcon { flex-shrink: 0; color: var(--el-color-primary); }
+      .selectedIcon { flex-shrink: 0; color: var(--vidora-accent-text, var(--el-color-primary)); }
       .moreButton { width: 24px; height: 24px; padding: 0; margin: 0; flex-shrink: 0; opacity: 0; }
 
       &:hover, &:focus-within { .moreButton { opacity: 1; } }
@@ -1013,15 +1025,17 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
 }
 
 .canvasMenu {
-  margin-left: 76px;
   min-width: 0;
+  max-width: 100%;
 
   .menuContent {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
+    min-width: 0;
 
-    .el-divider { margin: 0 3px; }
+    .projectIcon { flex-shrink: 0; color: var(--el-text-color-secondary); }
+    .el-divider { margin: 0 2px; }
 
     .workspaceNameInput {
       width: auto;
@@ -1029,10 +1043,11 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
       min-width: 2em;
       max-width: 180px;
       font-size: 13px;
+      font-weight: 550;
 
       &::after {
         content: var(--workspaceName);
-        padding: 0 7px;
+        padding: 0 5px;
         white-space: pre;
         visibility: hidden;
       }
@@ -1055,9 +1070,9 @@ defineExpose({ getCanvases, peekCanvases, initialized, addCanvas, switchCanvas, 
       min-width: 0;
       height: 28px;
       padding: 0 3px;
-      font-size: 13px;
+      font-size: 12px;
       :deep(> span) { display: flex; align-items: center; gap: 4px; min-width: 0; }
-      span { min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+      span { min-width: 0; max-width: 142px; overflow: hidden; text-overflow: ellipsis; }
     }
 
   }

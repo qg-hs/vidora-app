@@ -23,12 +23,12 @@
     </div>
     <template #bottom>
       <div v-if="actions?.mode === 'speed'" ref="speedTarget" />
-      <el-card v-else class="promptCard" shadow="never" :bodyStyle="{ padding: '14px 16px 12px' }">
+      <el-card v-else class="promptCard" shadow="never" :bodyStyle="{ padding: '11px 13px 10px' }">
         <referenceItem v-if="refList.length" v-model="refList" @preview="setReferencePreview" @remove="removeReference" />
         <promptInput v-model="data.promptModel" v-model:text="data.prompt" :references="referenceMentions" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" placeholder="描述您想要的音频效果或输入待朗读文本" expandable />
         <div class="promptFooter">
           <modelSelect
-            :empty="!models.length"
+            :empty="!models.length" settingsPanel="mediaModel"
             :modelValue="selectedModel ? data.model : ''"
             class="modelSelect"
             filterable
@@ -50,9 +50,12 @@
           </modelSelect>
           <generationSettings v-model:language="data.language" v-model:sampleRate="data.sampleRate" v-model:format="data.format" v-model:other="data.other" :model="selectedModel" :disabled="busy || !selectedModel" />
           <div class="generationActions">
+            <span v-if="pendingRecovery && !generating" class="generationState" role="status">待复查</span>
+            <span v-else-if="generating" class="generationState" role="status">生成中</span>
             <mediaPrice v-if="generationInput" :input="{ ...generationInput, mediaType: 'audio' }" :supported="selectedModel?.supportsPrice === true" />
             <el-button
               class="sendButton"
+              :type="generating ? 'default' : 'primary'"
               :icon="generating ? IconPlayerStop : IconArrowUp"
               :disabled="cancelling || deleting || uploading || transcribing || actions?.processing || (!generating && !pendingRecovery && (!generationPrompt || !selectedModel))"
               :title="generating ? '停止生成' : pendingRecovery ? '复查任务' : '生成音频'"
@@ -381,33 +384,39 @@ nodeTools.register({
   :deep(.el-loading-mask) { pointer-events: none; }
 }
 .promptCard {
+  border-color: var(--el-border-color);
+  border-radius: var(--ui-radius-large, 12px);
+  background: var(--el-bg-color-overlay);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
   .promptFooter {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 7px;
+    flex-wrap: wrap;
 
     .modelSelect {
-      width: 280px;
+      flex: 1 1 180px;
+      max-width: 280px;
       min-width: 0;
       &:deep(.el-select__wrapper) { gap: 6px; padding: 0; box-shadow: none; background: transparent; }
     }
     .generationActions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       margin-left: auto;
+      .generationState { font-size: 11px; color: var(--el-text-color-secondary); white-space: nowrap; }
 
       .sendButton {
         width: 32px;
         height: 32px;
         margin-left: 0;
         padding: 0;
-        --el-button-bg-color: var(--el-text-color-primary);
-        --el-button-border-color: transparent;
-        --el-button-text-color: var(--el-bg-color);
-        --el-button-hover-bg-color: var(--el-text-color-regular);
-        --el-button-hover-border-color: transparent;
-        --el-button-hover-text-color: var(--el-bg-color);
+        border-radius: var(--ui-radius, 8px);
+        &.el-button--primary:not(.is-disabled) {
+          --el-button-text-color: var(--vidora-primary-ink, var(--el-color-white));
+          --el-button-hover-text-color: var(--vidora-primary-hover-ink, var(--vidora-primary-ink, var(--el-color-white)));
+        }
       }
     }
   }

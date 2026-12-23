@@ -23,6 +23,9 @@
         <el-button text :disabled="disabled || !durationMs" @click="emit('accept')">使用当前视频</el-button>
       </div>
       <template v-else-if="durationMs">
+        <div class="rangeSummary" aria-hidden="true">
+          <div class="rangeFill" :style="{ left: `${Math.min(100, Math.max(0, range.startMs / durationMs * 100))}%`, width: `${Math.max(0, Math.min(durationMs, range.endMs) - Math.max(0, range.startMs)) / durationMs * 100}%` }" />
+        </div>
         <div v-for="edge in edges" :key="edge.key" class="timeRow">
           <span>{{ edge.label }}</span>
           <input type="range" :aria-label="edge.label" min="0" :max="durationMs" :step="1" :value="range[edge.key]"
@@ -120,6 +123,9 @@ function stopAtEnd() {
     color: var(--el-text-color-secondary);
     font-size: 12px;
   }
+
+  .rangeSummary { position: relative; height: 11px; border-radius: 4px; overflow: hidden; background: var(--el-fill-color); .rangeFill { position: absolute; inset-block: 0; border: 1px solid var(--el-color-primary); border-radius: 3px; background: var(--el-color-primary-light-7); } }
+  .selectionInfo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
   .timeRow {
     display: grid;

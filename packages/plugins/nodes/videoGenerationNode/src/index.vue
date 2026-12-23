@@ -62,7 +62,7 @@
       </div>
     </div>
     <template #bottom>
-      <el-card class="promptCard" shadow="never" :bodyStyle="{ padding: '14px 16px 12px' }">
+      <el-card class="promptCard" shadow="never" :bodyStyle="{ padding: '11px 13px 10px' }">
         <retakePanel
           v-if="data.retake"
           :src="retakeSourceUrl"
@@ -91,7 +91,7 @@
         </p>
         <div class="promptFooter">
           <modelSelect
-            :empty="!models.length"
+            :empty="!models.length" settingsPanel="mediaModel"
             :modelValue="selectedModel ? data.model : ''"
             class="modelSelect"
             filterable
@@ -127,9 +127,12 @@
             :model="selectedModel"
             :disabled="generating || deleting || !selectedModel" />
           <div class="generationActions">
+            <span v-if="pendingRecovery && !generating" class="generationState" role="status">待复查</span>
+            <span v-else-if="generating" class="generationState" role="status">生成中</span>
             <mediaPrice v-if="generationInput" :input="{ ...generationInput, mediaType: 'video' }" :supported="selectedModel?.supportsPrice === true" />
             <el-button
               class="sendButton"
+              :type="generating ? 'default' : 'primary'"
               :icon="generating ? IconPlayerStop : IconArrowUp"
               :disabled="cancelling || deleting || uploading || (!generating && !pendingRecovery && (!generationPrompt || !selectedModel || (data.retake && !generationInput)))"
               :title="generateLabel"
@@ -796,6 +799,10 @@ nodeTools.register({
 }
 
 .promptCard {
+  border-color: var(--el-border-color);
+  border-radius: var(--ui-radius-large, 12px);
+  background: var(--el-bg-color-overlay);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
   .referenceHint {
     margin: 8px 0;
     color: var(--el-text-color-secondary);
@@ -806,10 +813,12 @@ nodeTools.register({
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 12px;
+    gap: 7px;
+    flex-wrap: wrap;
 
     .modelSelect {
-      width: 280px;
+      flex: 1 1 180px;
+      max-width: 280px;
       min-width: 0;
 
       &:deep(.el-select__wrapper) {
@@ -823,20 +832,20 @@ nodeTools.register({
     .generationActions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       margin-left: auto;
+      .generationState { font-size: 11px; color: var(--el-text-color-secondary); white-space: nowrap; }
 
       .sendButton {
         width: 32px;
         height: 32px;
         margin-left: 0;
         padding: 0;
-        --el-button-bg-color: var(--el-text-color-primary);
-        --el-button-border-color: transparent;
-        --el-button-text-color: var(--el-bg-color);
-        --el-button-hover-bg-color: var(--el-text-color-regular);
-        --el-button-hover-border-color: transparent;
-        --el-button-hover-text-color: var(--el-bg-color);
+        border-radius: var(--ui-radius, 8px);
+        &.el-button--primary:not(.is-disabled) {
+          --el-button-text-color: var(--vidora-primary-ink, var(--el-color-white));
+          --el-button-hover-text-color: var(--vidora-primary-ink, var(--el-color-white));
+        }
       }
     }
   }

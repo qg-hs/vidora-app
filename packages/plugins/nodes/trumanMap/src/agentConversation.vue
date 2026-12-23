@@ -78,7 +78,7 @@ function closeSummary(event: KeyboardEvent) {
     font-size: 11px;
     cursor: pointer;
     &::before, &::after { content: ""; flex: 1; height: 1px; background: var(--el-border-color-lighter); }
-    &:hover { color: var(--el-color-primary); }
+    &:hover { color: var(--vidora-accent-text, var(--el-color-primary)); }
     &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
     svg { flex-shrink: 0; }
   }

@@ -77,11 +77,11 @@ watch(() => [props.context.resource.directory, props.context.resource.path], asy
 .imageDocument {
   display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0;
   .imageToolbar {
-    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px; border-bottom: 1px solid var(--el-border-color-lighter);
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 4px 6px; border-bottom: 1px solid var(--el-border-color-lighter);
     > span { min-width: 48px; text-align: center; font-size: 12px; }
   }
   .imagePreview {
-    box-sizing: border-box; display: flex; flex: 1; min-height: 0; padding: 24px; overflow: auto;
+    box-sizing: border-box; display: flex; flex: 1; min-height: 0; padding: 16px; overflow: auto;
     img { display: block; flex-shrink: 0; margin: auto; max-width: none; object-fit: contain; }
     .imageStatus { margin: auto; color: var(--el-text-color-secondary); font-size: 14px; }
     .imageError { margin: auto; color: var(--el-color-danger); font-size: 14px; }

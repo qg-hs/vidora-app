@@ -1,162 +1,116 @@
 <template>
-  <el-dialog
-    v-model="visible"
-    class="providerDialog"
-    :title="provider ? '编辑供应商' : '添加供应商'"
-    :width="provider ? 'min(760px, calc(100vw - 32px))' : 'min(960px, calc(100vw - 32px))'"
-    alignCenter
-    appendToBody
-    destroyOnClose
-    :closeOnClickModal="false"
-    :closeOnPressEscape="!saving"
-    :showClose="!saving"
-    @closed="resetForm">
-    <div class="providerLayout">
-      <el-scrollbar class="providerDetails">
-        <section class="providerContent">
-          <el-form ref="providerForm" :model="form" :rules="rules" labelPosition="top" :disabled="saving" class="customProviderForm">
-            <h4 class="sectionTitle">连接配置</h4>
-            <div class="formGrid">
-              <el-form-item label="Provider ID" prop="id"><el-input v-model="form.id" placeholder="例如 myProvider" /></el-form-item>
-              <el-form-item label="显示名称" prop="label"><el-input v-model="form.label" placeholder="供应商的显示名称" /></el-form-item>
-              <el-form-item label="API 地址" prop="apiUrl" required><el-input v-model="form.apiUrl" dir="ltr" placeholder="https://api.example.com/v1" /></el-form-item>
-              <el-form-item label="API 协议" prop="protocol" required>
-                <el-select v-model="form.protocol" aria-label="API 协议">
-                  <el-option v-for="protocol in protocols" :key="protocol" :label="protocol" :value="protocol" />
-                </el-select>
-              </el-form-item>
-            </div>
-            <el-form-item label="API 密钥" prop="apiKey">
-              <el-input v-model="form.apiKey" type="password" dir="ltr" showPassword autocomplete="off" placeholder="本地无鉴权服务可留空" />
+  <div class="inlineEditor">
+    <div class="editorHeading">
+      <div class="editorIdentity">
+        <div class="editorBreadcrumb">
+          文本模型 <span>/</span> {{ form.label || '添加供应商' }}<template v-if="selectedModel"> <span>/</span> 模型配置</template>
+        </div>
+        <h3>{{ resultsVisible ? '选择要添加的模型' : selectedModel ? selectedModel.label || '添加模型' : form.label || '添加供应商' }}</h3>
+        <span v-if="!resultsVisible && (selectedModel?.id || form.id)" class="editorSubtitle">{{ selectedModel?.id || form.id }}</span>
+      </div>
+      <div class="editorActions">
+        <el-button v-if="selectedModel || resultsVisible" text size="small" :icon="IconArrowLeft" @click="selectModel()">返回配置</el-button>
+        <el-popconfirm v-if="selectedModel && !resultsVisible" title="确定删除此模型？" confirmButtonText="删除" cancelButtonText="取消" @confirm="removeModel(selectedModel.key)">
+          <template #reference><el-button text type="danger" :icon="IconTrash" size="small" :disabled="saving" aria-label="删除模型">删除</el-button></template>
+        </el-popconfirm>
+        <slot v-if="!selectedModel && !resultsVisible" name="actions" />
+      </div>
+    </div>
+    <div class="editorScroll">
+      <el-form ref="providerForm" :model="form" :rules="rules" labelPosition="top" :disabled="saving" class="customProviderForm">
+        <section v-show="!selectedModel && !resultsVisible">
+          <h4 class="sectionTitle">连接配置</h4>
+          <div class="formGrid">
+            <el-form-item label="Provider ID" prop="id"><el-input v-model="form.id" placeholder="例如 myProvider" /></el-form-item>
+            <el-form-item label="显示名称" prop="label"><el-input v-model="form.label" placeholder="供应商的显示名称" /></el-form-item>
+            <el-form-item label="API 地址" prop="apiUrl" required><el-input v-model="form.apiUrl" dir="ltr" placeholder="https://api.example.com/v1" /></el-form-item>
+            <el-form-item label="API 协议" prop="protocol" required>
+              <el-select v-model="form.protocol" aria-label="API 协议">
+                <el-option v-for="protocol in protocols" :key="protocol" :label="protocol" :value="protocol" />
+              </el-select>
             </el-form-item>
-            <el-form-item label="自定义请求头" prop="headers" class="requestHeaders">
-              <div class="headersEditor">
-                <div v-for="item in form.headers" :key="item.key" class="headerRow">
-                  <el-input v-model="item.name" class="headerName" dir="ltr" autocomplete="off" placeholder="请求头名称" aria-label="请求头名称" />
-                  <el-input v-model="item.value" type="password" dir="ltr" showPassword autocomplete="off" placeholder="请求头值（可留空）" aria-label="请求头值" />
-                  <el-button text type="danger" :icon="IconTrash" aria-label="删除请求头" @click="form.headers = form.headers.filter(header => header.key !== item.key)" />
-                </div>
-                <el-button text :icon="IconPlus" @click="addRequestHeader">添加请求头</el-button>
+          </div>
+          <el-form-item label="API 密钥" prop="apiKey">
+            <el-input v-model="form.apiKey" type="password" dir="ltr" showPassword autocomplete="off" placeholder="本地无鉴权服务可留空" />
+          </el-form-item>
+          <el-form-item label="自定义请求头" prop="headers" class="requestHeaders">
+            <div class="headersEditor">
+              <div v-for="item in form.headers" :key="item.key" class="headerRow">
+                <el-input v-model="item.name" class="headerName" dir="ltr" autocomplete="off" placeholder="请求头名称" aria-label="请求头名称" />
+                <el-input v-model="item.value" type="password" dir="ltr" showPassword autocomplete="off" placeholder="请求头值（可留空）" aria-label="请求头值" />
+                <el-button text type="danger" :icon="IconTrash" aria-label="删除请求头" @click="form.headers = form.headers.filter(header => header.key !== item.key)" />
               </div>
-            </el-form-item>
-            <div class="modelHeader">
-              <el-text tag="strong">模型列表</el-text>
-              <el-button :icon="IconDownload" :loading="fetching" @click="fetchModels()">获取模型列表</el-button>
+              <el-button text :icon="IconPlus" @click="addRequestHeader">添加请求头</el-button>
             </div>
-            <div class="modelList">
-              <div v-for="item in models" :key="item.key" class="modelItem">
-                <div class="modelRow">
-                  <el-input v-model="item.id" placeholder="模型 ID" aria-label="模型 ID" />
-                  <el-input v-model="item.label" placeholder="显示名称" aria-label="模型显示名称" />
-                  <el-button
-                    text
-                    :icon="expandedModels.has(item.key) ? IconChevronUp : IconChevronDown"
-                    :aria-expanded="expandedModels.has(item.key)"
-                    aria-label="展开模型设置"
-                    @click="expandedModels.has(item.key) ? expandedModels.delete(item.key) : expandedModels.add(item.key)" />
-                  <el-button
-                    text
-                    type="danger"
-                    :icon="IconTrash"
-                    aria-label="删除模型"
-                    @click="models = models.filter((model) => model.key !== item.key)" />
-                </div>
-                <div v-if="expandedModels.has(item.key)" class="modelSettings">
-                  <div class="formGrid tokenSettings">
-                    <el-form-item label="上下文窗口">
-                      <el-input-number
-                        v-model="item.contextWindow"
-                        :min="1"
-                        :max="Number.MAX_SAFE_INTEGER"
-                        :precision="0"
-                        controlsPosition="right"
-                        placeholder="未设置"
-                        aria-label="上下文窗口" />
-                    </el-form-item>
-                    <el-form-item label="最大输出 token">
-                      <el-input-number
-                        v-model="item.maxOutputTokens"
-                        :min="1"
-                        :max="Number.MAX_SAFE_INTEGER"
-                        :precision="0"
-                        controlsPosition="right"
-                        placeholder="未设置"
-                        aria-label="最大输出 token" />
-                    </el-form-item>
-                  </div>
-                  <el-form-item class="reasoningMode" label="思考强度档位">
-                    <el-select :modelValue="getReasoningMode(item)" aria-label="思考强度配置方式" @update:modelValue="setReasoningMode(item, $event)">
-                      <el-option label="继承模型目录" value="inherit" />
-                      <el-option label="禁用思考强度" value="disabled" />
-                      <el-option label="自定义档位" value="custom" />
-                    </el-select>
-                  </el-form-item>
-                  <div v-if="getReasoningMode(item) === 'custom'" class="reasoningSettings">
-                    <div class="reasoningChoices" aria-label="支持的思考档位">
-                      <el-checkbox
-                        v-for="level in thinkingLevels"
-                        :key="level"
-                        class="reasoningChoice"
-                        border
-                        :modelValue="hasReasoningLevel(item, level)"
-                        @update:modelValue="setReasoningLevel(item, level, !!$event)">
-                        {{ thinkingLevelLabels[level] }}
-                      </el-checkbox>
-                    </div>
-                    <el-text type="info" size="small">勾选支持的档位并填写接口值；off 可留空，不指定强度值。</el-text>
-                    <div class="reasoningMappings">
-                      <div v-for="level in thinkingLevels.filter(level => hasReasoningLevel(item, level))" :key="level" class="reasoningRow">
-                        <div class="reasoningLevel">
-                          <span>{{ thinkingLevelLabels[level] }}</span>
-                          <span class="reasoningKey">{{ level }}</span>
-                        </div>
-                        <el-input
-                          :modelValue="getReasoningValue(item, level)"
-                          :placeholder="level === 'off' ? '留空使用协议默认值' : '接口值，例如 ' + level"
-                          :aria-label="level + ' 接口值'"
-                          @update:modelValue="setReasoningValue(item, level, $event)" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          </el-form-item>
+          <div class="modelHeader">
+            <h4>模型配置</h4>
+            <el-button :icon="IconDownload" size="small" :loading="fetching" @click="fetchModels">获取模型列表</el-button>
+          </div>
+          <div class="modelSummary">
+            <div>
+              <strong>{{ models.length ? models.length + ' 个模型' : '暂无模型' }}</strong>
+              <p>{{ models.length ? '从左侧选择模型，编辑其独立配置。' : '获取模型列表或手动添加模型。' }}</p>
             </div>
-            <el-button class="manualAdd" :icon="IconPlus" @click="addManualModel">手动添加模型</el-button>
-            <el-alert v-if="formError" :title="formError" type="error" :closable="false" showIcon />
-          </el-form>
+            <el-button size="small" :icon="IconPlus" @click="addManualModel">手动添加模型</el-button>
+          </div>
         </section>
-      </el-scrollbar>
+        <section v-if="selectedModel && !resultsVisible" class="modelSettings">
+          <h4 class="sectionTitle">模型信息</h4>
+          <div class="formGrid">
+            <el-form-item label="显示名称"><el-input v-model="selectedModel.label" placeholder="显示名称" aria-label="模型显示名称" /></el-form-item>
+            <el-form-item label="模型 ID" required><el-input v-model="selectedModel.id" placeholder="模型 ID" aria-label="模型 ID" /></el-form-item>
+          </div>
+          <h4 class="sectionTitle">Token 限制</h4>
+          <div class="formGrid tokenSettings">
+            <el-form-item label="上下文窗口">
+              <el-input-number v-model="selectedModel.contextWindow" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" controlsPosition="right" placeholder="未设置" aria-label="上下文窗口" />
+            </el-form-item>
+            <el-form-item label="最大输出 token">
+              <el-input-number v-model="selectedModel.maxOutputTokens" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" controlsPosition="right" placeholder="未设置" aria-label="最大输出 token" />
+            </el-form-item>
+          </div>
+          <el-form-item class="reasoningMode" label="思考强度档位">
+            <el-select :modelValue="getReasoningMode(selectedModel)" aria-label="思考强度配置方式" @update:modelValue="setReasoningMode(selectedModel, $event)">
+              <el-option label="继承模型目录" value="inherit" />
+              <el-option label="禁用思考强度" value="disabled" />
+              <el-option label="自定义档位" value="custom" />
+            </el-select>
+          </el-form-item>
+          <div v-if="getReasoningMode(selectedModel) === 'custom'" class="reasoningSettings">
+            <div class="reasoningChoices" aria-label="支持的思考档位">
+              <el-checkbox v-for="level in thinkingLevels" :key="level" class="reasoningChoice" border :modelValue="hasReasoningLevel(selectedModel, level)" @update:modelValue="setReasoningLevel(selectedModel, level, !!$event)">
+                {{ thinkingLevelLabels[level] }}
+              </el-checkbox>
+            </div>
+            <el-text type="info" size="small">勾选支持的档位并填写接口值；off 可留空，不指定强度值。</el-text>
+            <div class="reasoningMappings">
+              <div v-for="level in thinkingLevels.filter(level => hasReasoningLevel(selectedModel!, level))" :key="level" class="reasoningRow">
+                <div class="reasoningLevel"><span>{{ thinkingLevelLabels[level] }}</span><span class="reasoningKey">{{ level }}</span></div>
+                <el-input :modelValue="getReasoningValue(selectedModel, level)" :placeholder="level === 'off' ? '留空使用协议默认值' : '接口值，例如 ' + level" :aria-label="level + ' 接口值'" @update:modelValue="setReasoningValue(selectedModel, level, $event)" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </el-form>
+      <section v-if="resultsVisible" class="resultsPanel">
+        <el-input v-model="modelSearch" clearable :prefixIcon="IconSearch" placeholder="搜索模型 ID 或显示名称" aria-label="搜索模型" />
+        <div class="modelResults">
+          <el-auto-resizer>
+            <template #default="{ height, width }">
+              <el-table-v2 :columns="resultColumns" :data="filteredModels" :width="width" :height="height" :rowHeight="38" :headerHeight="36" rowKey="id" fixed />
+            </template>
+          </el-auto-resizer>
+        </div>
+        <div class="resultActions">
+          <el-text type="info" size="small">{{ filteredModels.length }} 个结果，已勾选 {{ selectedIds.size }} 个</el-text>
+          <el-button type="primary" size="small" :disabled="!selectedIds.size" @click="addSelectedModels">添加勾选的模型（{{ selectedIds.size }}）</el-button>
+        </div>
+      </section>
+      <el-alert v-if="formError" class="formError" :title="formError" type="error" :closable="false" showIcon />
     </div>
-    <template #footer>
-      <el-button :disabled="saving" @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="saving" :disabled="fetching" @click="addProvider">
-        {{ provider ? "保存修改" : "添加供应商" }}
-      </el-button>
-    </template>
-  </el-dialog>
-  <el-dialog v-model="resultsVisible" title="选择要添加的模型" width="min(680px, 92vw)" alignCenter appendToBody destroyOnClose>
-    <el-input v-model="modelSearch" clearable :prefixIcon="IconSearch" placeholder="搜索模型 ID 或显示名称" aria-label="搜索模型" />
-    <div class="modelResults">
-      <el-auto-resizer>
-        <template #default="{ height, width }">
-          <el-table-v2
-            :columns="resultColumns"
-            :data="filteredModels"
-            :width="width"
-            :height="height"
-            :rowHeight="38"
-            :headerHeight="36"
-            rowKey="id"
-            fixed />
-        </template>
-      </el-auto-resizer>
-    </div>
-    <el-text type="info">{{ filteredModels.length }} 个结果，已勾选 {{ selectedIds.size }} 个</el-text>
-    <template #footer>
-      <el-button @click="resultsVisible = false">取消</el-button>
-      <el-button type="primary" :disabled="!selectedIds.size" @click="addSelectedModels">添加勾选的模型（{{ selectedIds.size }}）</el-button>
-    </template>
-  </el-dialog>
+    <draftFooter :dirty="dirty" :creating="!originalId" :saving="saving" :confirming="leavePending" :canSave="!fetching" :saveLabel="originalId ? '保存修改' : '添加供应商'" @save="addProvider" @discard="discardChanges" @continue="finishLeave(false)" />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -168,23 +122,30 @@ import {
   IconPlus,
   IconDownload,
   IconTrash,
-  IconChevronDown,
-  IconChevronUp,
+  IconArrowLeft,
   IconSearch,
 } from "@tabler/icons-vue";
-import { saveSettings, type CustomProvider, type CustomProviderModel } from "@/stores/settings";
+import { customProviders, saveSettings, type CustomProvider, type CustomProviderModel } from "@/stores/settings";
 import { thinkingLevels, type ThinkingLevel, type ReasoningEfforts } from "@vidora/server/modelReasoning";
+import draftFooter from "../../draftFooter.vue";
+import useSettingsDraft from "../../useSettingsDraft";
 
 const props = defineProps<{ provider?: CustomProvider }>();
-const visible = defineModel<boolean>({ default: false });
+const emit = defineEmits<{ saved: [id: string]; cancelled: [] }>();
+const originalId = ref(props.provider?.id);
 const providerForm = ref<FormInstance>();
 const form = reactive({ id: "", label: "", apiUrl: "", protocol: "openai-completions", apiKey: "", headers: [] as { key: string; name: string; value: string }[] });
 const models = ref<(CustomProviderModel & { key: string })[]>([]);
-const expandedModels = ref(new Set<string>());
+const selectedModelKey = ref<string>();
+const selectedModel = computed(() => models.value.find(model => model.key === selectedModelKey.value));
+const snapshot = () => JSON.stringify({ form, models: models.value });
+const baseline = ref("");
+const dirty = computed(() => snapshot() !== baseline.value);
 const fetchedModels = shallowRef<CustomProviderModel[]>([]);
 const selectedIds = ref(new Set<string>());
 const modelSearch = ref("");
 const saving = ref(false);
+const { leavePending, requestLeave, finishLeave } = useSettingsDraft(dirty, saving);
 const thinkingLevelLabels: Record<ThinkingLevel, string> = { off: "关闭", minimal: "最小", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高" };
 const protocols = ["openai-completions", "openai-responses", "anthropic-messages"];
 const addedIds = computed(() => new Set(models.value.map((item) => item.id.trim())));
@@ -243,39 +204,50 @@ const rules: FormRules = {
   }],
 };
 
-watch(visible, (value) => {
-  if (value) {
-    resetForm();
-    if (props.provider) {
-      const { models: providerModels, id, label, apiUrl, protocol, apiKey, headers } = props.provider;
-      Object.assign(form, { id, label, apiUrl, protocol, apiKey });
-      form.headers = Object.entries(headers ?? {}).map(([name, value]) => ({ key: crypto.randomUUID(), name, value }));
-      models.value = providerModels.map((item) => ({ ...item, key: crypto.randomUUID() }));
-    }
-  }
-}, { immediate: true });
-watch(visible, isVisible => {
-  if (isVisible) return;
-  request?.abort();
-  request = undefined;
-  fetching.value = false;
-  resultsVisible.value = false;
-  formError.value = "";
-  providerForm.value?.clearValidate();
-}, { flush: "sync" });
+resetForm(props.provider);
 onBeforeUnmount(() => request?.abort());
 watch([() => form.id, () => form.apiUrl, () => form.protocol, () => form.apiKey], () => request?.abort());
 watch(() => form.headers, () => request?.abort(), { deep: true });
 
-function resetForm() {
+function resetForm(provider?: CustomProvider) {
   Object.assign(form, { id: "", label: "", apiUrl: "", protocol: "openai-completions", apiKey: "" });
   form.headers = [];
   models.value = [];
-  expandedModels.value = new Set();
+  selectedModelKey.value = undefined;
+  resultsVisible.value = false;
   fetchedModels.value = [];
   selectedIds.value = new Set();
   modelSearch.value = "";
   formError.value = "";
+  if (provider) {
+    const { models: providerModels, id, label, apiUrl, protocol, apiKey, headers } = provider;
+    Object.assign(form, { id, label, apiUrl, protocol, apiKey });
+    form.headers = Object.entries(headers ?? {}).map(([name, value]) => ({ key: crypto.randomUUID(), name, value }));
+    models.value = providerModels.map(item => ({ ...item, key: crypto.randomUUID() }));
+  }
+  baseline.value = snapshot();
+}
+
+function selectModel(key?: string) {
+  selectedModelKey.value = key;
+  resultsVisible.value = false;
+}
+
+function discardChanges() {
+  request?.abort();
+  if (leavePending.value) {
+    resetForm(props.provider);
+    finishLeave(true);
+  } else if (!originalId.value) {
+    emit("cancelled");
+  } else {
+    resetForm(props.provider);
+  }
+}
+
+function removeModel(key: string) {
+  models.value = models.value.filter(model => model.key !== key);
+  if (selectedModelKey.value === key) selectModel();
 }
 
 function addRequestHeader() {
@@ -299,7 +271,8 @@ function getProviderHeaders() {
 }
 
 async function fetchModels() {
-  if (saving.value || fetching.value || !visible.value) return;
+  if (saving.value || fetching.value) return;
+  selectModel();
   fetching.value = true;
   formError.value = "";
   const controller = new AbortController();
@@ -341,12 +314,13 @@ function addSelectedModels() {
       added.add(item.id);
     }
   }
-  resultsVisible.value = false;
+  selectModel();
 }
 
 function addManualModel() {
   const key = crypto.randomUUID();
   models.value.push({ key, id: "", label: "" });
+  selectModel(key);
 }
 
 function getReasoningMode(model: CustomProviderModel) {
@@ -377,11 +351,13 @@ function setReasoningValue(model: CustomProviderModel, level: ThinkingLevel, val
 }
 
 async function addProvider() {
-  if (fetching.value) return;
+  if (fetching.value || saving.value) return;
   formError.value = "";
-  if (saving.value || !(await providerForm.value?.validate().catch(() => false))) return;
-  if (!visible.value) return;
-  const providerId = props.provider?.id;
+  if (!(await providerForm.value?.validate().catch(() => false))) {
+    selectModel();
+    return;
+  }
+  const providerId = originalId.value;
   const ids = models.value.map((item) => item.id.trim());
   if (ids.some((id) => !id) || new Set(ids).size !== ids.length) {
     formError.value = "模型 ID 不能为空或重复";
@@ -437,164 +413,103 @@ async function addProvider() {
         ? existing!.map(item => item.id === providerId ? { ...item, ...updatedProvider } : item)
         : [...(existing ?? []), updatedProvider] };
     });
-    visible.value = false;
+    const selectedId = selectedModel.value?.id.trim();
+    const stored = customProviders.value.find(item => item.id === updatedProvider.id);
+    originalId.value = updatedProvider.id;
+    resetForm(stored ?? updatedProvider);
+    if (selectedId) selectModel(models.value.find(item => item.id === selectedId)?.key);
+    finishLeave(true);
+    emit("saved", updatedProvider.id);
   } catch (error) {
     formError.value = error instanceof Error ? error.message : "保存失败，请重试；当前填写的内容已保留";
   } finally {
     saving.value = false;
   }
 }
+defineExpose({ models, selectedModelKey, addManualModel, selectModel, requestLeave, saving });
 </script>
 
-<style lang="scss" src="../../providerDialog.scss"></style>
+<style lang="scss" scoped src="../../providerEditor.scss"></style>
 
 <style lang="scss" scoped>
 .customProviderForm {
+  .sectionTitle { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+  .formGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+    .el-input-number { width: 100%; }
+  }
   .requestHeaders {
     .headersEditor {
       width: 100%;
-
       .headerRow {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
         gap: 8px;
         margin-bottom: 8px;
-
-        @media (max-width: 560px) {
-          grid-template-columns: minmax(0, 1fr) auto;
-
-          .headerName {
-            grid-column: 1 / -1;
-          }
-        }
       }
     }
   }
-
-  .formGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 20px;
-
-    .el-input-number {
-      width: 100%;
-    }
-  }
-
   .modelHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 8px 0 16px;
+    gap: 8px;
+    margin: 16px 0 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--el-border-color-lighter);
+    h4 { margin: 0; font-size: 14px; }
   }
-
-  .modelList {
-    .modelItem {
-      padding: 8px 0;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-
-      .modelRow {
+  .modelSummary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: var(--el-border-radius-base);
+    strong { font-size: 13px; }
+    p { margin: 4px 0 0; font-size: 12px; color: var(--el-text-color-secondary); }
+  }
+  .modelSettings {
+    .reasoningChoices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+      .reasoningChoice {
+        justify-content: center;
+        margin: 0;
+        padding: 0 8px;
+        background: var(--el-bg-color);
+        &.is-checked { background: var(--el-color-primary-light-9); }
+      }
+    }
+    .reasoningMappings {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+      .reasoningRow {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px 28px;
+        grid-template-columns: 112px minmax(0, 1fr);
         align-items: center;
-        gap: 8px;
-
-        .el-button {
-          margin: 0;
-          padding: 4px;
-        }
-      }
-
-      .modelSettings {
-        display: grid;
-        gap: 16px;
-        margin-top: 12px;
-        padding: 16px;
-        border-radius: var(--el-border-radius-base);
-        background: var(--el-fill-color-light);
-
-        .tokenSettings {
-          .el-form-item {
-            margin-bottom: 0;
-          }
-        }
-
-        .reasoningMode {
-          margin-bottom: 0;
-        }
-
-        .reasoningSettings {
-          display: grid;
-          gap: 12px;
-
-          .reasoningChoices {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
-            gap: 8px;
-
-            .reasoningChoice {
-              display: flex;
-              justify-content: center;
-              height: 32px;
-              margin: 0;
-              padding: 0 8px;
-              background: var(--el-bg-color);
-              border-color: var(--el-border-color);
-
-              &.is-checked {
-                border-color: var(--el-color-primary);
-                background: var(--el-color-primary-light-9);
-              }
-            }
-          }
-
-          .reasoningMappings {
-            display: grid;
-            gap: 8px;
-
-            .reasoningRow {
-              display: grid;
-              grid-template-columns: 112px minmax(0, 1fr);
-              align-items: center;
-              gap: 12px;
-
-              .reasoningLevel {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                color: var(--el-text-color-primary);
-                font-size: 13px;
-
-                .reasoningKey {
-                  color: var(--el-text-color-secondary);
-                  font-size: 12px;
-                }
-              }
-
-              @media (max-width: 420px) {
-                grid-template-columns: minmax(0, 1fr);
-                gap: 6px;
-              }
-            }
-          }
+        gap: 12px;
+        .reasoningLevel {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          .reasoningKey { color: var(--el-text-color-secondary); font-size: 12px; }
         }
       }
     }
   }
-
-  .manualAdd {
-    width: 100%;
-    margin: 16px 0;
-  }
-
-  @media (max-width: 560px) {
-    .formGrid {
-      grid-template-columns: 1fr;
-    }
+  @container (max-width: 420px) {
+    .formGrid { grid-template-columns: 1fr; }
+    .requestHeaders .headersEditor .headerRow { grid-template-columns: minmax(0, 1fr) auto; .headerName { grid-column: 1 / -1; } }
   }
 }
-.modelResults {
-  height: min(420px, 55dvh);
-  margin: 12px 0;
-}
+.modelResults { height: min(360px, 45dvh); margin: 12px 0; }
+.resultActions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 </style>

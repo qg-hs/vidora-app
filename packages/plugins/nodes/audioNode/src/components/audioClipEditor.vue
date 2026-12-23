@@ -254,7 +254,7 @@ function updatePlayback(time: number | undefined) {
     .segmentTrack {
       position: relative; height: 120px;
       .segmentItem {
-        position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 8px 10px; border: 1px solid var(--el-color-primary-light-5); border-radius: 4px; text-align: left; color: var(--el-color-primary); background: var(--el-color-primary-light-9); cursor: pointer;
+        position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 8px 10px; border: 1px solid var(--el-color-primary-light-5); border-radius: 4px; text-align: left; color: var(--vidora-accent-text, var(--el-color-primary)); background: var(--el-color-primary-light-9); cursor: pointer;
         .segmentName, .segmentDuration { position: relative; z-index: 1; max-width: 100%; overflow: hidden; white-space: nowrap; font-size: 11px; }
         .segmentWaveform { position: absolute; top: 30px; left: 0; width: 100%; height: 58px; fill: currentColor; opacity: 0.5; pointer-events: none; }
         &.selected { border: 2px solid var(--el-color-primary); background: var(--el-color-primary-light-8); }

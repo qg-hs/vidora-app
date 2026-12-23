@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" :title="`Agent · ${agent.displayName}`" width="min(1080px, calc(100vw - 32px))" alignCenter appendToBody :beforeClose="close" @closed="emit('closed')">
+  <el-dialog class="settingsSubDialog" v-model="visible" :title="`Agent · ${agent.displayName}`" width="min(1080px, calc(100vw - 32px))" alignCenter appendToBody :beforeClose="close" @closed="emit('closed')">
     <el-alert v-if="error" :title="error" type="error" :closable="false" showIcon />
     <div v-loading="loading" class="agentEditor">
       <nav class="fileList" aria-label="Agent 文件">

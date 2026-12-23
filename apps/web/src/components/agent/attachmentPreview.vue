@@ -141,7 +141,7 @@ watch([textPreviewVisible, () => props.attachment, () => props.directory], async
       font-size: 12px;
       &.textAttachmentButton { cursor: pointer; }
 
-      svg { flex-shrink: 0; color: var(--el-color-primary); }
+      svg { flex-shrink: 0; color: var(--vidora-accent-text, var(--el-color-primary)); }
       span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
 
